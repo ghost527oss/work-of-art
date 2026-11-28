@@ -1,8 +1,10 @@
 // @node: F1.1
 // @node: F14.2 (ApiError gains retryAfterSeconds and limit)
+// @node: F14.3 (audit task, audit_findings response, measured request field)
 // Shared contracts for repository ingestion. Zod schemas are the single source of
 // truth; types are inferred from them. Pure data: no network, no React.
 import { z } from 'zod';
+import { AUDIT_LIMITS } from '../config/auditLimits';
 
 // ---------------------------------------------------------------------------
 // Enumerations
@@ -419,7 +421,7 @@ export function assertCoverageConsistent(snapshot: RepoSnapshot): void {
 // @node: F11.1 — Phase 3A additions: `act`, skillId, connections, startLine, `action`, `meta`
 // ---------------------------------------------------------------------------
 
-export const AITaskTypeSchema = z.enum(['explain', 'suggest_change', 'review_finding', 'act']);
+export const AITaskTypeSchema = z.enum(['explain', 'suggest_change', 'review_finding', 'act', 'audit']);
 export type AITaskType = z.infer<typeof AITaskTypeSchema>;
 
 const MAX_STR = 2000;
@@ -454,6 +456,8 @@ export const AIRequestSchema = z.strictObject({
   skillId: z.string().min(1).max(60).regex(/^scan\.[a-z]+\.[a-z-]+$/, 'skillId must look like scan.area.name').optional(),
   /** Phase 3A: up to 3 one-line connection facts (paths and addresses, never source text). */
   connections: z.array(z.string().min(1).max(200)).max(3).optional(),
+  /** Phase 3B-3: one short fixed-phrase line of measured numbers for a visual finding (suggest_change only; secret-checked in `validateAIRequest`). */
+  measured: z.string().min(1).max(200).optional(),
 });
 export type AIRequest = z.infer<typeof AIRequestSchema>;
 
@@ -461,7 +465,35 @@ export type AIRequest = z.infer<typeof AIRequestSchema>;
 export const AI_ACTION_NAMES = ['help', 'status', 'start', 'pause', 'resume', 'step', 'stop', 'open'] as const;
 export const AI_ACTION_ARGS = ['practice', 'crew', 'edit', 'chat', 'log', 'history', 'journal'] as const;
 
-/** Five response shapes, each identified by `type`. */
+/** Phase 3B-3: one AI-reported possible problem. The server and the browser both check `quote` against the file text. */
+export const AuditFindingSchema = z.strictObject({
+  path: z.string().min(1).max(250),
+  line: z.number().int().min(1).max(1_000_000),
+  quote: z.string().min(AUDIT_LIMITS.quoteMin).max(AUDIT_LIMITS.quoteMax),
+  title: z.string().min(1).max(AUDIT_LIMITS.titleMax),
+  explanation: z.string().min(1).max(AUDIT_LIMITS.explanationMax),
+});
+export type AuditFinding = z.infer<typeof AuditFindingSchema>;
+
+/**
+ * The one fixed sentence that tells the browser how many findings the server's quote check removed. It carries a number and no
+ * text from the model or the file. Shared here so the server writes it and the browser reads it with the same pattern.
+ */
+export function auditDroppedNote(count: number): string {
+  return `Dropped ${count} finding(s) whose quote was not found.`;
+}
+const AUDIT_DROPPED_PATTERN = /^Dropped (\d{1,4}) finding\(s\) whose quote was not found\.$/;
+/** Reads the count back from the limitations of an `audit_findings` answer (0 when the sentence is absent). */
+export function auditDroppedCount(limitations: readonly string[]): number {
+  let total = 0;
+  for (const l of limitations) {
+    const m = AUDIT_DROPPED_PATTERN.exec(l);
+    if (m) total += Number(m[1]);
+  }
+  return total;
+}
+
+/** Six response shapes, each identified by `type`. */
 export const AIResponseSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('clarification'),
@@ -493,6 +525,11 @@ export const AIResponseSchema = z.discriminatedUnion('type', [
     action: z.enum(AI_ACTION_NAMES),
     arg: z.enum(AI_ACTION_ARGS).optional(),
     summary: bstr,
+  }),
+  z.object({
+    type: z.literal('audit_findings'),
+    findings: z.array(AuditFindingSchema).max(AUDIT_LIMITS.maxFindingsPerChunk),
+    limitations: z.array(bstr).min(1).max(MAX_LIMITATIONS),
   }),
 ]);
 export type AIResponse = z.infer<typeof AIResponseSchema>;

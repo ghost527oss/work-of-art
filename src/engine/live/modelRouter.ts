@@ -1,4 +1,5 @@
 // @node: F11.4
+// @node: F14.3 (tierOf: audit is light)
 // @node: F14.2 (one wait and limit word per rate-limited provider, combined by combineRateLimits)
 // The Model Router: which models to try, in what order, with what time. Server only. Pure apart from the injected clock and step.
 import { AI_LIVE } from '../../config/aiLive';
@@ -36,7 +37,7 @@ export function combineRateLimits(attempts: readonly Attempt[]): RateLimitSummar
   return { ...(waits.length > 0 ? { retryAfterSeconds: Math.min(...waits) } : {}), limit };
 }
 
-/** Light jobs: explanations, finding reviews, safe actions. Heavy jobs: code-change proposals. */
+/** Light jobs: explanations, finding reviews, safe actions, audits. Heavy jobs: code-change proposals. */
 export function tierOf(taskType: AITaskType): Tier {
   return taskType === 'suggest_change' ? 'heavy' : 'light';
 }

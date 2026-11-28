@@ -1,4 +1,5 @@
 // @node: F2.3
+// @node: F14.3 (the `audit` task returns a valid empty audit_findings answer)
 // @node: F11.1 (Phase 3A: the `act` task returns a mock explanation and runs nothing)
 // Pure, deterministic mock AI responder. Same request → byte-identical output.
 // Never echoes the instruction text. Response type is determined solely by
@@ -40,6 +41,14 @@ export function mockResponse(request: AIRequest, context: MockContext): AIRespon
 
   if (taskType === 'review_finding') {
     return buildExplanation(selectedPaths, redactedNote, true);
+  }
+
+  if (taskType === 'audit') {
+    return {
+      type: 'audit_findings',
+      findings: [],
+      limitations: [MOCK_NOTICE, 'No file was audited. A mock answer never reports a problem.', ...redactedNote],
+    };
   }
 
   if (taskType === 'act') {

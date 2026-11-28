@@ -1,5 +1,6 @@
 // @node: F2.5
 // @node: F11.8 (Phase 3A: buildLiveRequest uses the Context Engine)
+// @node: F14.3 (buildLiveRequest carries an optional `measured` line)
 // @node: F14.2 (AssistantError carries retryAfterSeconds and limit)
 // Client-side AI assistant service. All calls to /api/assistant come from here.
 // Never in React components and never substitutes a response from the browser.
@@ -147,6 +148,8 @@ export interface BuildLiveRequestOptions extends BuildAIRequestOptions {
   edges?: readonly Edge[] | undefined;
   /** The practice copy's text for a path (so snippets match what an approved change would be applied to). */
   contentOf?: ((path: string) => string | undefined) | undefined;
+  /** 3B-3: a short measured-numbers line for a visual finding (suggest_change only). Redacted; checked again by `validateAIRequest`. */
+  measured?: string | undefined;
 }
 
 export type LiveBuildResult = { ok: true; request: AIRequest; notes: string[] } | { ok: false; message: string };
@@ -173,6 +176,7 @@ export function buildLiveRequest(
     // Connection facts come from file text, so they are never sent with a "Do something" request (an action may not follow file text).
     edges: options.taskType === 'act' ? undefined : options.edges,
     contentOf: options.contentOf,
+    measured: options.measured,
   });
   if (!built.ok) return { ok: false, message: built.message };
   const c = built.context;
@@ -184,6 +188,7 @@ export function buildLiveRequest(
     ...(c.sourceContext !== undefined ? { sourceContext: c.sourceContext } : {}),
     ...(c.skillId !== undefined ? { skillId: c.skillId } : {}),
     ...(c.connections !== undefined ? { connections: c.connections } : {}),
+    ...(c.measured !== undefined ? { measured: c.measured } : {}),
   };
   const v = validateAIRequest(req);
   if (!v.ok) return { ok: false, message: v.message };

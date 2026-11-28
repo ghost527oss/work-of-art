@@ -25,7 +25,7 @@ describe('buildPrompt: layout', () => {
     expect(SYSTEM_TEXT).toContain('Prefer the CARDS');
     expect(SYSTEM_TEXT).toContain('cards_covered');
     expect(SYSTEM_TEXT).toContain('Mention only the files listed under FILES');
-    expect(SYSTEM_TEXT).toContain('<data> tags (FILES, QUESTION, CONNECTIONS, SNIPPETS, CARDS)');
+    expect(SYSTEM_TEXT).toContain('<data> tags (FILES, QUESTION, CONNECTIONS, SNIPPETS, CARDS, MEASURED)');
     expect(SYSTEM_TEXT).toContain('Never output a key');
   });
   it('orders the sections TASK, FILES, QUESTION, CONNECTIONS, SNIPPETS, CARDS, ANSWER KINDS', () => {
