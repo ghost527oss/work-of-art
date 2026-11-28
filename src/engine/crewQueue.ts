@@ -1,4 +1,5 @@
 // @node: F14.5
+// @node: F14.12 (the notes name the Run panel's own code-lines consent tick, RUN_CONSENT_LABEL)
 // The queue of one autonomous crew run (3B-3). Pure and deterministic: the same findings and context always give the same
 // frozen result, in any input order. No store, no DOM, no network: every question about the world (is the AI live, is the
 // Sandbox measurable, does a recipe exist) is answered by a predicate the caller passes in.
@@ -89,6 +90,9 @@ export interface CrewQueue {
   readonly notes: readonly string[];
 }
 
+/** The label of the Run panel's code-lines consent tick (A12). The consent notes below name this exact text. */
+export const RUN_CONSENT_LABEL = 'Let the AI read code lines';
+
 /** Fixed phrases the queue puts in an item's `note`, plus the templates of the queue's own plain lines (`{n}` and `{max}` are numbers). */
 export const QUEUE_NOTES = {
   fix: 'Free code fix built by PatchBay.',
@@ -96,7 +100,7 @@ export const QUEUE_NOTES = {
   ai: 'AI fix: one file, one request.',
   aiFound: 'Possible (AI) finding. A change always waits for your Approve; Autopilot never applies it.',
   skipMock: 'AI is in practice (mock) mode, so no AI fixes were tried.',
-  skipConsent: "Tick 'Include the contents of the selected files in the request' to allow AI fixes.",
+  skipConsent: `Tick '${RUN_CONSENT_LABEL}' in the Run panel to allow AI fixes.`,
   skipNotMeasurable: 'Visual fixes need a measured preview. Open the Sandbox and press Check at all widths to include them.',
   lineEmpty: 'Nothing to work on.',
   lineAiCap: '{n} AI items were left out: a run tries at most {max} AI fixes.',

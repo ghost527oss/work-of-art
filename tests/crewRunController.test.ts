@@ -361,7 +361,7 @@ describe('the stage handlers of this build step', () => {
     const x = await world(FILES, {}, { aiLive: () => true, aiEligible: () => ({ ok: true }) });
     await x.ctl.start({ mode: 'autopilot', confirmed: true });
     await x.finished();
-    expect(itemOf(x, 'server/db.js')).toMatchObject({ status: 'skipped', note: expect.stringContaining('Include the contents') });
+    expect(itemOf(x, 'server/db.js')).toMatchObject({ status: 'skipped', note: expect.stringContaining("Tick 'Let the AI read code lines' in the Run panel") });
     w.ctl.dispose();
     x.ctl.dispose();
   });

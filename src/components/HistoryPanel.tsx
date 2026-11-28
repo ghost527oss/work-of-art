@@ -1,7 +1,9 @@
 // @node: F4.8
 // @node: F9.10 (Export changes below the list)
+// @node: F14.12 (the Run <id> label)
 // The History list: applied and undone practice changes, newest first. Props only.
 import type { HistoryEntry } from '../store/workSlice';
+import { RunLabel } from './RunLabel';
 import { ExportChanges, type ExportChangesProps } from './ExportChanges';
 
 export interface HistoryPanelProps {
@@ -31,7 +33,7 @@ export function HistoryPanel({ applied, undone, exporter }: HistoryPanelProps) {
         <ol className="history-list">
           {rows.map(({ entry, state }) => (
             <li key={entry.id}>
-              <strong>{entry.title}</strong> <code>{entry.path}</code>
+              <strong>{entry.title}</strong> <code>{entry.path}</code>{entry.runId !== undefined && <> <RunLabel runId={entry.runId} /></>}
               <br />
               <span className="note">
                 {new Date(entry.at).toLocaleTimeString()}, state: {state}

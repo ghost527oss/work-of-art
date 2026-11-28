@@ -174,13 +174,13 @@ describe('skip notes', () => {
     expect(q.items.filter((i) => i.stage !== 'ai').map((i) => i.status)).toEqual(['queued', 'queued']);
   });
 
-  it('live without the code-lines consent: ai items are skipped with the consent note naming the real checkbox label', () => {
+  it('live without the code-lines consent: ai items are skipped with the consent note naming the tick of the Run panel', () => {
     const q = build(fixtureFindings(), makeCtx({ codeConsent: false }));
     const ai = q.items.filter((i) => i.stage === 'ai');
     expect(ai).toHaveLength(3);
     expect(ai.every((i) => i.status === 'skipped' && i.note === QUEUE_NOTES.skipConsent)).toBe(true);
-    // The wording of the checkbox in the AI panel.
-    expect(QUEUE_NOTES.skipConsent).toContain('Include the contents of the selected files in the request');
+    // The wording of the Run panel's own code-lines tick (A12).
+    expect(QUEUE_NOTES.skipConsent).toContain("Tick 'Let the AI read code lines' in the Run panel");
   });
 
   it('mock wins over missing consent', () => {

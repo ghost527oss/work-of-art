@@ -2,6 +2,7 @@
 // @node: F4.9 (Stop bar, History and Edit panels, optional harness prop)
 // @node: F9.10 (Journal panel, Export changes, log downloads, Learn more)
 // @node: F10.7 (Reset session and Saved in this browser in Project info)
+// @node: F14.12 (the crew run controller is passed to the Skeleton Crew screen)
 // The Studio shell (sub-phase 2A). Screen 3 has a left area (Sandbox placeholder and Project
 // info), one right-hand panel, and the vertical toolbar on the far right edge. Screens 4 and 5
 // are empty pages without the toolbar. The screen comes from the screen store and the layout
@@ -32,6 +33,7 @@ import { useEffect, useMemo } from 'react';
 import { ProjectInfo } from './ProjectInfo';
 import { SandboxPlaceholder } from './SandboxPlaceholder';
 import { SkeletonCrewScreen } from './SkeletonCrewScreen';
+import type { CrewRunLive } from './CrewRunPanel';
 import { StudioToolbar } from './StudioToolbar';
 
 export interface StudioLayoutProps {
@@ -55,6 +57,8 @@ export interface StudioLayoutProps {
   journal?: { actions: JournalActions; exports: ExportActions };
   /** Sub-phase 2G. */
   session?: { onReset(): void; savedRows(): readonly import('../store/sessionRecord').SavedRow[] };
+  /** 3B-3. The crew run controller and Resume run (mounted once in App). With `harness` and `scan` it adds the Run panel to Screen 4. */
+  crew?: CrewRunLive;
 }
 
 const PANEL_TITLES: Record<PanelId, string> = {
@@ -81,7 +85,7 @@ function HarnessBar({ harness }: { harness: HarnessActions }) {
   );
 }
 
-export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session }: StudioLayoutProps) {
+export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session, crew }: StudioLayoutProps) {
   const hasSnapshot = useStudioStore((s) => s.snapshot !== undefined);
   if (!hasSnapshot) return null;
   return (
@@ -101,12 +105,13 @@ export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError,
         editPad={editPad}
         journal={journal}
         session={session}
+        crew={crew}
       />
     </div>
   );
 }
 
-function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session }: StudioLayoutProps) {
+function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session, crew }: StudioLayoutProps) {
   const snapshot = useStudioStore((s) => s.snapshot);
   const log = useStudioStore((s) => s.log);
   const work = useStudioStore((s) => s.work);
@@ -125,7 +130,7 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
         <div className="shell-left">
           {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
         </div>
-        <SkeletonCrewScreen onOpenArea={shellActions.openDomain} onBack={shellActions.backToStudio} live={harness && scan ? { harness, scan, onOpened: shellActions.backToStudio } : undefined} />
+        <SkeletonCrewScreen onOpenArea={shellActions.openDomain} onBack={shellActions.backToStudio} live={harness && scan ? { harness, scan, onOpened: shellActions.backToStudio, crew } : undefined} />
       </main>
     );
   }

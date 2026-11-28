@@ -2,6 +2,7 @@
 // @node: F14.7 (notes for Autopilot skips and stops)
 // @node: F14.8 (notes for the controller: Review keeps, stops, and the default stage handlers)
 // @node: F14.9 (notes for the AI stage; reopenUndone lets an undone AI try take its next try; notes for the recipe stage)
+// @node: F14.12 (the consent notes name the Run panel's code-lines tick)
 // @node: F14.10 (audit notes, pauseForQuota and continueFromQuota for the daily-limit stop)
 // The in-memory state of one autonomous crew run (3B-3) and its pure transitions. Memory only: never saved, logged, or exported
 // (the small bookmark of A11 is built from a few numbers and ids elsewhere). No React, no store, no timers, no network.
@@ -9,7 +10,7 @@
 // (the queue's items are frozen). Notes can only be picked by KEY from CREW_NOTES, so no file text, quote, or AI text can enter.
 import { AUDIT_LIMITS } from '../config/auditLimits';
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
-import { QUEUE_NOTES, type CrewItem, type CrewQueue, type GuidedItem, type ItemStatus, type LeftOut, type RecheckState } from '../engine/crewQueue';
+import { QUEUE_NOTES, RUN_CONSENT_LABEL, type CrewItem, type CrewQueue, type GuidedItem, type ItemStatus, type LeftOut, type RecheckState } from '../engine/crewQueue';
 
 export type CrewRunMode = 'review' | 'autopilot';
 export type CrewRunStatus = 'measuring' | 'auditing' | 'running' | 'waiting' | 'paused_quota' | 'stopped' | 'finished';
@@ -153,7 +154,7 @@ export const CREW_NOTES = {
   skippedAiCancelled: 'Skipped: the AI request was cancelled.',
   noRecipeWaiting: 'No visual fix is waiting for your Apply.',
   auditSkipMock: 'AI is in practice (mock) mode, so the Deep Audit was skipped.',
-  auditSkipConsent: "Tick 'Include the contents of the selected files in the request' to allow the Deep Audit.",
+  auditSkipConsent: `Tick '${RUN_CONSENT_LABEL}' in the Run panel to allow the Deep Audit.`,
   auditSkipUnavailable: 'The AI is not available here, so the Deep Audit was skipped.',
   auditSkipNoFiles: 'No file could be audited, so the Deep Audit was skipped.',
   auditSkipNotice: 'The AI notice was not accepted, so the Deep Audit was skipped.',
