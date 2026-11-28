@@ -1,7 +1,8 @@
 // @node: F2.6
 // @node: F11.8 (Phase 3A: fromCache, per-finding fix-attempt counts)
+// @node: F14.2 (the failed state keeps retryAfterSeconds and limit: a number and a word, no text)
 // Pure AI slice transitions. Operates only on AIState; imports nothing from useStudioStore.
-import type { ApiError, AIResult } from '../types/contracts';
+import { RateLimitKindSchema, RetryAfterSecondsSchema, type ApiError, type AIResult } from '../types/contracts';
 
 export type AIStatus = 'idle' | 'pending' | 'done' | 'failed';
 
@@ -47,10 +48,26 @@ export function aiComplete(state: AIState, requestId: string, result: AIResult):
   return { status: 'done', requestId, summary: state.summary, result, ...kept(state) };
 }
 
+/**
+ * The error as the failed state keeps it: the code, the fixed message, the reset time, and the two wait values
+ * (a whole number of seconds in range and a three-value word; anything else is dropped). Nothing else is stored.
+ */
+function keptError(error: ApiError): ApiError {
+  const seconds = RetryAfterSecondsSchema.safeParse(error.retryAfterSeconds);
+  const limit = RateLimitKindSchema.safeParse(error.limit);
+  return {
+    code: error.code,
+    message: error.message,
+    ...(error.resetAt !== undefined ? { resetAt: error.resetAt } : {}),
+    ...(seconds.success ? { retryAfterSeconds: seconds.data } : {}),
+    ...(limit.success ? { limit: limit.data } : {}),
+  };
+}
+
 /** Records a failed request. No-op if requestId does not match the pending one. */
 export function aiFail(state: AIState, requestId: string, error: ApiError): AIState {
   if (state.status !== 'pending' || state.requestId !== requestId) return state;
-  return { status: 'failed', requestId, summary: state.summary, error, ...kept(state) };
+  return { status: 'failed', requestId, summary: state.summary, error: keptError(error), ...kept(state) };
 }
 
 /** Cancels a pending request. No-op when nothing is pending. */

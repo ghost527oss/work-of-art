@@ -1,10 +1,12 @@
 // @node: F11.4
+// @node: F14.2 (one wait and limit word per rate-limited provider, combined by combineRateLimits)
 // The Model Router: which models to try, in what order, with what time. Server only. Pure apart from the injected clock and step.
 import { AI_LIVE } from '../../config/aiLive';
 import {
   PROVIDER_ORDER, providerKey, resolveModel, type LiveEnv, type Tier,
 } from '../../config/aiProviders';
-import type { AIAttemptOutcome, AIProviderId, AITaskType } from '../../types/contracts';
+import type { AIAttemptOutcome, AIProviderId, AITaskType, RateLimitKind } from '../../types/contracts';
+import type { RateLimitHint } from './providers';
 
 export interface Entry {
   provider: AIProviderId;
@@ -15,7 +17,24 @@ export interface Entry {
 }
 
 /** `detail` is a fixed code word (for example `wrong_shape`), never text from an answer. It is for the server log and the error message only. */
-export interface Attempt { provider: AIProviderId; outcome: AIAttemptOutcome; detail?: string }
+export interface Attempt { provider: AIProviderId; outcome: AIAttemptOutcome; detail?: string; rateLimit?: RateLimitHint }
+
+/** What the whole request knows when every attempt was rate limited: the shortest wait (if any provider gave one) and one limit word. */
+export interface RateLimitSummary { retryAfterSeconds?: number; limit: RateLimitKind }
+
+/**
+ * Pure. Keeps one hint per rate-limited provider (its last), then: `retryAfterSeconds` is the SMALLEST wait present (omitted when
+ * none); `limit` is `day` only if every limited provider said day, else `minute` if any said minute, else `unknown`.
+ */
+export function combineRateLimits(attempts: readonly Attempt[]): RateLimitSummary {
+  const perProvider = new Map<AIProviderId, RateLimitHint>();
+  for (const a of attempts) if (a.outcome === 'rate_limited') perProvider.set(a.provider, a.rateLimit ?? {});
+  const hints = [...perProvider.values()];
+  const waits = hints.map((h) => h.waitSeconds).filter((w): w is number => typeof w === 'number' && Number.isFinite(w));
+  const limit: RateLimitKind = hints.length > 0 && hints.every((h) => h.limit === 'day') ? 'day'
+    : hints.some((h) => h.limit === 'minute') ? 'minute' : 'unknown';
+  return { ...(waits.length > 0 ? { retryAfterSeconds: Math.min(...waits) } : {}), limit };
+}
 
 /** Light jobs: explanations, finding reviews, safe actions. Heavy jobs: code-change proposals. */
 export function tierOf(taskType: AITaskType): Tier {
@@ -51,7 +70,7 @@ export function buildAttemptPlan(tier: Tier, env: LiveEnv): Entry[] {
 
 export type StepResult<T> =
   | { kind: 'ok'; value: T }
-  | { kind: 'fail'; outcome: AIAttemptOutcome; detail?: string }
+  | { kind: 'fail'; outcome: AIAttemptOutcome; detail?: string; rateLimit?: RateLimitHint }
   | { kind: 'aborted' };
 
 export interface Clock { now(): number }
@@ -88,7 +107,12 @@ export async function runAttempts<T>(
     const r = await step(entry, Math.min(AI_LIVE.attemptTimeoutMs, remaining));
     if (signal?.aborted || r.kind === 'aborted') return { kind: 'aborted' };
     if (r.kind === 'ok') return { kind: 'ok', entry, value: r.value, attempts };
-    attempts.push({ provider: entry.provider, outcome: r.outcome, ...(r.detail !== undefined ? { detail: r.detail } : {}) });
+    attempts.push({
+      provider: entry.provider,
+      outcome: r.outcome,
+      ...(r.detail !== undefined ? { detail: r.detail } : {}),
+      ...(r.outcome === 'rate_limited' && r.rateLimit !== undefined ? { rateLimit: r.rateLimit } : {}),
+    });
     if (r.outcome === 'rate_limited' || r.outcome === 'key_rejected') skipped.add(entry.provider);
   }
   const allBusy = attempts.length > 0 && attempts.every((a) => a.outcome === 'rate_limited');

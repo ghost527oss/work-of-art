@@ -107,3 +107,24 @@ describe('new code hygiene', () => {
     expect(t).toContain("'/api/assistant'");
   });
 });
+
+describe('429 wait-time passthrough (F14.2)', () => {
+  const FILES = [
+    'src/engine/live/providers.ts', 'src/engine/live/modelRouter.ts', 'src/engine/live/liveAssistant.ts', 'api/assistant.ts',
+    'src/types/contracts.ts', 'src/engine/aiAssistant.ts', 'src/store/aiSlice.ts',
+  ];
+  it('every changed source file carries the F14.2 tag', () => {
+    for (const p of FILES) expect(raw(p), p).toMatch(/@node: F14\.2/);
+  });
+  it('only providers.ts reads provider response headers or the error body; no other live file touches a Response', () => {
+    for (const p of SRC.filter((f) => f.startsWith('src/engine/live/') && f !== 'src/engine/live/providers.ts')) {
+      expect(read(p), p).not.toMatch(/\.headers\.get\(|response\.(?:json|text|body)\b|new Response\(/);
+    }
+    expect(read('src/engine/live/providers.ts')).toMatch(/readCapped\(response, AI_LIVE\.maxProviderBodyBytes\)/);
+  });
+  it('the 429 answer carries only the two wait values: api/assistant.ts never copies a provider field into the error', () => {
+    const t = read('api/assistant.ts');
+    expect(t).toContain("'retry-after'");
+    expect(t).not.toMatch(/outcome\.(?:headers|body|text|raw)/);
+  });
+});

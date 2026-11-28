@@ -1,13 +1,18 @@
 // @node: F2.5
 // @node: F11.8 (Phase 3A: buildLiveRequest uses the Context Engine)
+// @node: F14.2 (AssistantError carries retryAfterSeconds and limit)
 // Client-side AI assistant service. All calls to /api/assistant come from here.
 // Never in React components and never substitutes a response from the browser.
 import { AI_LIMITS } from '../config/aiLimits';
 import {
   AIResultSchema,
+  RateLimitKindSchema,
+  RetryAfterSecondsSchema,
   type AIRequest,
   type AIResult,
   type ApiErrorCode,
+  type ApiError,
+  type RateLimitKind,
   type RepoSnapshot,
 } from '../types/contracts';
 import { validateAIRequest, validateAIResult } from './aiValidate';
@@ -25,16 +30,26 @@ export type { AIRequest, AIResult };
 export class AssistantError extends Error {
   readonly code: ApiErrorCode;
   readonly resetAt?: string;
-  constructor(code: ApiErrorCode, message: string, resetAt?: string) {
+  /** Seconds the provider asked us to wait (0 to 86,400), when the server passed it on. A number, never text. */
+  readonly retryAfterSeconds?: number;
+  /** `minute`, `day`, or `unknown`, when the server passed it on. */
+  readonly limit?: RateLimitKind;
+  constructor(code: ApiErrorCode, message: string, resetAt?: string, wait?: { retryAfterSeconds?: number; limit?: RateLimitKind }) {
     super(message);
     this.name = 'AssistantError';
     this.code = code;
     if (resetAt) this.resetAt = resetAt;
+    if (wait?.retryAfterSeconds !== undefined) this.retryAfterSeconds = wait.retryAfterSeconds;
+    if (wait?.limit !== undefined) this.limit = wait.limit;
   }
-  toApiError() {
-    return this.resetAt !== undefined
-      ? { code: this.code, message: this.message, resetAt: this.resetAt }
-      : { code: this.code, message: this.message };
+  toApiError(): ApiError {
+    return {
+      code: this.code,
+      message: this.message,
+      ...(this.resetAt !== undefined ? { resetAt: this.resetAt } : {}),
+      ...(this.retryAfterSeconds !== undefined ? { retryAfterSeconds: this.retryAfterSeconds } : {}),
+      ...(this.limit !== undefined ? { limit: this.limit } : {}),
+    };
   }
 }
 
@@ -250,10 +265,16 @@ export async function requestAssistant(
     if (!response.ok) {
       // Try to parse a structured error.
       try {
-        const body = JSON.parse(bodyText) as { error?: { code?: string; message?: string } };
+        const body = JSON.parse(bodyText) as { error?: { code?: string; message?: string; retryAfterSeconds?: unknown; limit?: unknown } };
         const code = (body.error?.code ?? 'upstream_failure') as ApiErrorCode;
         const message = body.error?.message ?? `The server returned HTTP ${response.status}.`;
-        throw new AssistantError(code, message);
+        // Only a valid number and a valid word are copied; anything else is ignored.
+        const seconds = RetryAfterSecondsSchema.safeParse(body.error?.retryAfterSeconds);
+        const limit = RateLimitKindSchema.safeParse(body.error?.limit);
+        throw new AssistantError(code, message, undefined, {
+          ...(seconds.success ? { retryAfterSeconds: seconds.data } : {}),
+          ...(limit.success ? { limit: limit.data } : {}),
+        });
       } catch (e) {
         if (e instanceof AssistantError) throw e;
         throw new AssistantError('upstream_failure', `The server returned HTTP ${response.status}.`);

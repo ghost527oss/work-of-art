@@ -1,4 +1,5 @@
 // @node: F1.1
+// @node: F14.2 (ApiError gains retryAfterSeconds and limit)
 // Shared contracts for repository ingestion. Zod schemas are the single source of
 // truth; types are inferred from them. Pure data: no network, no React.
 import { z } from 'zod';
@@ -227,11 +228,22 @@ export type RepoRequest = z.infer<typeof RepoRequestSchema>;
 export const RepoResponseSchema = z.object({ snapshot: RepoSnapshotSchema });
 export type RepoResponse = z.infer<typeof RepoResponseSchema>;
 
+/** Largest wait a provider hint may carry (one day), in seconds. */
+export const MAX_RETRY_AFTER_SECONDS = 86_400;
+/** Which kind of free limit a 429 looks like. Three words, never provider text. */
+export const RateLimitKindSchema = z.enum(['minute', 'day', 'unknown']);
+export type RateLimitKind = z.infer<typeof RateLimitKindSchema>;
+export const RetryAfterSecondsSchema = z.number().int().min(0).max(MAX_RETRY_AFTER_SECONDS);
+
 export const ApiErrorSchema = z.object({
   code: ApiErrorCodeSchema,
   message: z.string(),
   /** ISO timestamp when a rate limit resets, if known. */
   resetAt: z.string().optional(),
+  /** Phase 3B-3: seconds to wait (0 to 86,400) when an AI provider said how long. Optional: older answers have none. */
+  retryAfterSeconds: RetryAfterSecondsSchema.optional(),
+  /** Phase 3B-3: `minute`, `day`, or `unknown` for a rate-limited AI answer. Optional. */
+  limit: RateLimitKindSchema.optional(),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
 
