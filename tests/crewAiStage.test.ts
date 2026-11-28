@@ -599,6 +599,23 @@ describe('a visual finding', () => {
     w.dispose();
   });
 
+  it('A14 gate fix: measures at all widths again first when an earlier change left only a one-width check', async () => {
+    let raw!: Store<StudioState>;
+    const w = await world({
+      files: VIS_FILES, over: { layout: [VIS, OTHER] }, script: (req) => good(req, EDIT), preview: sandbox([VIS, OTHER], () => raw), prepare: (s) => { raw = s; },
+      // What a patch to another file does in the real Sandbox: the preview is rebuilt and only a one-width check, without this finding, is left.
+      wrap: (inner) => async (ctx) => { raw.update((s) => withLayout(s, [], [768])); return inner(ctx); },
+    });
+    await w.start();
+    await w.waitProposal();
+    expect(w.preview.calls.checkAll).toBe(1);
+    expect(w.requests).toHaveLength(1);
+    expect(w.requests[0]!.measured).toBe(visualMeasuredLine(VIS));
+    w.reject();
+    await w.finished();
+    w.dispose();
+  });
+
   it('Autopilot: a visual AI fix that clears the problem and adds none is kept and re-measured', async () => {
     let raw!: Store<StudioState>;
     const w = await world({ files: VIS_FILES, over: { layout: [VIS, OTHER] }, script: (req) => good(req, EDIT), preview: sandbox([OTHER], () => raw), prepare: (s) => { raw = s; } });

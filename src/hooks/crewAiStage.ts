@@ -17,6 +17,7 @@ import { visualMeasuredLine } from '../engine/visualMeasured';
 import { AI_FOUND_SKILL_ID, scanSkillById } from '../skillbook';
 import { queueAIProposal } from '../store/aiProposalActions';
 import { aiCountAttempt } from '../store/aiSlice';
+import { RECHECK_WIDTHS } from '../store/autoApply';
 import { addAiRequest, aiRequestRefusal, bumpItem, reopenUndone, type CrewNoteKey, type CrewRunState } from '../store/crewRunState';
 import { withLog } from '../store/useStudioStore';
 import { findCrewFinding } from '../store/workActions';
@@ -150,6 +151,27 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
     });
   }
 
+  /** True when the latest layout check covers all three widths. */
+  const fullyMeasured = (s: { preview: { layout: { status: string; widths: number[] } } }): boolean =>
+    s.preview.layout.status === 'done' && RECHECK_WIDTHS.every((w) => s.preview.layout.widths.includes(w));
+
+  /**
+   * A14 gate fix (@node: F14.9). A patch applied earlier in the run rebuilds the preview, and the Sandbox then keeps only a one-width
+   * check, so a visual item is missing from the "latest check" and would be skipped. Measure at all widths again first (the same bounded
+   * call the recipe stage uses; scripts are never turned on). Ends at once when the run is stopped.
+   */
+  async function remeasureForVisual(ctx: StageContext): Promise<void> {
+    if (fullyMeasured(ctx.store.getState())) return;
+    await new Promise<void>((resolve) => {
+      const done = (): void => { ctx.signal.removeEventListener('abort', done); resolve(); };
+      if (ctx.signal.aborted) return done();
+      ctx.signal.addEventListener('abort', done, { once: true });
+      let p: Promise<unknown>;
+      try { p = ctx.preview.checkAll(); } catch { return done(); }
+      p.then(done, done);
+    });
+  }
+
   return async function aiStage(ctx: StageContext): Promise<StageOutcome> {
     const item = ctx.item;
     const key = `${ctx.runId}:${ctx.store.getState().work.runSeq}`;
@@ -163,6 +185,10 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
       // ---- start conditions, re-checked every pass ------------------------------------------------------------------
       if (!ctx.aiLive()) return skip('skipMock');
       if (!ctx.codeConsent) return skip('skipConsent');
+      if (item.origin === 'measured') {
+        await remeasureForVisual(ctx);
+        if (!ctx.alive()) return stopped();
+      }
       const state = ctx.store.getState();
       const crew = crewNow(ctx);
       if (!crew) return skip('noCrewRun');
