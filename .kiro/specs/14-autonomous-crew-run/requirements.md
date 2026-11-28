@@ -121,7 +121,7 @@ Deep Audit (R16); queue, order, caps (R1); free fixes (R2); recipes (R3); Review
 ### R10. Quota states
 - **Per-minute limit** (wait up to 300 s): R9.
 - **Daily limit used up** (`limit: 'day'`, or a wait over 300 s, or all providers limited with no wait time and two waits already used on the item): the run becomes `paused_quota`. Items that have not started stay `queued` ("Not tried: daily free limit"). Items already `kept` stay kept. No change is half applied. The panel says: "The free daily AI limit looks used up. The free fixes above were applied. Try again later or ask again tomorrow." with **Continue** (restarts the remaining AI items once, after you press it) and **Undo this run**.
-- `paused_quota` is a normal final state, not an error.
+- `paused_quota` is a normal final state, not an error. Pressing **Undo this run** while paused ends the run as stopped with the plain line "The run was undone." (not "changed outside the run"), and Continue goes away because the run is over.
 
 ### R11. Provider wait-time passthrough (`api/assistant.ts` and its chain)
 1. On HTTP 429 the adapter reads, **on the server only**, the `Retry-After` header (seconds or HTTP date) and, where a provider documents it, a wait value or per-minute/per-day hint in the error body or rate-limit headers. Only two small values leave the adapter: an integer number of seconds (0 to 86,400) and `limit` = `minute | day | unknown`. **The provider's error text is never passed on.**

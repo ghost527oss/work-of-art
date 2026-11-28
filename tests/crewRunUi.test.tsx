@@ -151,6 +151,15 @@ describe('Run panel: every run status has plain text', () => {
     expect(stopped).not.toMatch(/<button[^>]*disabled[^>]*>Start crew run<\/button>/);
   });
 
+  it('A14 review fix 6: a run that was undone while paused shows "The run was undone." and no Continue button', () => {
+    const m = panel({ crew: crewIn('stopped'), stopReason: CREW_NOTES.runUndone });
+    expect(m).toContain('Stopped. The run was undone.');
+    expect(buttonTexts(m)).not.toContain('Continue');
+    expect(m).not.toContain('changed outside the run');
+    // while it is still paused, Continue and Undo this run are both offered
+    expect(buttonTexts(panel({ crew: crewIn('paused_quota') }))).toEqual(expect.arrayContaining(['Continue', 'Undo this run']));
+  });
+
   it('a refused start or mode change is shown as an alert', () => {
     const m = panel({ local: { ...INITIAL_LOCAL, notice: 'A run is already active. Type stop first.' } });
     expect(m).toMatch(/role="alert"[^>]*>A run is already active\. Type stop first\./);

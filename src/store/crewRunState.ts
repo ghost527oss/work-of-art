@@ -153,6 +153,7 @@ export const CREW_NOTES = {
   skippedNotBuilt: 'Not available in this build step.',
   failedUnexpected: 'This item could not be completed.',
   stopYou: 'The run was stopped. Changes that were kept stay.',
+  runUndone: 'The run was undone.',
   stopManual: 'The run stopped: your practice copy was changed outside the run. Changes that were kept stay.',
   measureAlready: 'The Sandbox was already measured at 375, 768, and 1024 px.',
   recheckWords: 'Re-check results use the words "no longer found" and "still found".',

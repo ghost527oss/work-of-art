@@ -7,7 +7,8 @@ import type { AIRequest } from '../src/types/contracts';
 import { CREW_RUN_LIMITS } from '../src/config/crewRunLimits';
 import { AssistantError } from '../src/engine/aiAssistant';
 import { CREW_NOTES } from '../src/store/crewRunState';
-import { undoRun } from '../src/store/workActions';
+import { runCommand, undoRun } from '../src/store/workActions';
+import { dropLastEntry } from '../src/store/workSlice';
 import { patchResult } from './helpers/aiHarness';
 import { aiWorld, everything, jumpClock, limited, tickN, type AiWorld, type Script } from './helpers/crewAiWorld';
 import { drive } from './helpers/clockHarness';
@@ -333,7 +334,7 @@ describe('the daily limit: paused_quota', () => {
     w.dispose();
   });
 
-  it('after Undo this run the run ends as stopped (the practice copy changed outside the run), with no timers', async () => {
+  it('after Undo this run the run ends as stopped, with no timers', async () => {
     const w = await aiWorld({ files: THREE, script: (req, n) => (n === 1 ? good(req) : limited(7, 'day')) });
     await w.start({ mode: 'autopilot', confirmed: true });
     await quota(w);
@@ -343,6 +344,36 @@ describe('the daily limit: paused_quota', () => {
     expect(practiceOf(w.st(), 'server/db.js')).toBe(SQL_JS);
     expect(w.ctl.continueAfterQuota().ok).toBe(false);
     noLeftovers(w);
+    w.dispose();
+  });
+
+  // A14 review fix 6: the run's own Undo this run is not "your practice copy was changed outside the run".
+  it('Undo this run while paused says "The run was undone." (not the outside-change reason), and Continue is gone', async () => {
+    const w = await aiWorld({ files: THREE, script: (req, n) => (n === 1 ? good(req) : limited(7, 'day')) });
+    await w.start({ mode: 'autopilot', confirmed: true });
+    await quota(w);
+    w.raw.update((s) => runCommand(s, { name: 'undo', arg: 'run' } as never, { now: w.clock.now(), mode: 'automation', newId: () => 'u1' }).state);
+    await tickN();
+    expect(status(w)).toBe('stopped');
+    expect(CREW_NOTES.runUndone).toBe('The run was undone.');
+    expect(w.ctl.getState().stopReason).toBe(CREW_NOTES.runUndone);
+    expect(w.st().log.map((e) => e.message).join('\n')).not.toContain(CREW_NOTES.stopManual);
+    expect(w.st().log.map((e) => e.message).join('\n')).toContain(`stopped. ${CREW_NOTES.runUndone}`);
+    expect(practiceOf(w.st(), 'server/db.js')).toBe(SQL_JS);
+    expect(w.st().work.applied).toHaveLength(0);
+    expect(w.ctl.continueAfterQuota().ok).toBe(false);
+    noLeftovers(w);
+    w.dispose();
+  });
+
+  it('a change you make yourself while paused is still "changed outside the run"', async () => {
+    const w = await aiWorld({ files: THREE, script: (req, n) => (n === 1 ? good(req) : limited(7, 'day')) });
+    await w.start({ mode: 'autopilot', confirmed: true });
+    await quota(w);
+    w.raw.update((s) => ({ ...s, work: dropLastEntry(s.work) }));
+    await tickN();
+    expect(status(w)).toBe('stopped');
+    expect(w.ctl.getState().stopReason).toBe(CREW_NOTES.stopManual);
     w.dispose();
   });
 

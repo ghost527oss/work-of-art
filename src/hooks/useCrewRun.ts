@@ -231,7 +231,7 @@ const newRunId = (raw: string): string => {
   return RUN_ID.test(clean) ? clean : `r-${Date.now().toString(36)}`;
 };
 
-type Interrupt = { kind: 'stop' | 'external' | 'manual' | 'autostop' | 'error'; note: CrewNoteKey };
+type Interrupt = { kind: 'stop' | 'external' | 'manual' | 'autostop' | 'undone' | 'error'; note: CrewNoteKey };
 
 interface Seen { applied: HistoryEntry[]; undone: HistoryEntry[]; proposalId: string | null }
 
@@ -449,6 +449,13 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     return false;
   }
 
+  /** Undo this run (the app's own button or `undo run`) made while the run is paused for the daily limit: newest entries moved to the redo list. */
+  function ownRunUndo(prev: Seen, s: StudioState): boolean {
+    const w = s.work;
+    return ours(s)?.status === 'paused_quota' && w.applied.length < prev.applied.length && w.applied.every((e, i) => prev.applied[i] === e)
+      && w.undone.length > prev.undone.length && s.log[s.log.length - 1]?.action === 'run_undone';
+  }
+
   function onStore(): void {
     if (runId === null || finalized || interrupt) return;
     const s = store.getState();
@@ -462,7 +469,12 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     if (w.applied !== seen.applied || w.undone !== seen.undone) {
       const prev = seen;
       seen = { applied: w.applied, undone: w.undone, proposalId: w.proposal?.id ?? null };
-      if (!inAuto && !(recipeOwn && recipeOwnChange(prev, w)) && !expectedChange(prev, s)) { raise('manual', 'stopManual'); return; }
+      if (!inAuto && !(recipeOwn && recipeOwnChange(prev, w)) && !expectedChange(prev, s)) {
+        // The run's own "Undo this run" while paused for the daily limit is not "changed outside the run": the run is over, said plainly.
+        if (ownRunUndo(prev, s)) raise('undone', 'runUndone');
+        else raise('manual', 'stopManual');
+        return;
+      }
     }
     seen = { ...seen, proposalId: w.proposal?.id ?? null };
   }
