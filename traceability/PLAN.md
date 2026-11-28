@@ -1222,3 +1222,16 @@ Contract: A Crew run measures the Sandbox, optionally runs an AI Deep Audit (liv
 - verify: `npm run typecheck && npx vitest run && npm run build && npm audit`
 - 3B-3 gate (requirements section 6): all earlier tests pass again; queue order, Deep Audit guard, Review, Autopilot keep and undo (including a worse width), Undo this run, wait and resume, `paused_quota`, the 3-attempt cap, the 429 passthrough, the bookmark, auto-measure, and the 120 x 4,000 storage case pass their tests; the privacy and static tests pass
 - manual gate (Unverified until run): the real-browser run with fake providers, the 60 mutation checks (design 12), the independent review; real provider headers, real daily quotas, real AI audit quality, sleeping tabs on real devices, and phones are **Unverified**
+
+### F14 as built (3B-3)
+Deviations from the spec text (details in `PHASE_3B3_REPORT.md`):
+- Baseline 149 files / 2,491 tests; final 182 files / 3,608 tests. 71 mutation rows (60 designed, 2 extra, 9 for review fixes) all killed on the final pass.
+- **A5/A8:** the queue run is a normal `Run` of kind `crew` flagged `driver: 'queue'`; the step timer never advances it. Typed or AI `start crew` goes to the same controller in Review mode with no code-lines consent. The Edit panel is closed while a queue run is active.
+- **A9:** recipe stage calls `checkAll()` once more if no current three-width check exists (a change discards it). `queueOwned` is a code-level option of `SendInput` only. `prebuilt` (audit) requests are honoured only with `queueOwned`.
+- **A10:** quota during the audit lets the free stages run and pauses at the first AI item; Continue resets the wait budget.
+- **A11/review:** bookmark cap 16 KiB (60 ids exceeded 4 KiB). **Resume does not reuse saved consent**; the tick is the Run panel's own and is off after a refresh (R17 changed after review). AI-found ids are not in the bookmark.
+- **A12:** the run panel has its own consent tick ("Let the AI read code lines") and a Deep Audit tick. Two start buttons exist on the Skeleton screen (the older one routes to the same controller).
+- **Gate (browser run) found five real bugs**, all fixed with regression tests: AI sends refused because `send` returned `null`; the first-live-request notice invisible on the Skeleton screen; a visual AI item skipped after a one-width check; Autopilot re-measure ran before the patched page rendered; a long path made the narration scroll sideways at 375 px.
+- **Independent review: nine fixes** (Review wording for visual and AI-found items, AI-found lifecycle and re-verify, exact target line in `decideKeep`, Resume consent, Stop during re-measure, Undo while paused, replaced vs declined notice, bookmark ids, secret files in the audit).
+- Worst case for the saved record: 120 diffs of 4,000 characters fit (realistic escaping); a fully escaped adversarial record is skipped with the Log note and the old record stays.
+- Unverified: real provider headers and quotas, real AI audit quality, the 20-change cap in a browser (needs 20+ findings), sleeping tabs on real devices, phones, non-Chromium browsers.
