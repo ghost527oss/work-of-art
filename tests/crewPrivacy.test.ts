@@ -195,6 +195,10 @@ describe('a bookmark is saved, the page is refreshed, and the run is resumed', (
     await w.reach(() => w.st().crewRun?.status === 'waiting');
     const saved = w.bookmark()!;
     expect(saved).toMatchObject({ status: 'waiting', deepAudit: true, codeConsent: true });
+    // A14 review fix 8: the run holds an AI-found item (the audit found one), and the saved record holds no id of it
+    expect(w.st().crewRun!.items.some((i) => i.origin === 'ai')).toBe(true);
+    expect(JSON.stringify(saved)).not.toContain('scan.ai.possible-bug');
+    expect(saved.remaining.every((id) => !id.startsWith('scan.ai.possible-bug'))).toBe(true);
     expect(saved.resumeAt).toBeGreaterThan(w.clock.now());
     const raw = w.storage.data.get(RUN_KEY)!;
     expect(raw).not.toMatch(/autopilot/i);

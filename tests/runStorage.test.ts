@@ -175,6 +175,20 @@ describe('buildBookmark', () => {
     crew = { ...crew, status: 'auditing' };
     expect(buildBookmark({ runId: 'r-1', repoKey: 'k', state: crew, work: { applied: [] }, now: 1, flags: { deepAudit: false, codeConsent: true } }).status).toBe('running');
   });
+  // A14 review fix 8: R17.2, AI-found bugs are not saved. Their id holds a path and a hash of the quoted line.
+  it('remaining never holds an AI-found id (path and quote hash stay out of the saved record), and the free items keep their order', () => {
+    const found = aiFound('scan.ai.possible-bug|SENTINEL_AI_PATH/secret-place.js|c0ffee11|1', { path: 'SENTINEL_AI_PATH/secret-place.js', firstLine: 7, lastLine: 7 });
+    const queue = buildCrewQueue({ findings: [...manyAuto(2), found, staticAi('s-1')], ctx: makeCtx() });
+    const crew = setQueue(startCrewRunState({ runId: 'r-1', status: 'running' }), queue);
+    expect(crew.items.some((i) => i.origin === 'ai' && i.id === found.id)).toBe(true); // the AI-found item is in the run
+    const b = buildBookmark({ runId: 'r-1', repoKey: 'k', state: crew, work: { applied: [] }, now: 1, flags: { deepAudit: true, codeConsent: true } });
+    expect(b.remaining).toEqual(crew.items.filter((i) => i.id !== found.id).map((i) => i.id));
+    const text = JSON.stringify(b);
+    expect(text).not.toContain('scan.ai.possible-bug');
+    expect(text).not.toContain('SENTINEL_AI_PATH');
+    expect(text).not.toContain('c0ffee11');
+    expect(RunBookmarkSchema.safeParse(b).success).toBe(true);
+  });
   it('caps the ids at 60', () => {
     const crew = setQueue(startCrewRunState({ runId: 'r-1', status: 'running' }), buildCrewQueue({ findings: manyAuto(60), ctx: makeCtx() }));
     expect(crew.items).toHaveLength(60);
@@ -206,8 +220,10 @@ describe('SENTINEL: what a full crew run state could carry never reaches the boo
       expect(text, bad).not.toContain(bad);
     }
     expect(Object.keys(JSON.parse(text)).sort()).toEqual(['codeConsent', 'deepAudit', 'index', 'remaining', 'repoKey', 'resumeAt', 'runId', 'savedAt', 'status', 'tail', 'version']);
-    // only ids and numbers: the ids are the finding ids and nothing else
-    expect(JSON.parse(text).remaining).toEqual(crew.items.map((i) => i.id));
+    // only ids and numbers: the ids are the finding ids and nothing else. A14 review fix 8: the AI-found item ('ai-1') is not saved.
+    expect(crew.items.map((i) => i.id)).toContain('ai-1');
+    expect(JSON.parse(text).remaining).toEqual(crew.items.filter((i) => i.origin !== 'ai').map((i) => i.id));
+    expect(JSON.parse(text).remaining).toEqual(['a-1', 's-1']);
     expect(text.length).toBeLessThanOrEqual(CREW_RUN_LIMITS.bookmarkBytes);
   });
 });

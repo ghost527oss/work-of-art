@@ -56,6 +56,11 @@ describe('restrictToRemaining, orderByRemaining, resumeNotes', () => {
     expect(r.vanished).toBe(2);
     expect(r.lostAi).toBe(1);
   });
+  it('A14 review fix 8: the "lost on refresh" line comes from the saved Deep Audit flag now that no AI-found id is saved', () => {
+    expect(resumeNotes({ vanished: 0, lostAi: 0 }, { deepAudit: true })).toEqual([RESUME_NOTES.repeated, RESUME_NOTES.lostAi]);
+    expect(resumeNotes({ vanished: 0, lostAi: 0 }, { deepAudit: false })).toEqual([RESUME_NOTES.repeated]);
+    expect(resumeNotes({ vanished: 1, lostAi: 0 }, { deepAudit: true })).toEqual([RESUME_NOTES.repeated, RESUME_NOTES.lostAi, '1 findings from the earlier run are no longer found.']);
+  });
   it('orders the queue items by the saved order (stable for ids it does not know)', () => {
     const queue = buildCrewQueue({ findings, ctx: makeCtx() });
     expect(queue.items.map((i) => i.id)).toEqual(['s-1', 's-2', 's-3']);

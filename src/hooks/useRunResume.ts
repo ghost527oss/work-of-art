@@ -103,7 +103,7 @@ export function createRunResumeController(deps: RunResumeDeps): RunResumeControl
       resuming = true;
       try {
         const r = await deps.start({
-          resumeFrom: { runId: bookmark.runId, remainingIds: [...bookmark.remaining], resumeAt: bookmark.resumeAt },
+          resumeFrom: { runId: bookmark.runId, remainingIds: [...bookmark.remaining], resumeAt: bookmark.resumeAt, deepAudit: bookmark.deepAudit },
           mode: 'review',
           deepAudit: false,
           codeConsent: opts.codeConsent === true,

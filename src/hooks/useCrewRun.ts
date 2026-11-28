@@ -1005,7 +1005,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
         },
       });
       // A resumed run keeps the saved order and adds its fixed notes (no AI text is restored; ids that are gone are only counted).
-      const queue = restricted && resumeIds ? { ...orderByRemaining(built, resumeIds), notes: Object.freeze([...built.notes, ...resumeNotes(restricted)]) } : built;
+      const queue = restricted && resumeIds ? { ...orderByRemaining(built, resumeIds), notes: Object.freeze([...built.notes, ...resumeNotes(restricted, { deepAudit: opts.resumeFrom?.deepAudit === true })]) } : built;
       updateCrew((c) => setStatus(setQueue(c, queue, findings.map((f) => f.id)), 'running'));
       const measure = ours(store.getState())?.measure.note ?? CREW_NOTES.measureNotRun;
       log('crew_run_measured', 'info', `${measure} Queue: ${queue.items.length} items, ${queue.guided.length} guided, ${queue.leftOut.total} left out.`);

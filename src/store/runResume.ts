@@ -1,11 +1,10 @@
 // @node: F14.11
 // Pure parts of "Resume run" (R17): should a saved bookmark be offered, refused, or ignored, and how the remaining ids map onto the
 // fresh scan. No store, no storage, no React, no timers. Notes are fixed phrases and numbers only.
-import { AI_FOUND_SKILL_ID } from '../skillbook';
 import { fillNote, RUN_CONSENT_LABEL } from '../engine/crewQueue';
 import type { CrewItem, CrewQueue } from '../engine/crewQueue';
 import type { Finding } from '../engine/scanFindingTypes';
-import { RUN_REASONS, validateBookmark, type RunBookmark } from './runStorage';
+import { isAiFoundId, RUN_REASONS, validateBookmark, type RunBookmark } from './runStorage';
 
 export interface ResumeOffer {
   kind: 'offer';
@@ -60,9 +59,9 @@ export interface ResumeFrom {
   remainingIds?: readonly string[];
   /** Epoch ms. In the past: start now. In the future: wait until then. */
   resumeAt?: number | null;
+  /** The saved run had the Deep Audit on: its AI-found bugs are not saved, so the summary says they are lost on refresh. */
+  deepAudit?: boolean;
 }
-
-const isAiFoundId = (id: string): boolean => id.startsWith(`${AI_FOUND_SKILL_ID}|`);
 
 export interface RestrictResult {
   findings: Finding[];
@@ -101,10 +100,13 @@ export function orderByRemaining(queue: CrewQueue, remainingIds: readonly string
   return Object.freeze({ ...queue, items: Object.freeze(items) as readonly CrewItem[] });
 }
 
-/** The fixed lines a resumed run adds to its queue notes (shown in the summary). */
-export function resumeNotes(r: Pick<RestrictResult, 'vanished' | 'lostAi'>): string[] {
+/**
+ * The fixed lines a resumed run adds to its queue notes (shown in the summary). The "lost on refresh" line appears when an AI-found id was
+ * still in an old bookmark, or when the saved run had the Deep Audit on (`deepAudit`): the bookmark no longer holds AI-found ids at all.
+ */
+export function resumeNotes(r: Pick<RestrictResult, 'vanished' | 'lostAi'>, opts: { deepAudit?: boolean } = {}): string[] {
   const notes: string[] = [RESUME_NOTES.repeated];
-  if (r.lostAi > 0) notes.push(RESUME_NOTES.lostAi);
+  if (r.lostAi > 0 || opts.deepAudit === true) notes.push(RESUME_NOTES.lostAi);
   if (r.vanished > 0) notes.push(fillNote(RESUME_NOTES.gone, r.vanished));
   return notes;
 }

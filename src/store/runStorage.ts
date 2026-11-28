@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
 import { WORK_LIMITS } from '../config/workLimits';
 import { containsSecret } from '../engine/redact';
+import { AI_FOUND_SKILL_ID } from '../skillbook';
 import type { CrewRunState } from './crewRunState';
 import { browserStorage, type KeyValueStorage } from './layoutStorage';
 
@@ -59,6 +60,9 @@ export interface SaveRunResult { ok: boolean; reason?: SaveRunReason }
 const encoder = new TextEncoder();
 const bytesOf = (text: string): number => encoder.encode(text).length;
 
+/** An AI-found bug's finding id (the skill id, then the path, a hash, and a count). */
+export const isAiFoundId = (id: string): boolean => id.startsWith(`${AI_FOUND_SKILL_ID}|`);
+
 export interface BuildBookmarkInput {
   runId: string;
   repoKey: string;
@@ -75,8 +79,9 @@ export interface BuildBookmarkInput {
  */
 export function buildBookmark(input: BuildBookmarkInput): RunBookmark {
   const { state, work } = input;
+  // AI-found bugs are never saved (R17.2): their id holds a path and a hash of the quoted line, and a refresh loses them anyway.
   const remaining = state.items
-    .filter((i) => i.status === 'queued' || i.status === 'working' || i.status === 'waiting')
+    .filter((i) => (i.status === 'queued' || i.status === 'working' || i.status === 'waiting') && i.origin !== 'ai' && !isAiFoundId(i.id))
     .map((i) => i.id)
     .slice(0, CREW_RUN_LIMITS.maxItems);
   const newest = work.applied[work.applied.length - 1];
