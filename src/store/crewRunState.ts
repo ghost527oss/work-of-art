@@ -1,4 +1,5 @@
 // @node: F14.5
+// @node: F14.7 (notes for Autopilot skips and stops)
 // The in-memory state of one autonomous crew run (3B-3) and its pure transitions. Memory only: never saved, logged, or exported
 // (the small bookmark of A11 is built from a few numbers and ids elsewhere). No React, no store, no timers, no network.
 // Every transition returns the SAME object when it refuses, as workSlice does, and never changes the objects it was given
@@ -120,6 +121,16 @@ export const CREW_NOTES = {
   measureFailed: 'Measuring failed, so visual fixes were skipped.',
   autopilotCap: 'Autopilot reached its change limit, so the run continues in Review.',
   autopilotEnded: 'The run is over, so Autopilot cannot be turned on.',
+  autopilotOff: 'Autopilot is off, so this change waits for your Approve.',
+  noCrewRun: 'No crew run is active, so nothing was applied.',
+  notScanned: 'The project has not been scanned, so nothing was applied.',
+  targetMissing: 'The finding is no longer in the latest check, so nothing was applied.',
+  proposalMismatch: 'The waiting change is not for this item, so nothing was applied.',
+  notMeasurable: 'The layout was not measured, so a visual change was not applied.',
+  stopNotNewest: 'The run stopped: the change could not be undone because another change was made after it.',
+  stopFileChanged: 'The run stopped: the change could not be undone because the file changed since.',
+  stopUndoRefused: 'The run stopped: the change could not be undone.',
+  stopUnexpected: 'The run stopped: the change could not be checked.',
   runOver: 'The run is over.',
   aiRequestCap: 'The run reached its limit of AI fix requests.',
   auditRequestCap: 'The run reached its limit of Deep Audit requests.',

@@ -4,6 +4,7 @@
 // @node: F11.9 (approve: hash round trip and re-check line for AI proposals)
 // @node: F14.5 (a queue-driven crew run is never advanced by a tick or a step)
 // @node: F14.6 (runId stamping, run-aware edit merge, undoRun: all-or-nothing run-level undo)
+// @node: F14.7 (autoApproveProposal and undoEntryForRun: the app's own Autopilot apply and undo, never reachable from a command or an AI answer)
 // Whole-state work actions: pure transitions from workSlice plus Log entries and chat replies,
 // as one atomic update. Imports withLog from useStudioStore, as aiActions.ts does.
 // useStudioStore imports only `idleWork` from workSlice, so there is no import cycle.
@@ -251,6 +252,43 @@ function statusReply(state: StudioState, ctx: WorkCtx): string {
   return `Mode: ${mode}. Run: ${run}. Proposal waiting: ${w.proposal ? 'yes' : 'no'}. Applied: ${w.applied.length}. Undone: ${w.undone.length}.`;
 }
 
+const FILE_CHANGED_SINCE = 'The file changed since, so this could not be done.';
+
+type HistoryStepResult = { ok: true; state: StudioState } | { ok: false; state: StudioState; reason: string };
+
+/**
+ * The one undo or redo of the newest entry, after the caller has checked its own refusal rules: the hash round trip, the move
+ * between the applied and redo lists, the re-scan, and the Log line. Used by the `undo` and `redo` commands and by
+ * `undoEntryForRun`. Needs a loaded snapshot and an entry on the list.
+ */
+function historyStep(state: StudioState, name: 'undo' | 'redo', ctx: WorkCtx, opts: { skipPauseRefusal?: boolean } = {}): HistoryStepResult {
+  const w = state.work;
+  const snap = state.snapshot!;
+  const entry = name === 'undo' ? w.applied[w.applied.length - 1]! : w.undone[w.undone.length - 1]!;
+  const current = practiceContent(snap, w.applied, entry.path);
+  const expected = name === 'undo' ? entry.afterHash : entry.beforeHash;
+  const diff = name === 'undo' ? reverseUnifiedDiff(entry.diff) : entry.diff;
+  const result = current !== undefined && diff !== null && hashText(current) === expected ? applyUnifiedDiff(current, diff) : undefined;
+  const wanted = name === 'undo' ? entry.beforeHash : entry.afterHash;
+  if (!result || !result.ok || hashText(result.text) !== wanted) {
+    const s = logAll(state, ctx.now, [{ action: `change_${name}_failed`, status: 'failed', message: 'failed: file changed since', affectedPaths: [entry.path] }]);
+    return { ok: false, state: s, reason: FILE_CHANGED_SINCE };
+  }
+  // `undoChange` repeats the "Pause the run first" refusal. Only the run's own internal undo skips it, by showing the move a paused run.
+  const asPaused: WorkState = opts.skipPauseRefusal && w.run ? { ...w, run: { ...w.run, status: 'paused' } } : w;
+  const moved = name === 'undo' ? { ...undoChange(asPaused), run: w.run } : redoChange(w);
+  if (moved.applied.length === w.applied.length) {
+    const s = logAll(state, ctx.now, [{ action: `change_${name}_failed`, status: 'failed', message: 'failed: file changed since', affectedPaths: [entry.path] }]);
+    return { ok: false, state: s, reason: FILE_CHANGED_SINCE };
+  }
+  const s = logAll(refreshFindings({ ...state, work: moved }, [entry.path]), ctx.now, [
+    name === 'undo'
+      ? { action: 'change_undone', status: 'undone', message: `Undid the change to ${entry.path}.`, affectedPaths: [entry.path] }
+      : { action: 'change_redone', status: 'applied', message: `Redid the change to ${entry.path}.`, affectedPaths: [entry.path] },
+  ]);
+  return { ok: true, state: s };
+}
+
 export function runCommand(state: StudioState, cmd: CommandInput, ctx: WorkCtx): WorkResult {
   const name = cmd.name;
   const label = cmd.arg ? `${name} ${cmd.arg}` : name;
@@ -395,22 +433,8 @@ export function runCommand(state: StudioState, cmd: CommandInput, ctx: WorkCtx):
       }
       const refusal = name === 'undo' ? undoRefusal(w) : redoRefusal(w);
       if (refusal) return refuse(state, label, refusal);
-      const entry = name === 'undo' ? w.applied[w.applied.length - 1]! : w.undone[w.undone.length - 1]!;
-      const current = practiceContent(snap!, w.applied, entry.path);
-      const expected = name === 'undo' ? entry.afterHash : entry.beforeHash;
-      const diff = name === 'undo' ? reverseUnifiedDiff(entry.diff) : entry.diff;
-      const result = current !== undefined && diff !== null && hashText(current) === expected ? applyUnifiedDiff(current, diff) : undefined;
-      const wanted = name === 'undo' ? entry.beforeHash : entry.afterHash;
-      if (!result || !result.ok || hashText(result.text) !== wanted) {
-        const s = logAll(state, ctx.now, [{ action: `change_${name}_failed`, status: 'failed', message: 'failed: file changed since', affectedPaths: [entry.path] }]);
-        return refuse(s, label, 'The file changed since, so this could not be done.');
-      }
-      const s = logAll(refreshFindings({ ...state, work: name === 'undo' ? undoChange(w) : redoChange(w) }, [entry.path]), ctx.now, [
-        name === 'undo'
-          ? { action: 'change_undone', status: 'undone', message: `Undid the change to ${entry.path}.`, affectedPaths: [entry.path] }
-          : { action: 'change_redone', status: 'applied', message: `Redid the change to ${entry.path}.`, affectedPaths: [entry.path] },
-      ]);
-      return accept(s, label, name === 'undo' ? 'Undone.' : 'Redone.');
+      const step = historyStep(state, name, ctx);
+      return step.ok ? accept(step.state, label, name === 'undo' ? 'Undone.' : 'Redone.') : refuse(step.state, label, step.reason);
     }
     case 'reset': {
       const s0: StudioState = refreshFindings({ ...state, work: idleWork(), log: [] }, [...new Set([...w.applied, ...w.undone].map((e) => e.path))]);
@@ -616,4 +640,76 @@ export function undoRun(state: StudioState, runId: string | undefined, ctx: Work
     { action: 'run_undone', status: 'undone', message: `Undid ${moved.length} change${moved.length === 1 ? '' : 's'} from run ${id}.`, affectedPaths: paths },
   ]);
   return { ok: true, state: s, count: moved.length, paths };
+}
+
+// ---------------------------------------------------------------------------
+// Autopilot (3B-3, design 7): the app's own apply and undo. Neither is reachable from the command parser or from an AI action:
+// no ActionName maps to them, and `aiActionPolicy` never names them. Only src/store/autoApply.ts calls them.
+// ---------------------------------------------------------------------------
+
+export type AutoApproveResult =
+  | { ok: true; state: StudioState; entryId: string; path: string }
+  | { ok: false; reason: string };
+
+const AUTO_TOO_LARGE = 'The change is too large for one reviewable diff.';
+const AUTO_SECRET = 'The change contains a likely secret, so it was not applied.';
+
+/**
+ * Applies the CURRENT waiting proposal through the same code as the Approve command (`runCommand`), so every Approve check runs.
+ * On top, it re-checks the size cap and secrets, because Autopilot has no person looking at the card. A refusal returns the plain
+ * reason and changes nothing (the caller keeps its own state). On success the state is the one Approve makes, without a chat
+ * line, and the new entry carries the run's `runId` like any entry made while a queue run is active.
+ */
+export function autoApproveProposal(state: StudioState, ctx: WorkCtx): AutoApproveResult {
+  const w = state.work;
+  const snap = state.snapshot;
+  if (!snap) return { ok: false, reason: 'Load a repository first.' };
+  const refusal = decisionRefusal(w, 'approve');
+  if (refusal) return { ok: false, reason: refusal };
+  const proposal = w.proposal!;
+  if (proposal.diff.length > WORK_LIMITS.maxDiffChars) return { ok: false, reason: AUTO_TOO_LARGE };
+  if (containsSecret(proposal.diff)) return { ok: false, reason: AUTO_SECRET };
+  const current = practiceContent(snap, w.applied, proposal.path);
+  const applied = current === undefined ? undefined : applyUnifiedDiff(current, proposal.diff);
+  if (current !== undefined && applied && applied.ok && containsSecret(applied.text.slice(0, 200_000)) && !containsSecret(current.slice(0, 200_000))) {
+    return { ok: false, reason: AUTO_SECRET };
+  }
+  const r = runCommand(state, { name: 'approve' }, ctx);
+  const next = r.state.work;
+  const entry = next.applied[next.applied.length - 1];
+  if (next.proposal !== null || next.applied.length !== w.applied.length + 1 || !entry) {
+    return { ok: false, reason: next.chat[next.chat.length - 1]?.reply ?? 'The change could not be applied.' };
+  }
+  return { ok: true, state: { ...r.state, work: { ...next, chat: w.chat } }, entryId: entry.id, path: entry.path };
+}
+
+export type UndoEntryCode = 'no_snapshot' | 'nothing' | 'proposal' | 'pause_first' | 'not_newest' | 'hash';
+export type UndoEntryResult =
+  | { ok: true; state: StudioState; path: string }
+  | { ok: false; reason: UndoEntryCode; text: string };
+
+const UNDO_ENTRY_TEXT: Record<UndoEntryCode, string> = {
+  no_snapshot: 'Load a repository first.',
+  nothing: MSG.nothingToUndo,
+  proposal: MSG.decideFirst,
+  pause_first: MSG.pauseFirst,
+  not_newest: 'The change is no longer the newest one, so it was not undone.',
+  hash: FILE_CHANGED_SINCE,
+};
+
+/**
+ * Undoes the NEWEST applied entry, and only if its id is `entryId`. The hash checks, the re-scan, and the `change_undone` Log
+ * line are the single Undo's (`historyStep`). It skips only the "Pause the run first" refusal of a queue-driven run, because the
+ * run is the one asking. Any refusal returns a code and a plain text and changes nothing.
+ */
+export function undoEntryForRun(state: StudioState, entryId: string, ctx: WorkCtx): UndoEntryResult {
+  const no = (reason: UndoEntryCode): UndoEntryResult => ({ ok: false, reason, text: UNDO_ENTRY_TEXT[reason] });
+  const w = state.work;
+  if (!state.snapshot) return no('no_snapshot');
+  if (w.applied.length === 0) return no('nothing');
+  if (w.applied[w.applied.length - 1]!.id !== entryId) return no('not_newest');
+  const refusal = undoRefusal(w);
+  if (refusal !== null && !(refusal === MSG.pauseFirst && isQueueDriven(w.run))) return no(w.proposal !== null ? 'proposal' : 'pause_first');
+  const step = historyStep(state, 'undo', ctx, { skipPauseRefusal: true });
+  return step.ok ? { ok: true, state: step.state, path: w.applied[w.applied.length - 1]!.path } : no('hash');
 }
