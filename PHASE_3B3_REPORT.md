@@ -100,7 +100,7 @@ These come from the providers' own documentation unless marked as a public repor
 - A real Vercel deployment.
 
 ## 8. Decisions for you
-1. **Pull requests.** #7 (3B-1) is still open. The 3B-3 branch is built on top of 3B-1, so the 3B-3 pull request also shows the 3B-1 changes until #7 is merged. Either merge order works: merge #7 first for a small second review, or merge the 3B-3 pull request alone and #7 becomes empty.
+1. **Pull request.** #7 (3B-1) is already merged. The 3B-3 pull request is #8 against `main` (33 commits, 142 files, mergeable). It is yours to review and merge.
 2. **Resume consent.** Is "tick again after a refresh" what you want, or should the saved tick be reused?
 3. **Next:** advance to 3B-2 (Knowledge Library, Repo Map, templates) or go to Phase 4 first. I will not start either without your word.
 
