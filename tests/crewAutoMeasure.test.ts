@@ -1,6 +1,6 @@
 // @node: F14.8
 import { describe, expect, it, vi } from 'vitest';
-import { CHECK_ALL_WIDTHS, createCrewHooks, waitForStore } from '../src/edit/previewHandle';
+import { CHECK_ALL_WIDTHS, createCrewHooks, previewContentKey, waitForStore } from '../src/edit/previewHandle';
 import { CREW_RUN_LIMITS } from '../src/config/crewRunLimits';
 import { createCrewRunController, type CrewRunDepsInput } from '../src/hooks/useCrewRun';
 import { beginLayout, finishLayout, setPreviewScripts, setPreviewStatus, stopLayout } from '../src/store/previewActions';
@@ -395,3 +395,49 @@ describe('waitForStore', () => {
   });
 });
 
+
+describe('Sandbox hooks: checkAll after a change made just now (A14 gate fix)', () => {
+  it('waits until the panel has dropped the old result before it starts, so it never measures the page as it was', async () => {
+    const r = await hookRig();
+    // A finished three-width check stamped with the key of the content as it was; then a change is applied (the panel has not rendered yet).
+    r.raw.update((s) => finishLayout(beginLayout(s, [375, 768, 1024]), [], 'old-key', [], 1));
+    const p = r.hooks.checkAll();
+    await tick();
+    await tick();
+    expect(r.started).toEqual([]);
+    // The panel renders again and `markContent` drops the stale result.
+    r.raw.update((s) => ({ ...s, preview: { ...s.preview, layout: { ...s.preview.layout, status: 'idle', contentKey: '', findings: [] } } }));
+    await tick();
+    await tick();
+    expect(r.started).toEqual([[375, 768, 1024]]);
+    r.raw.update((s) => finishLayout(s, [], 'k1', [], 1));
+    expect(await p).toEqual({ status: 'done' });
+    expect(r.store.subscribers()).toBe(0);
+    expect(r.clock.pendingCount()).toBe(0);
+  });
+
+  it('does not wait when the finished result is for the current content, and a wait is bounded', async () => {
+    const r = await hookRig();
+    const s0 = r.raw.getState();
+    const key = previewContentKey(s0.snapshot?.id, s0.work.applied.map((a) => a.id), s0.preview.entryPath);
+    r.raw.update((s) => finishLayout(beginLayout(s, [375, 768, 1024]), [], key, [], 1));
+    const p = r.hooks.checkAll();
+    await tick();
+    await tick();
+    expect(r.started).toEqual([[375, 768, 1024]]);
+    r.raw.update((s) => finishLayout(s, [], key, [], 1));
+    expect(await p).toEqual({ status: 'done' });
+    // A stale result that is never dropped: the wait ends at the bound and the check still goes on (it then reports what it finds).
+    const r2 = await hookRig();
+    r2.raw.update((s) => finishLayout(beginLayout(s, [375, 768, 1024]), [], 'old-key', [], 1));
+    const p2 = r2.hooks.checkAll();
+    await tick();
+    expect(r2.started).toEqual([]);
+    r2.clock.advance(5000);
+    await tick();
+    await tick();
+    expect(r2.started).toEqual([[375, 768, 1024]]);
+    r2.raw.update((s) => finishLayout(s, [], 'k1', [], 1));
+    expect(await p2).toEqual({ status: 'done' });
+  });
+});

@@ -19,7 +19,7 @@ import { cspFor, IFRAME_ATTRS, sandboxFlags } from '../preview/previewFlags';
 import { detectPreviewMode, modeChoices, type PreviewMode } from '../preview/previewMode';
 import { useStudioStore } from '../store/useStudioStore';
 import { ConsolePane, PreviewNotes, PreviewToolbar, ScriptsSwitch, SourceViewer, WorkbenchPicker } from './PreviewParts';
-import { clearCrewHooks, createCrewHooks, previewHandle, previewInfoStore } from '../edit/previewHandle';
+import { clearCrewHooks, createCrewHooks, previewContentKey, previewHandle, previewInfoStore } from '../edit/previewHandle';
 import { setScroll } from '../edit/previewEditDom';
 import type { EditActions } from '../hooks/useEditPad';
 import { useLayout } from '../hooks/useLayout';
@@ -75,7 +75,7 @@ export function SandboxPanel({ preview, pad }: { preview: PreviewActions; pad?: 
     };
   }, [snapshot]);
   const pages = useMemo(() => [...loaded].filter((p) => /\.html?$/i.test(p)).sort().slice(0, 50), [loaded]);
-  const contentKey = useMemo(() => hashText(`${snapshot?.id}|${applied.map((a) => a.id).join(',')}|${pv.entryPath}`), [snapshot?.id, applied, pv.entryPath]);
+  const contentKey = useMemo(() => previewContentKey(snapshot?.id, applied.map((a) => a.id), pv.entryPath), [snapshot?.id, applied, pv.entryPath]);
 
   // 2F (@node: F9.10): "Open in viewer" switches to the Source viewer at the asked file and line.
   const viewerTarget = useSyncExternalStore(previewInfoStore.subscribe, () => previewInfoStore.getState().viewerTarget, () => undefined);

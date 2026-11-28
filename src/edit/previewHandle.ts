@@ -4,6 +4,7 @@
 // The link between the Sandbox panel (which owns the iframe) and the Edit pad (which edits through it).
 // Plain data goes in a small store; the iframe element itself is kept outside any store.
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
+import { hashText } from '../engine/diffApply';
 import { createStore, type Store, type StudioState } from '../store/useStudioStore';
 import type { ElementEntry } from '../preview/previewDocument';
 
@@ -28,6 +29,14 @@ export const previewInfoStore: Store<PreviewInfo> = createStore<PreviewInfo>({ b
 /** 2F (@node: F9.10): ask the Sandbox panel to show a file in the Source viewer at a line. */
 export function requestViewer(path: string, first: number, last = first): void {
   previewInfoStore.update((i) => ({ ...i, viewerTarget: { path, first, last, n: (i.viewerTarget?.n ?? 0) + 1 } }));
+}
+
+/**
+ * The key of the page content the Sandbox shows: the snapshot, the applied changes, and the page. The panel stamps every layout
+ * result with it, and `markContent` drops a result whose key is stale. One formula, shared (A14 gate fix, @node: F14.8).
+ */
+export function previewContentKey(snapshotId: string | undefined, appliedIds: readonly string[], entryPath: string | undefined): string {
+  return hashText(`${snapshotId}|${appliedIds.join(',')}|${entryPath}`);
 }
 
 /** The three widths of "Check at all widths". */
@@ -167,6 +176,14 @@ export function createCrewHooks(deps: CrewHookDeps): CrewPreviewHooks {
       return { ok, switchedToLookOnly: switched };
     },
     async checkAll() {
+      // A14 gate fix (@node: F14.8). A change made just now (Autopilot applies a patch and measures at once) is not in the panel's page
+      // until the panel has rendered again, and the panel then drops the old result (`markContent`). Wait for that (bounded) so this
+      // check never measures the page as it was before the change.
+      const s0 = deps.store.getState();
+      const l0 = s0.preview.layout;
+      if (l0.status === 'done' && l0.contentKey !== '' && l0.contentKey !== previewContentKey(s0.snapshot?.id, s0.work.applied.map((a) => a.id), s0.preview.entryPath)) {
+        await waitForStore(deps.store, (st) => st.preview.layout.status !== 'done' || st.preview.layout.contentKey !== l0.contentKey, waitOpts).promise;
+      }
       if (!ready(deps.store.getState())) {
         // The page may still be loading after a switch: give it the bounded wait, then give up.
         const p = deps.store.getState().preview;
