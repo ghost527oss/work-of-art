@@ -4,6 +4,7 @@
 // @node: F12.12 (a recipe being checked makes the automatic check run at all three widths)
 // @node: F8.8 (edit overlay, Preview Only styles, Page selector, scroll restore)
 // @node: F9.10 (Open in viewer target)
+// @node: F14.8 (publishes canMeasureNow, ensureMeasurable, and checkAll for the crew run; clears them on unmount)
 // The Sandbox panel: the locked preview iframe and its controls. The iframe is built from `srcdoc` only.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { applyCorrections } from '../engine/understandingView';
@@ -17,7 +18,7 @@ import { cspFor, IFRAME_ATTRS, sandboxFlags } from '../preview/previewFlags';
 import { detectPreviewMode, modeChoices, type PreviewMode } from '../preview/previewMode';
 import { useStudioStore } from '../store/useStudioStore';
 import { ConsolePane, PreviewNotes, PreviewToolbar, ScriptsSwitch, SourceViewer, WorkbenchPicker } from './PreviewParts';
-import { previewHandle, previewInfoStore } from '../edit/previewHandle';
+import { clearCrewHooks, createCrewHooks, previewHandle, previewInfoStore } from '../edit/previewHandle';
 import { setScroll } from '../edit/previewEditDom';
 import type { EditActions } from '../hooks/useEditPad';
 import { useLayout } from '../hooks/useLayout';
@@ -49,6 +50,7 @@ export function SandboxPanel({ preview, pad }: { preview: PreviewActions; pad?: 
   const autoRan = useRef('');
   const [reloadN, setReloadN] = useState(0);
   const keyRef = useRef('');
+  const latest = useRef<{ check(widths: number[]): boolean; frameReady(): boolean }>({ check: () => false, frameReady: () => false });
 
   const effective = useMemo(() => (p: string) => (snapshot ? practiceContent(snapshot, applied, p) : undefined), [snapshot, applied]);
   const nonce = useMemo(() => randomHex(), [pv.scripts, snapshot?.id]);
@@ -80,7 +82,7 @@ export function SandboxPanel({ preview, pad }: { preview: PreviewActions; pad?: 
 
   keyRef.current = contentKey;
   useEffect(() => { preview.init(); previewInfoStore.update((i) => (i.viewerTarget ? { ...i, viewerTarget: undefined } : i)); }, [preview, snapshot]);
-  useEffect(() => () => { previewHandle.frame = null; previewHandle.recheck = null; previewHandle.pendingScroll = null; }, []);
+  useEffect(() => () => { previewHandle.frame = null; previewHandle.recheck = null; previewHandle.pendingScroll = null; clearCrewHooks(); }, []);
 
   const build = useMemo<(PreviewBuild & { components?: Array<import('../preview/workbenchDocument').WorkbenchComponent>; chosen?: string }) | null>(() => {
     try {
@@ -138,7 +140,14 @@ export function SandboxPanel({ preview, pad }: { preview: PreviewActions; pad?: 
       contentKey,
     };
   };
-  const check = (widths: number[]) => { const r = runner(); if (r) void preview.checkLayout(r, widths, () => keyRef.current); };
+  const check = (widths: number[]): boolean => { const r = runner(); if (!r) return false; void preview.checkLayout(r, widths, () => keyRef.current); return true; };
+  // 3B-3: what the crew run asks of this panel. "Check at all widths" and checkAll start the same check through `check`.
+  // The refs keep a long wait from using a page that has since been rebuilt.
+  latest.current = { check, frameReady: () => !!frame.current && !!build && build.ok };
+  const crewHooks = createCrewHooks({ store: studioStore, frameReady: () => latest.current.frameReady(), startCheck: (w) => latest.current.check(w), setScripts: preview.setScripts });
+  previewHandle.canMeasureNow = crewHooks.canMeasureNow;
+  previewHandle.ensureMeasurable = crewHooks.ensureMeasurable;
+  previewHandle.checkAll = crewHooks.checkAll;
   previewHandle.recheck = async () => {
     const r = runner();
     if (!r || !canMeasure) return null;

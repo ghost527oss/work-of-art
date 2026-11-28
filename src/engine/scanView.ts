@@ -1,5 +1,6 @@
 // @node: F6.5
 // @node: F14.4 (mergedFindings adds AI-found bugs after the offline ones; offlineFindings leaves them out)
+// @node: F14.8 (crewStartState also refuses while a recipe is being measured)
 // Pure view helpers for Screens 4 and 5.
 import { SKILLBOOK } from '../skillbook';
 import { AREAS, type AreaId } from '../store/shellView';
@@ -76,12 +77,15 @@ export const CREW_START_REFUSALS = {
   stale: 'Scan again first: your labels changed.',
   active: 'A run is already active. Type stop first.',
   closeEdit: 'Close the Edit panel first.',
+  recipeBusy: 'A layout fix is still being measured. Wait for it to finish.',
 } as const;
 
 /** The one rule set used by both `start crew` and the Start Crew button. */
 export function crewStartState(state: StudioState, selfEditing: boolean): { enabled: boolean; reason: string | null } {
   if (!state.snapshot) return { enabled: false, reason: CREW_START_REFUSALS.noSnapshot };
   if (isActive(state.work.run)) return { enabled: false, reason: CREW_START_REFUSALS.active };
+  const recipe = state.preview.recipe?.status;
+  if (recipe === 'applying' || recipe === 'measuring') return { enabled: false, reason: CREW_START_REFUSALS.recipeBusy };
   if (selfEditing) return { enabled: false, reason: CREW_START_REFUSALS.closeEdit };
   if (state.scan.status !== 'done' || !state.scan.result) return { enabled: false, reason: CREW_START_REFUSALS.noScan };
   if (state.scan.result.labelsKey !== labelsKeyOf(state.understanding.corrections)) return { enabled: false, reason: CREW_START_REFUSALS.stale };

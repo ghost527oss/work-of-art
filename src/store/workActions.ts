@@ -5,6 +5,7 @@
 // @node: F14.5 (a queue-driven crew run is never advanced by a tick or a step)
 // @node: F14.6 (runId stamping, run-aware edit merge, undoRun: all-or-nothing run-level undo)
 // @node: F14.7 (autoApproveProposal and undoEntryForRun: the app's own Autopilot apply and undo, never reachable from a command or an AI answer)
+// @node: F14.8 (crewProposalFor, findCrewFinding, proposeQueueFix: the queue run builds its waiting proposal with the same code a crew step uses)
 // Whole-state work actions: pure transitions from workSlice plus Log entries and chat replies,
 // as one atomic update. Imports withLog from useStudioStore, as aiActions.ts does.
 // useStudioStore imports only `idleWork` from workSlice, so there is no import cycle.
@@ -13,6 +14,7 @@
 import { ACTIONS, HELP_LINES, PANEL_WORDS, type ActionName, type CommandArg } from '../engine/commands';
 import { buildCrewScript, narrate } from '../engine/crewScript';
 import { buildFixProposal } from '../engine/scanFix';
+import type { Finding } from '../engine/scanFindingTypes';
 import { rescanPaths, scanFile } from '../engine/scanProject';
 import { crewStartState, mergedFindings } from '../engine/scanView';
 import { scanSkillById } from '../skillbook';
@@ -29,7 +31,7 @@ import { type StudioState, withLog, MAX_LOG_ENTRIES } from './useStudioStore';
 import { planRunUndo } from './runUndo';
 import { repoKeyOf, type WorkRecord } from './workStorage';
 import {
-  addChat, closeEditKey, decideProposal, decisionRefusal, idleWork, isActive, isQueueDriven, MSG, runIdOf, workProblems, pauseRefusal, pauseRun, redoChange, redoRefusal,
+  addChat, closeEditKey, createProposal, decideProposal, decisionRefusal, idleWork, isActive, isQueueDriven, MSG, runIdOf, workProblems, pauseRefusal, pauseRun, redoChange, redoRefusal,
   resumeRefusal, resumeRun, runOneStep, setSelfEditingPause, startRefusal, startRun, stepRefusal,
   stopRefusal, stopRun, undoChange, undoRefusal, amendLastEntry, appendEntry, dropLastEntry, type HistoryEntry, type ProposalBuilder, type Run, type WorkState,
 } from './workSlice';
@@ -148,6 +150,42 @@ function refreshFindings(state: StudioState, paths: string[]): StudioState {
   return refreshScan(state, rescanPaths(state.scan.result, paths, inputs));
 }
 
+/**
+ * The free fix for one finding against the CURRENT practice copy, as a crew proposal, or null when no safe fix can be built.
+ * Used by a crew step and by the queue run (same checks, same result). `content` overrides the practice copy of the file (tests).
+ */
+export function crewProposalFor(state: StudioState, finding: Finding, content?: string): { diff: string; title: string; findingId: string; source: 'crew' } | null {
+  const inputs = scanInputsOf(state);
+  if (!inputs) return null;
+  const text = content ?? inputs.effective(finding.path);
+  if (text === undefined) return null;
+  const r = buildFixProposal(finding, text, (p, t) => scanFile(inputs, p, t));
+  return r.ok ? { diff: r.diff, title: r.title, findingId: finding.id, source: 'crew' } : null;
+}
+
+/** The live finding for a frozen queue item: same id, else the same skill, path, and line (ids can shift after a fix). */
+export function findCrewFinding(state: StudioState, item: { id: string; skillId: string; path: string; line: number }): Finding | undefined {
+  const findings = mergedFindings(state);
+  return findings.find((f) => f.id === item.id) ?? findings.find((f) => f.skillId === item.skillId && f.path === item.path && f.firstLine === item.line);
+}
+
+export type QueueProposalResult =
+  | { ok: true; state: StudioState; proposalId: string; path: string }
+  | { ok: false; code: 'no_finding' | 'no_fix' | 'busy' };
+
+/** Makes the one waiting proposal for a queue item (a free fix). Nothing is applied. A refusal changes nothing. */
+export function proposeQueueFix(state: StudioState, item: { id: string; skillId: string; path: string; line: number }, ctx: WorkCtx): QueueProposalResult {
+  const finding = findCrewFinding(state, item);
+  if (!finding) return { ok: false, code: 'no_finding' };
+  const made = crewProposalFor(state, finding);
+  if (!made) return { ok: false, code: 'no_fix' };
+  const proposalId = ctx.newId();
+  const work = createProposal(state.work, { id: proposalId, path: finding.path, title: made.title, diff: made.diff, source: 'crew', findingId: finding.id });
+  if (work === state.work) return { ok: false, code: 'busy' };
+  const s = logAll({ ...state, work }, ctx.now, [{ action: 'proposal_created', status: 'proposed', message: `Proposal created for ${finding.path}.`, affectedPaths: [finding.path] }]);
+  return { ok: true, state: s, proposalId, path: finding.path };
+}
+
 function crewStepAndLog(state: StudioState, ctx: WorkCtx): StudioState {
   const before = state.work.run;
   const step = before?.steps[before.position];
@@ -156,13 +194,7 @@ function crewStepAndLog(state: StudioState, ctx: WorkCtx): StudioState {
   const findings = mergedFindings(state);
   // Ids can shift after an earlier fix (same text, new counter), so fall back to skill, path, and line.
   const finding = step.findingId ? (findings.find((f) => f.id === step.findingId && (step.line === undefined || f.firstLine === step.line)) ?? findings.find((f) => f.skillId === step.skill && f.path === step.path && f.firstLine === step.line)) : undefined;
-  const build: ProposalBuilder = () => {
-    if (!finding) return null;
-    const content = inputs.effective(finding.path);
-    if (content === undefined) return null;
-    const r = buildFixProposal(finding, content, (p, t) => scanFile(inputs, p, t));
-    return r.ok ? { diff: r.diff, title: r.title, findingId: finding.id, source: 'crew' } : null;
-  };
+  const build: ProposalBuilder = () => (finding ? crewProposalFor(state, finding) : null);
   const next = runOneStep(state.work, ctx.newId(), build);
   if (next === state.work || !next.run) return state;
   const n = next.run;

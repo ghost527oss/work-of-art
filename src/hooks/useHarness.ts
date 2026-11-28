@@ -1,6 +1,7 @@
 // @node: F4.7
 // @node: F11.9 (resetAI service)
 // @node: F14.5 (no tick timer for a queue-driven crew run)
+// @node: F14.8 (the Edit panel is closed again while a queue-driven crew run is active)
 // The harness controller: owns the single run timer, turns typed commands and button presses
 // into one pure update each, bridges the layout store (Edit panel opening), and saves and
 // restores the work with the restore gate. No network and no AI request: the only AI
@@ -9,10 +10,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import { SCAN_LIMITS } from '../config/scanLimits';
 import { WORK_LIMITS } from '../config/workLimits';
 import { parseCommand, type ActionName, type CommandArg } from '../engine/commands';
-import { openPanelById, type LayoutState } from '../store/layoutSlice';
+import { closePanel, openPanelById, type LayoutState } from '../store/layoutSlice';
 import { browserStorage, type KeyValueStorage } from '../store/layoutStorage';
 import { layoutStore } from './useLayout';
 import { studioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
+import { isActive, isQueueDriven } from '../store/workSlice';
 import {
   addChatReply, enterSelfEditing, restoreWork, runCommand, tickRun, type Mode, type WorkCtx, type WorkEffect,
 } from '../store/workActions';
@@ -263,6 +265,14 @@ export function createHarnessController(
     lastEditOpen = open;
     if (!open) return;
     enqueue(() => {
+      const run = studio.getState().work.run;
+      if (isActive(run) && isQueueDriven(run)) {
+        // A crew run owns the practice copy: your own edits would be stamped as the run's. Close the panel again.
+        lastEditOpen = false;
+        layout.update(closePanel);
+        studio.update((s) => ({ ...s, ...withLog(s, services.now(), { action: 'edit_closed', status: 'info', message: 'The Edit panel was closed because a crew run is active. Stop the run first.' }) }));
+        return;
+      }
       studio.update((s) => enterSelfEditing(s, ctx()));
       syncTimer();
     });

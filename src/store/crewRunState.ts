@@ -1,5 +1,6 @@
 // @node: F14.5
 // @node: F14.7 (notes for Autopilot skips and stops)
+// @node: F14.8 (notes for the controller: Review keeps, stops, and the default stage handlers)
 // The in-memory state of one autonomous crew run (3B-3) and its pure transitions. Memory only: never saved, logged, or exported
 // (the small bookmark of A11 is built from a few numbers and ids elsewhere). No React, no store, no timers, no network.
 // Every transition returns the SAME object when it refuses, as workSlice does, and never changes the objects it was given
@@ -134,6 +135,12 @@ export const CREW_NOTES = {
   runOver: 'The run is over.',
   aiRequestCap: 'The run reached its limit of AI fix requests.',
   auditRequestCap: 'The run reached its limit of Deep Audit requests.',
+  keptStill: 'Kept by you. The re-scan still finds the problem.',
+  skippedNotBuilt: 'Not available in this build step.',
+  failedUnexpected: 'This item could not be completed.',
+  stopYou: 'The run was stopped. Changes that were kept stay.',
+  stopManual: 'The run stopped: your practice copy was changed outside the run. Changes that were kept stay.',
+  measureAlready: 'The Sandbox was already measured at 375, 768, and 1024 px.',
   recheckWords: 'Re-check results use the words "no longer found" and "still found".',
 } as const;
 
