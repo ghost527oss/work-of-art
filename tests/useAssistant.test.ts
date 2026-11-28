@@ -804,3 +804,168 @@ describe('review fix: no hand-off for mock answers, and status changes drop a he
     expect(t.calls).toHaveLength(0);
   });
 });
+
+// @node: F14.9
+// ---------------------------------------------------------------------------
+// 3B-3: queue-owned sends (the crew run's AI stage) and the wait values of a failed request
+// ---------------------------------------------------------------------------
+import { AssistantError } from '../src/engine/aiAssistant';
+
+describe('3B-3: queue-owned sends', () => {
+  const owned = (t: ReturnType<typeof setupLive>, cb: Record<string, unknown> = {}, over: Record<string, unknown> = {}) =>
+    t.actions.send({ ...liveInput(t.store), queueOwned: true, ...cb, ...over } as never);
+
+  it('a queue-owned result goes ONLY to onResult: the global hand-off never sees it, and the AI state still shows it', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    const handed: string[] = [];
+    t.actions.setResultHandler!(() => { handed.push('global'); });
+    const got: Array<{ id: string; fromCache: boolean; findingId?: string }> = [];
+    owned(t, { findingId: 'f-1', onResult: (r: AIResult, _req: unknown, info: { fromCache: boolean; findingId?: string }) => got.push({ id: r.requestId, fromCache: info.fromCache, ...(info.findingId ? { findingId: info.findingId } : {}) }) });
+    t.actions.acceptNotice!();
+    t.calls[0]!.result.resolve(liveResult(t.calls[0]!.request.requestId));
+    await settle();
+    expect(got).toEqual([{ id: t.calls[0]!.request.requestId, fromCache: false, findingId: 'f-1' }]);
+    expect(handed).toEqual([]);
+    expect(t.store.getState().ai.status).toBe('done');
+    expect(t.store.getState().ai.result?.requestId).toBe(t.calls[0]!.request.requestId);
+  });
+
+  it('a normal send still goes to the global hand-off, and per-send callbacks are ignored without queueOwned', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    const handed: string[] = [];
+    t.actions.setResultHandler!(() => { handed.push('global'); });
+    const calls: string[] = [];
+    t.actions.send({ ...liveInput(t.store), onResult: () => calls.push('r'), onError: () => calls.push('e'), onDiscard: () => calls.push('d') } as never);
+    t.actions.acceptNotice!();
+    t.calls[0]!.result.resolve(liveResult(t.calls[0]!.request.requestId));
+    await settle();
+    expect(handed).toEqual(['global']);
+    expect(calls).toEqual([]);
+  });
+
+  it('queueOwned is never copied into the request, and a queue-owned mock answer reaches onResult too', async () => {
+    const t = setupLive({ kind: 'mock' });
+    await t.actions.refreshStatus!();
+    const seen: AIResult[] = [];
+    owned(t, { onResult: (r: AIResult) => seen.push(r) });
+    expect(JSON.stringify(t.calls[0]!.request)).not.toMatch(/queueOwned|onResult|onError|onDiscard/);
+    t.calls[0]!.result.resolve({ ...liveResult(t.calls[0]!.request.requestId), mode: 'mock', meta: undefined });
+    await settle();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.mode).toBe('mock');
+  });
+
+  it('a queue-owned error goes ONLY to onError with the wait values; the failed state keeps them', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    const errors: unknown[] = [];
+    const results: number[] = [];
+    t.actions.setResultHandler!(() => { results.push(1); });
+    owned(t, { onError: (e: unknown) => errors.push(e), onResult: () => results.push(2) });
+    t.actions.acceptNotice!();
+    t.calls[0]!.result.reject(new AssistantError('rate_limited', 'busy', '2026-01-01T00:00:00Z', { retryAfterSeconds: 7, limit: 'minute' }));
+    await settle();
+    expect(errors).toEqual([{ code: 'rate_limited', message: 'busy', resetAt: '2026-01-01T00:00:00Z', retryAfterSeconds: 7, limit: 'minute' }]);
+    expect(results).toEqual([]);
+    const failed = t.store.getState().ai;
+    expect(failed.status).toBe('failed');
+    expect(failed.error).toEqual({ code: 'rate_limited', message: 'busy', resetAt: '2026-01-01T00:00:00Z', retryAfterSeconds: 7, limit: 'minute' });
+  });
+
+  it('retryAfterSeconds and limit are kept in the failed state for any send (the A2 gap), and an unexpected error stays generic', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    t.actions.send(liveInput(t.store)); t.actions.acceptNotice!();
+    t.calls[0]!.result.reject(new AssistantError('rate_limited', 'busy', undefined, { retryAfterSeconds: 30, limit: 'day' }));
+    await settle();
+    expect(t.store.getState().ai.error).toEqual({ code: 'rate_limited', message: 'busy', retryAfterSeconds: 30, limit: 'day' });
+    t.actions.clear();
+    t.actions.send(liveInput(t.store));
+    t.calls[1]!.result.reject(new Error('provider said SECRET_BODY'));
+    await settle();
+    expect(t.store.getState().ai.error).toEqual({ code: 'upstream_failure', message: 'An unexpected error occurred.' });
+  });
+
+  it('a plain Error that has a `code` but no toApiError still maps as before', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    t.actions.send(liveInput(t.store)); t.actions.acceptNotice!();
+    t.calls[0]!.result.reject(Object.assign(new Error('x'), { code: 'timeout' }));
+    await settle();
+    expect(t.store.getState().ai.error).toEqual({ code: 'timeout', message: 'x' });
+  });
+
+  it('onDiscard("notice") fires once when the held request is discarded, cancelled, cleared, or its repository changes', async () => {
+    for (const how of ['discardHeld', 'cancel', 'clear', 'reset', 'snapshot', 'mode', 'dispose'] as const) {
+      const t = setupLive();
+      await t.actions.refreshStatus!();
+      const d: string[] = [];
+      const r: number[] = [];
+      owned(t, { onDiscard: (why: string) => d.push(why), onResult: () => r.push(1), onError: () => r.push(2) });
+      expect(t.ui.getState().noticeOpen).toBe(true);
+      if (how === 'discardHeld') t.actions.discardHeld!();
+      else if (how === 'cancel') t.actions.cancel();
+      else if (how === 'clear') t.actions.clear();
+      else if (how === 'reset') t.actions.reset!();
+      else if (how === 'snapshot') t.store.update((s) => ({ ...s, snapshot: undefined }));
+      else if (how === 'mode') { t.setStatus({ kind: 'mock' }); await t.actions.refreshStatus!(); }
+      else t.controller.dispose();
+      expect(d, how).toEqual(['notice']);
+      // Nothing can send it afterwards, and a second discard does not fire again.
+      t.actions.acceptNotice!();
+      t.actions.discardHeld!();
+      expect(d, how).toEqual(['notice']);
+      expect(t.calls, how).toHaveLength(0);
+      expect(r, how).toEqual([]);
+    }
+  });
+
+  it('accepting the notice sends the request and does NOT call onDiscard; a newer held request replaces the older one (older discarded)', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    const d: string[] = [];
+    owned(t, { onDiscard: (w: string) => d.push(`a:${w}`) });
+    owned(t, { onDiscard: (w: string) => d.push(`b:${w}`) });
+    expect(d).toEqual(['a:notice']);
+    t.actions.acceptNotice!();
+    expect(t.calls).toHaveLength(1);
+    expect(d).toEqual(['a:notice']);
+  });
+
+  it('a request in flight that is cancelled calls onDiscard("cancelled") once; a finished one never does', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    t.actions.send(liveInput(t.store)); t.actions.acceptNotice!(); // the session notice is accepted
+    t.calls[0]!.result.resolve(liveResult(t.calls[0]!.request.requestId));
+    await settle();
+    const d: string[] = [];
+    const r: number[] = [];
+    owned(t, { onDiscard: (w: string) => d.push(w), onResult: () => r.push(1) }, { bypassCache: true });
+    expect(t.calls).toHaveLength(2);
+    t.actions.cancel();
+    expect(d).toEqual(['cancelled']);
+    t.calls[1]!.result.resolve(liveResult(t.calls[1]!.request.requestId));
+    await settle();
+    expect(r).toEqual([]);
+    // A finished one: the result arrives, and a later cancel does not discard it.
+    owned(t, { onDiscard: (w: string) => d.push(`2:${w}`), onResult: () => r.push(2) }, { bypassCache: true });
+    t.calls[2]!.result.resolve(liveResult(t.calls[2]!.request.requestId));
+    await settle();
+    t.actions.cancel();
+    expect(r).toEqual([2]);
+    expect(d).toEqual(['cancelled']);
+  });
+
+  it('a callback that throws does not break the controller', async () => {
+    const t = setupLive();
+    await t.actions.refreshStatus!();
+    owned(t, { onResult: () => { throw new Error('boom'); } });
+    t.actions.acceptNotice!();
+    t.calls[0]!.result.resolve(liveResult(t.calls[0]!.request.requestId));
+    await settle();
+    expect(t.store.getState().ai.status).toBe('done');
+    expect(t.actions.send(liveInput(t.store))).toBeNull();
+  });
+});

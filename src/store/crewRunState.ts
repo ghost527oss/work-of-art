@@ -1,6 +1,7 @@
 // @node: F14.5
 // @node: F14.7 (notes for Autopilot skips and stops)
 // @node: F14.8 (notes for the controller: Review keeps, stops, and the default stage handlers)
+// @node: F14.9 (notes for the AI stage; reopenUndone lets an undone AI try take its next try)
 // The in-memory state of one autonomous crew run (3B-3) and its pure transitions. Memory only: never saved, logged, or exported
 // (the small bookmark of A11 is built from a few numbers and ids elsewhere). No React, no store, no timers, no network.
 // Every transition returns the SAME object when it refuses, as workSlice does, and never changes the objects it was given
@@ -142,6 +143,9 @@ export const CREW_NOTES = {
   stopManual: 'The run stopped: your practice copy was changed outside the run. Changes that were kept stay.',
   measureAlready: 'The Sandbox was already measured at 375, 768, and 1024 px.',
   recheckWords: 'Re-check results use the words "no longer found" and "still found".',
+  skippedNotice: 'The AI notice was not accepted.',
+  skippedAiBusy: 'Skipped: another AI request was already running.',
+  skippedAiCancelled: 'Skipped: the AI request was cancelled.',
 } as const;
 
 export type CrewNoteKey = keyof typeof CREW_NOTES;
@@ -271,6 +275,14 @@ function replaceItem(s: CrewRunState, id: string, change: (i: CrewItem) => CrewI
 export function markItem(s: CrewRunState, id: string, status: ItemStatus, note: CrewNoteKey): CrewRunState {
   if (!hasNoteKey(note)) return s;
   return replaceItem(s, id, (i) => (itemMoveAllowed(i.status, status) ? { ...i, status, note: CREW_NOTES[note] } : null));
+}
+
+/**
+ * The AI stage only: an item that Autopilot undid may take its next AI try (`undone` to `working`). Refused (same object) for any other
+ * status and once the run is over. Nothing else reopens a finished item.
+ */
+export function reopenUndone(s: CrewRunState, id: string): CrewRunState {
+  return replaceItem(s, id, (i) => (i.status === 'undone' ? { ...i, status: 'working', note: CREW_NOTES.working } : null));
 }
 
 /** Counts one AI try (`tries`) or one wait (`waits`) on an item that is not finished. */

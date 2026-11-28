@@ -93,7 +93,7 @@ describe('exit gate 3: a 429 falls back, and the failure cases are plain', () =>
     sys.send(); sys.actions.acceptNotice!(); await sys.settle();
     const s = sys.store.getState();
     expect(s.ai.status).toBe('failed');
-    expect(s.ai.error).toEqual({ code: 'rate_limited', message: 'Gemini, Groq and OpenRouter are at their free limit right now. Try again in a minute.' });
+    expect(s.ai.error).toEqual({ code: 'rate_limited', message: 'Gemini, Groq and OpenRouter are at their free limit right now. Try again in a minute.', limit: 'unknown' });
     expect(s.work.proposal).toBeNull();
     const before = sys.calls.length;
     sys.send(); await sys.settle();

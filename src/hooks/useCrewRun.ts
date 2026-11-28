@@ -1,4 +1,5 @@
 // @node: F14.8
+// @node: F14.9 (StageContext.aiLive and codeConsent; the hook's default AI stage handler and eligibility)
 // The crew run controller (3B-3, design 6): auto-measure at Start, the free-fix stage, Review, Autopilot, Stop, and dispose.
 // It owns the loop over the frozen queue and every timer, store subscription, and abort handle it makes. Everything outside
 // (the store, the clock, ids, the Sandbox hooks, the file text, the recipe and AI stages, live or mock AI) is injected, so tests
@@ -21,7 +22,9 @@ import {
 import { createStore, studioStore, useStudioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
 import { crewProposalFor, proposeQueueFix, runCommand } from '../store/workActions';
 import { decideProposal, finishQueueRun, isActive, startQueueRun, type HistoryEntry } from '../store/workSlice';
-import type { AssistantUiState } from './useAssistant';
+import { makeAiEligible } from '../engine/crewEligibility';
+import { createAiStageHandler } from './crewAiStage';
+import type { AssistantUiState, SendInput } from './useAssistant';
 import { layoutStore } from './useLayout';
 
 export interface CrewClock {
@@ -46,6 +49,10 @@ export interface StageContext {
   readonly preview: CrewPreviewHooks;
   /** Aborted when the run is stopped or the controller is disposed. */
   readonly signal: AbortSignal;
+  /** The code-lines consent tick the caller passed to `start` (without it nothing goes to the AI). */
+  readonly codeConsent: boolean;
+  /** AI_MODE is live and the providers are ready, right now. */
+  aiLive(): boolean;
   newId(): string;
   /** The run's mode right now. It can change while a stage works (the user may switch Autopilot on or off). */
   mode(): CrewRunMode;
@@ -172,6 +179,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   let finalized = false;
   let inAuto = false;
   let abort = new AbortController();
+  let codeConsent = false;
   let unsub: (() => void) | null = null;
   let seen: Seen = { applied: [], undone: [], proposalId: null };
   let waiting: { proposalId: string; path: string } | null = null;
@@ -501,6 +509,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   function stageContext(item: CrewItem): StageContext {
     return {
       runId: runId as string, item, store, clock, preview: deps.preview, signal: abort.signal, newId: deps.newId,
+      codeConsent,
+      aiLive: () => deps.aiLive(),
       mode: () => ours(store.getState())?.mode ?? 'review',
       alive: () => !interrupted(),
       sleep,
@@ -611,6 +621,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       inAuto = false;
       waiting = null;
       abort = new AbortController();
+      codeConsent = opts.codeConsent === true;
       const w = store.getState().work;
       seen = { applied: w.applied, undone: w.undone, proposalId: null };
       ui.setState({ stopReason: null, deepAuditRequested: opts.deepAudit === true });
@@ -678,8 +689,8 @@ export interface CrewRunActions {
 
 export interface UseCrewRunOptions {
   /** The assistant the app already has: its status tells live from mock, and `cancel` is the Stop effect. */
-  assistant?: { ui?: Store<AssistantUiState>; cancel(): void };
-  /** A9 passes the real predicates and stage handlers here. */
+  assistant?: { ui?: Store<AssistantUiState>; cancel(): void; send?(input: SendInput): string | null };
+  /** Overrides for the defaults below (tests pass fakes here). */
   deps?: CrewRunDepsInput;
 }
 
@@ -696,6 +707,10 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
     stop: () => ref.current?.stop(),
   }), []);
   useEffect(() => {
+    const st = optionsRef.current.deps?.store ?? studioStore;
+    // With an assistant that can send, the AI stage and its eligibility are real. Without one, AI items stay skipped (A8 behaviour).
+    const canSend = typeof optionsRef.current.assistant?.send === 'function';
+    const aiEligible = makeAiEligible(() => st.getState(), () => st.getState().crewRun?.measure.done === true);
     const c = createCrewRunController({
       ui,
       aiLive: () => {
@@ -703,6 +718,13 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
         return status?.kind === 'live' && status.ready;
       },
       cancelAI: () => optionsRef.current.assistant?.cancel(),
+      ...(canSend ? {
+        aiEligible,
+        stageHandlers: {
+          ...DEFAULT_STAGE_HANDLERS,
+          ai: createAiStageHandler({ assistant: { send: (input) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' }, eligible: aiEligible }),
+        },
+      } : {}),
       ...(optionsRef.current.deps ?? {}),
     });
     ref.current = c;

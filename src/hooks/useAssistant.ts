@@ -1,5 +1,6 @@
 // @node: F2.6
 // @node: F11.8 (Phase 3A: status, notice, held request, session cache, result hand-off)
+// @node: F14.9 (3B-3: queue-owned sends with per-send callbacks; the failed state keeps the two wait values)
 // Owns the AbortController for the current AI request and coordinates between the
 // client service, the store, and the UI. Same pattern as createIngestionController.
 //
@@ -28,6 +29,18 @@ export type SendInput = BuildLiveRequestOptions & {
   bypassCache?: boolean;
   /** The finding's id, so the result hand-off can count fix attempts. */
   findingId?: string;
+  /**
+   * 3B-3. Set ONLY by the crew run's AI stage, in code. The result or error then goes to `onResult` / `onError` and NOT to the
+   * global hand-off, so AI Chat does not also act on it. It exists on this input only: no request field, answer field, or
+   * saved value can carry it, and it is never copied into the request.
+   */
+  queueOwned?: boolean;
+  /** Queue-owned sends only. Called once with the answer (live or mock) instead of the global hand-off. */
+  onResult?: ResultHandler;
+  /** Queue-owned sends only. Called once with the failed request's error (code, message, and the two wait values). */
+  onError?: (error: ApiError) => void;
+  /** Queue-owned sends only. Called once if the request never ends in a result or error: `notice` (the first-live-request notice was declined, discarded, cancelled, or cleared) or `cancelled` (the request in flight was cancelled). */
+  onDiscard?: (why: 'notice' | 'cancelled') => void;
 };
 
 export interface ResultInfo {
@@ -81,6 +94,8 @@ export interface AssistantController {
 function toApiError(error: unknown): ApiError {
   if (error instanceof Error && 'code' in error) {
     const ae = error as AssistantError;
+    // Forwards resetAt, retryAfterSeconds, and limit (a number and a word), as the failed AI state expects.
+    if (typeof ae.toApiError === 'function') return ae.toApiError();
     return ae.resetAt !== undefined ? { code: ae.code, message: ae.message, resetAt: ae.resetAt }
       : { code: ae.code, message: ae.message };
   }
@@ -116,11 +131,28 @@ export function createAssistantController(
     unsub = null;
   }
 
-  function discardHeld(): void {
+  /** Calls a per-send callback of a queue-owned request. A throw in it never breaks the controller. */
+  function safely(fn: () => void): void {
+    try { fn(); } catch { /* the stage handler's own problem; the controller goes on */ }
+  }
+
+  /** The queue-owned request now in flight (at most one). Its `onDiscard` fires if the request is cancelled before it ends. */
+  let owned: { id: string; input: SendInput } | null = null;
+
+  function dropOwned(): void {
+    const o = owned;
+    owned = null;
+    if (o?.input.onDiscard) { const fn = o.input.onDiscard; safely(() => fn('cancelled')); }
+  }
+
+  function discardHeld(notify = true): void {
+    const h = held;
     held = null;
     unsubHeld?.();
     unsubHeld = null;
     if (ui.getState().noticeOpen) ui.update((s) => ({ ...s, noticeOpen: false }));
+    // A queue-owned request that waited for the notice and will never be sent: tell its owner, once.
+    if (notify && h?.input.queueOwned === true && h.input.onDiscard) { const fn = h.input.onDiscard; safely(() => fn('notice')); }
   }
 
   function cancel(logIt = true): void {
@@ -129,6 +161,7 @@ export function createAssistantController(
     currentId = null;
     releaseSub();
     discardHeld();
+    dropOwned();
     if (logIt) store.update((s) => cancelAIRequest(s, services.now()));
   }
 
@@ -144,6 +177,7 @@ export function createAssistantController(
         current = null;
         currentId = null;
         releaseSub();
+        dropOwned();
       }
     });
   }
@@ -192,6 +226,7 @@ export function createAssistantController(
   function start(request: AIRequest, input: SendInput, key: string | undefined): void {
     const id = request.requestId;
     current?.abort();
+    dropOwned();
     const controller = new AbortController();
     current = controller;
     currentId = id;
@@ -202,26 +237,42 @@ export function createAssistantController(
       includesContent: input.includeContent && request.selectedPaths.length > 0,
     };
     store.update((s) => beginAIRequest(s, id, summary, services.now()));
+    owned = input.queueOwned === true ? { id, input } : null;
     watchRun(id);
 
     void (async () => {
       try {
         const result = await services.requestAssistant(request, { signal: controller.signal });
         if (currentId === id) {
+          // The request ended with a result: it is no longer "in flight", so the store update below cannot read as a cancel.
+          if (owned?.id === id) owned = null;
           store.update((s) => completeAIRequest(s, id, result, services.now()));
           releaseSub();
           current = null;
           currentId = null;
           if (key !== undefined && result.mode === 'live') cache.put(key, result);
-          hand(result, request, { fromCache: false, ...(input.findingId !== undefined ? { findingId: input.findingId } : {}) });
+          const info: ResultInfo = { fromCache: false, ...(input.findingId !== undefined ? { findingId: input.findingId } : {}) };
+          if (input.queueOwned === true) {
+            // Queue-owned: the answer goes to the stage handler only. The global hand-off (AI Chat) never sees it.
+            const fn = input.onResult;
+            if (fn) safely(() => fn(result, request, info));
+          } else {
+            hand(result, request, info);
+          }
         }
       } catch (error) {
         if (isAssistantAbortError(error)) return; // cancel/dispose already updated state
         if (currentId === id) {
-          store.update((s) => failAIRequest(s, id, toApiError(error), services.now()));
+          const apiError = toApiError(error);
+          if (owned?.id === id) owned = null;
+          store.update((s) => failAIRequest(s, id, apiError, services.now()));
           releaseSub();
           current = null;
           currentId = null;
+          if (input.queueOwned === true) {
+            const fn = input.onError;
+            if (fn) safely(() => fn(apiError));
+          }
         }
       }
     })();
@@ -300,10 +351,13 @@ export function createAssistantController(
     acceptNotice() {
       accepted = true;
       const h = held;
-      discardHeld();
+      discardHeld(false);
       if (!h) return;
       // Send only the request that was held for this repository, and only if nothing else is running.
-      if (store.getState().snapshot !== h.storeSnapshot || store.getState().ai.status === 'pending') return;
+      if (store.getState().snapshot !== h.storeSnapshot || store.getState().ai.status === 'pending') {
+        if (h.input.queueOwned === true && h.input.onDiscard) { const fn = h.input.onDiscard; safely(() => fn('notice')); }
+        return;
+      }
       start(h.request, h.input, h.key);
     },
 

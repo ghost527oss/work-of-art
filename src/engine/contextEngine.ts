@@ -1,5 +1,6 @@
 // @node: F11.6
 // @node: F14.3 (an optional redacted `measured` line is carried into the built context)
+// @node: F14.9 (an AI-found bug has no skill id in its request)
 // The Context Engine (browser side): decides what the live AI is allowed to see.
 // The smallest useful piece: file names, one-line connection facts, a skill id, and (only when "Include the contents" is ticked)
 // a few redacted lines around the point of interest. Cards are chosen on the server, never here. Pure.
@@ -11,7 +12,8 @@ import { redact } from './redact';
 
 export interface FocusFinding {
   path: string;
-  skillId: string;
+  /** Omitted for an AI-found bug (3B-3): its skill is not a card the model is shown. */
+  skillId?: string | undefined;
   firstLine: number;
 }
 
@@ -117,7 +119,7 @@ export function buildContext(input: ContextInput): ContextResult {
   }
 
   const context: BuiltContext = { selectedPaths: paths, notes };
-  if (finding) context.skillId = finding.skillId;
+  if (finding && finding.skillId !== undefined) context.skillId = finding.skillId;
 
   if (includeContent && paths.length > 0) {
     const items: SnippetItem[] = [];
