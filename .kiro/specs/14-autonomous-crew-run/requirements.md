@@ -72,7 +72,7 @@ Deep Audit (R16); queue, order, caps (R1); free fixes (R2); recipes (R3); Review
 ### R4. Review mode (default)
 1. Every run starts in Review. Autopilot is never on by default and never remembered between runs or saved in the bookmark.
 2. In Review every change waits for you: Approve or Reject (fix and AI) or Apply (recipe). Nothing changes by itself.
-3. A kept change still shows its re-check result ("no longer found" or "still found"; for visual changes the three-width result). PatchBay does not undo it for you, because you decided. (Undo stays one click.)
+3. A kept change still shows its re-check result ("no longer found" or "still found"; for visual changes the app re-measures at 375, 768 and 1024 px after Approve, bounded by the re-check time limit and stopped by Stop, and says "no longer found", "still found", "a new layout problem appeared" or "Could not re-measure in time"). For an AI-found bug the note says PatchBay cannot re-check it and asks you to read the change yourself (never "still found"). PatchBay does not undo it for you, because you decided. (Undo stays one click.)
 4. The current item and what it needs ("Waiting for your Approve") is always shown.
 
 ### R5. Autopilot

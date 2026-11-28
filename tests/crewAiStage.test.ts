@@ -656,6 +656,61 @@ describe('a visual finding', () => {
     w.dispose();
   });
 
+  // A14 review fix 1: Review keeps what you approved, and says what the three-width re-measure shows (R4.3).
+  describe('Review: the re-measure only changes the words', () => {
+    const reviewed = async (after: Finding[] | 'never') => {
+      let raw!: Store<StudioState>;
+      const preview = after === 'never'
+        ? { canMeasureNow: () => true, checkAll: () => new Promise<never>(() => undefined) }
+        : sandbox(after, () => raw);
+      const w = await world({ files: VIS_FILES, over: { layout: [VIS, OTHER] }, script: (req) => good(req, EDIT), preview, prepare: (s) => { raw = s; } });
+      await w.start();
+      await w.waitProposal();
+      w.approve();
+      await w.finished();
+      return w;
+    };
+    // The run's own keep line only (Approve writes its own 'Re-check' line, from the single-Approve code).
+    const logText = (w: World) => w.st().log.filter((e) => e.action === 'crew_item_kept').map((e) => e.message).join('\n');
+
+    it('no longer found at the three widths: kept, measured, and the change stays', async () => {
+      const w = await reviewed([OTHER]);
+      expect(practiceOf(w.st(), 'index.html')).toBe(FIXED_PAGE);
+      expect(w.item('index.html')).toMatchObject({ status: 'kept', note: CREW_NOTES.keptByYouGone, rechecked: 'measured' });
+      expect(CREW_NOTES.keptByYouGone).toBe('Kept by you. Measured at 375, 768 and 1024 px: the layout problem is no longer found.');
+      expect(w.preview.calls.checkAll).toBe(1);
+      expect(logText(w)).toContain('Re-check: no longer found.');
+      expect(logText(w)).not.toContain('still found');
+      w.dispose();
+    });
+
+    it('still found: kept anyway (you decided) with the "still found" words', async () => {
+      const w = await reviewed([VIS, OTHER]);
+      expect(practiceOf(w.st(), 'index.html')).toBe(FIXED_PAGE);
+      expect(w.st().work.applied).toHaveLength(1);
+      expect(w.item('index.html')).toMatchObject({ status: 'kept', note: CREW_NOTES.keptByYouStill, rechecked: 'measured' });
+      expect(logText(w)).toContain('Re-check: still found.');
+      w.dispose();
+    });
+
+    it('a new layout problem: kept anyway with the "new layout problem" words', async () => {
+      const w = await reviewed([OTHER_WIDER]);
+      expect(practiceOf(w.st(), 'index.html')).toBe(FIXED_PAGE);
+      expect(w.item('index.html')).toMatchObject({ status: 'kept', note: CREW_NOTES.keptByYouNew });
+      expect(CREW_NOTES.keptByYouNew).toBe('Kept by you. Measured at 375, 768 and 1024 px: a new layout problem appeared.');
+      w.dispose();
+    });
+
+    it('a re-measure that does not finish in time: kept, "Could not re-measure in time", the timer is gone', async () => {
+      const w = await reviewed('never');
+      expect(practiceOf(w.st(), 'index.html')).toBe(FIXED_PAGE);
+      expect(w.item('index.html')).toMatchObject({ status: 'kept', note: CREW_NOTES.keptByYouTimeout, rechecked: 'scanned' });
+      expect(CREW_NOTES.keptByYouTimeout).toBe('Kept by you. Could not re-measure in time.');
+      expect(w.clock.pendingCount()).toBe(0);
+      w.dispose();
+    });
+  });
+
   it('a visual finding is not sent when the page was not measured: it is Guided and nothing is requested', async () => {
     const w = await world({ files: VIS_FILES, over: { layout: [VIS, OTHER], widths: [375] }, script: (req) => good(req, EDIT) });
     await w.start();
@@ -705,6 +760,21 @@ describe('an AI-found bug', () => {
     expect(practiceOf(w.st(), 'app.js')).toBe(APP.replace('foo(a);', 'foo(a + 1);'));
     expect(w.item('app.js').status).toBe('kept');
     expect(w.st().crewRun!.autoApplied).toBe(0);
+    w.dispose();
+  });
+
+  it('A14 review fix 1: Review keeps it with the fixed "read the change yourself" words, never "still found" or "no longer found"', async () => {
+    const w = await world({ files, over: { aiFindings: [FOUND()] }, script: (req) => good(req, EDIT) });
+    await w.start();
+    await w.waitProposal();
+    w.approve();
+    await w.finished();
+    expect(w.item('app.js')).toMatchObject({ status: 'kept', note: CREW_NOTES.keptAiFound, rechecked: 'none' });
+    expect(CREW_NOTES.keptAiFound).toBe('Kept by you. PatchBay cannot re-check an AI-found problem, so please read the change yourself.');
+    const log = w.st().log.filter((e) => e.action === 'crew_item_kept').map((e) => e.message).join('\n');
+    expect(log).toContain('PatchBay cannot re-check an AI-found problem');
+    expect(log).not.toMatch(/still found|no longer found/);
+    expect(w.st().crewRun!.summary!.reScannedOnly).toBe(0);
     w.dispose();
   });
 

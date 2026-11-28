@@ -16,10 +16,10 @@ import { buildCrewQueue, GUIDED_REASONS, type AiEligibility, type CrewItem } fro
 import type { AuditChunk } from '../engine/audit/auditRank';
 import { planWait } from '../engine/waitPlan';
 import { practiceContent } from '../engine/practiceScript';
-import { visualKeysOf } from '../engine/runVerify';
+import { decideKeep, visualKeysOf, type KeepReason } from '../engine/runVerify';
 import type { Finding } from '../engine/scanFindingTypes';
 import { crewStartState, mergedFindings } from '../engine/scanView';
-import { runAutoApply, type AutoApplyDeps, type AutoApplyResult, type MeasureOutcome } from '../store/autoApply';
+import { currentKeys, isHtmlOrCss, keepTargetOf, runAutoApply, scanFindingsOf, type AutoApplyDeps, type AutoApplyResult, type MeasureOutcome } from '../store/autoApply';
 import {
   advance, bumpItem, clearWait, continueFromQuota, CREW_NOTES, currentItem, finishRun, markItem, modeRefusal, pauseForQuota, setAudit, setMeasure,
   setMode as setCrewMode, setQueue, setRechecked, setStatus, setWait, startCrewRunState, stopRunState, TERMINAL_ITEM,
@@ -207,6 +207,17 @@ function realClock(): CrewClock {
 }
 
 /** No bookmark: nothing is saved or cleared (the default for a controller made without storage). */
+/** Review keeps a visual change you approved; only the words come from the keep decision (fixed phrases, no undo). */
+const KEPT_BY_YOU: Record<KeepReason, { note: CrewNoteKey; phrase: string }> = {
+  no_longer_found: { note: 'keptByYouGone', phrase: 'no longer found' },
+  still_found: { note: 'keptByYouStill', phrase: 'still found' },
+  new_problem: { note: 'keptByYouNew', phrase: 'a new problem appeared' },
+  new_layout: { note: 'keptByYouNew', phrase: 'a new layout problem appeared' },
+  worse_width: { note: 'keptByYouNew', phrase: 'a new layout problem appeared' },
+  timeout: { note: 'keptByYouTimeout', phrase: 'could not be re-measured in time' },
+  review_required: { note: 'keptByYouTimeout', phrase: 'could not be re-measured in time' },
+};
+
 const NO_BOOKMARK: RunBookmarkPort = { save: () => ({ ok: true }), clear: () => undefined, load: () => null, present: () => false };
 
 const noteKeyFor = (text: string, fallback: CrewNoteKey): CrewNoteKey => {
@@ -611,6 +622,12 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     if (!proposal || proposal.id !== proposalId) return { status: 'skipped', note: 'proposalMismatch' };
     const appliedBefore = s0.work.applied;
     const before = skillCount(s0, item);
+    // For a visual item the keep result comes from the three-width re-measure (R4.3). Captured before the change is applied.
+    const visual = item.origin === 'measured';
+    const proposalDiff = proposal.diff;
+    const keepTarget = keepTargetOf(s0, item, proposal.findingId);
+    const beforeKeys = visual ? currentKeys(s0) : null;
+    const beforeFindings = scanFindingsOf(s0, proposal.path);
     waiting = { proposalId, path: proposal.path };
     seen = { applied: s0.work.applied, undone: s0.work.undone, proposalId };
     mark(item.id, 'waiting', why);
@@ -623,6 +640,36 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     const last = s1.work.applied[s1.work.applied.length - 1];
     const approved = s1.work.applied.length === appliedBefore.length + 1 && !!last && last.path === path;
     mark(item.id, 'working', 'working');
+    if (approved && item.origin === 'ai') {
+      // An AI-found problem cannot be re-scanned: never "still found" or "no longer found".
+      updateCrew((c) => markItem(c, item.id, 'kept', 'keptAiFound'));
+      log('crew_item_kept', 'verified', `Kept the change to ${path} (you approved it). PatchBay cannot re-check an AI-found problem.`, [path]);
+      return { status: 'kept', note: 'keptAiFound' };
+    }
+    if (approved && visual) {
+      // The change stays: you decided. Only the words change with the re-measure.
+      let note: CrewNoteKey = 'keptByYouNoMeasure';
+      let rechecked: 'scanned' | 'measured' = 'scanned';
+      let phrase = 'the layout could not be measured here';
+      if (beforeKeys !== null && isHtmlOrCss(path) && deps.preview.canMeasureNow()) {
+        const r = await withTimeout(measureForAuto(), CREW_RUN_LIMITS.recheckTimeoutMs, { status: 'timeout' as const, visualKeys: null }, { status: 'unavailable' as const, visualKeys: null });
+        const now = store.getState();
+        const measured = r.status === 'done' && r.visualKeys !== null && !interrupted();
+        const scanOk = now.scan.status === 'done' && now.scan.result !== null;
+        const d = decideKeep({
+          item: keepTarget, diff: proposalDiff, kind: 'visual',
+          before: { findingsInFile: beforeFindings, visualKeys: beforeKeys },
+          after: { findingsInFile: scanFindingsOf(now, path), visualKeys: measured ? r.visualKeys : null, timedOut: !scanOk || !measured },
+        });
+        const words = KEPT_BY_YOU[d.reason];
+        note = words.note;
+        phrase = words.phrase;
+        rechecked = measured ? 'measured' : 'scanned';
+      }
+      updateCrew((c) => setRechecked(markItem(c, item.id, 'kept', note), item.id, rechecked));
+      log('crew_item_kept', 'verified', `Kept the change to ${path} (you approved it). Re-check: ${phrase}.`, [path]);
+      return { status: 'kept', note };
+    }
     if (approved) {
       // The re-scan result was already computed by Approve. Only "no longer found" or "still found", never "fixed".
       const gone = skillCount(s1, item) < before;

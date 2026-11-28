@@ -7,7 +7,7 @@
 // Privacy: the Log gets fixed phrases, paths, and numbers only. No file text, quote, or AI text.
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
 import type { CrewItem, RecheckState } from '../engine/crewQueue';
-import { decideKeep, visualKeysOf, visualTargetIn, type FileFinding, type KeepReason } from '../engine/runVerify';
+import { decideKeep, visualKeysOf, visualTargetIn, type FileFinding, type KeepItem, type KeepReason } from '../engine/runVerify';
 import { mergedFindings } from '../engine/scanView';
 import { problemKey } from '../preview/recipes';
 import { countAutoApplied, markItem, setRechecked, CREW_NOTES, type CrewNoteKey, type CrewRunState } from './crewRunState';
@@ -86,7 +86,17 @@ export function undoRecipeEntry(state: StudioState, entryId: string, ctx: { now:
   return r.ok ? r.state : state;
 }
 
-const isHtmlOrCss = (path: string): boolean => /\.(?:html?|css)$/i.test(path);
+/** The target of a keep-or-undo decision. The queue is frozen, so a line can be out of date after an earlier change: the live finding knows where the target is now. */
+export function keepTargetOf(state: StudioState, item: CrewItem, findingId: string | undefined): KeepItem {
+  const live = mergedFindings(state).find((f) => f.id === (findingId ?? item.id))
+    ?? mergedFindings(state).find((f) => f.skillId === item.skillId && f.path === item.path && f.firstLine === item.line);
+  return {
+    origin: item.origin, skillId: item.skillId, path: live?.path ?? item.path, line: live?.firstLine ?? item.line,
+    ...(item.origin === 'measured' && live ? { problemKey: problemKey(live) } : {}),
+  };
+}
+
+export const isHtmlOrCss = (path: string): boolean => /\.(?:html?|css)$/i.test(path);
 
 function log(store: Store<StudioState>, now: number, action: string, status: 'verified' | 'undone' | 'info' | 'failed', message: string, paths: string[] = []): void {
   store.update((s) => ({ ...s, ...withLog(s, now, { action, status, message, affectedPaths: paths }) }));
@@ -98,12 +108,12 @@ function updateCrew(store: Store<StudioState>, runId: string, change: (c: CrewRu
 }
 
 /** The offline scan findings of one file, by skill and line. */
-function scanFindingsOf(state: StudioState, path: string): FileFinding[] {
+export function scanFindingsOf(state: StudioState, path: string): FileFinding[] {
   return (state.scan.result?.findings ?? []).filter((f) => f.path === path).map((f) => ({ skillId: f.skillId, firstLine: f.firstLine }));
 }
 
 /** The measured keys of the latest finished three-width check, or null. */
-function currentKeys(state: StudioState): Set<string> | null {
+export function currentKeys(state: StudioState): Set<string> | null {
   const l = state.preview.layout;
   return l.status === 'done' && RECHECK_WIDTHS.every((w) => l.widths.includes(w)) ? visualKeysOf(l.findings) : null;
 }
@@ -164,13 +174,7 @@ async function apply({ store, deps, item, proposalId }: AutoApplyInput, progress
 
   const kind = item.origin === 'measured' ? 'visual' : 'scan';
   const changedPath = proposal.path;
-  // The queue is frozen, so a line can be out of date after an earlier change. The live finding knows where the target is now.
-  const live = mergedFindings(state).find((f) => f.id === (proposal.findingId ?? item.id))
-    ?? mergedFindings(state).find((f) => f.skillId === item.skillId && f.path === item.path && f.firstLine === item.line);
-  const target = {
-    origin: item.origin, skillId: item.skillId, path: live?.path ?? item.path, line: live?.firstLine ?? item.line,
-    ...(kind === 'visual' && live ? { problemKey: problemKey(live) } : {}),
-  };
+  const target = keepTargetOf(state, item, proposal.findingId);
 
   const wantsMeasure = isHtmlOrCss(changedPath) && deps.canMeasure();
   const beforeKeys = wantsMeasure ? currentKeys(state) : null;
