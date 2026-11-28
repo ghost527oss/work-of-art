@@ -1,6 +1,7 @@
 // @node: F4.4
 // @node: F11.9 (Phase 3A: Proposal source `ai`)
 // @node: F14.1 (3B-3: optional runId on HistoryEntry)
+// @node: F14.5 (3B-3: a crew Run can be queue-driven; the step ticks and the step command never advance it)
 // Pure state for the practice run: the run, the one waiting proposal, the history, and the
 // command replies. Every transition returns the SAME object when it refuses, so nothing
 // re-renders and nothing is saved. The `*Refusal` helpers give the plain-English reason.
@@ -21,6 +22,11 @@ export interface Run {
   autoAdvance: boolean;
   position: number;
   steps: RunStep[];
+  /**
+   * 3B-3: `queue` means the crew run controller drives the items itself. The run stays the "a run is active" marker for every
+   * gate (start, AI Chat, Stop bar), but the timer, `tickRun`, and the step commands never advance it. Never saved.
+   */
+  driver?: 'queue';
 }
 
 export interface Proposal {
@@ -80,6 +86,7 @@ export const MSG = {
   pauseFirst: 'Pause the run first.',
   decideFirst: 'Decide the waiting proposal first.',
   nothingToStop: 'Nothing to stop.',
+  queueRun: 'The crew run works through its own queue. Use Stop to end it.',
   noProposal: 'No proposal is waiting.',
   nothingToUndo: 'Nothing to undo.',
   nothingToRedo: 'Nothing to redo.',
@@ -88,6 +95,11 @@ export const MSG = {
 
 export function isActive(run: Run | null): run is Run {
   return run !== null && (run.status === 'running' || run.status === 'paused' || run.status === 'awaiting_decision');
+}
+
+/** A run the crew run controller drives (3B-3). Ticks, `pause`, `resume`, and `step` leave it alone. */
+export function isQueueDriven(run: Run | null): boolean {
+  return run !== null && run.driver === 'queue';
 }
 
 // ---------------------------------------------------------------------------
@@ -102,12 +114,14 @@ export function startRefusal(w: WorkState, selfEditing: boolean): string | null 
 
 export function pauseRefusal(w: WorkState): string | null {
   if (!isActive(w.run)) return MSG.noRun;
+  if (isQueueDriven(w.run)) return MSG.queueRun;
   if (!w.run.autoAdvance) return MSG.alreadyPaused;
   return null;
 }
 
 export function resumeRefusal(w: WorkState, selfEditing: boolean): string | null {
   if (!isActive(w.run)) return MSG.noRun;
+  if (isQueueDriven(w.run)) return MSG.queueRun;
   if (selfEditing) return MSG.closeEdit;
   if (w.run.autoAdvance) return MSG.alreadyRunning;
   return null;
@@ -116,6 +130,7 @@ export function resumeRefusal(w: WorkState, selfEditing: boolean): string | null
 export function stepRefusal(w: WorkState, selfEditing: boolean): string | null {
   const run = w.run;
   if (!isActive(run)) return MSG.noRun;
+  if (isQueueDriven(run)) return MSG.queueRun;
   if (selfEditing) return MSG.closeEdit;
   if (run.status === 'running') return MSG.pauseFirst;
   if (run.status === 'awaiting_decision') return MSG.decideFirst;
@@ -163,6 +178,27 @@ export function startRun(w: WorkState, runId: string, steps: RunStep[], selfEdit
   };
 }
 
+/**
+ * Starts the queue-driven crew run marker (3B-3). One placeholder step, `autoAdvance` false, `driver: 'queue'`: nothing in the
+ * harness advances it. The crew run controller ends it with `finishQueueRun` or `stopRun`. Refused like any other start.
+ */
+export function startQueueRun(w: WorkState, runId: string, selfEditing: boolean): WorkState {
+  if (startRefusal(w, selfEditing) !== null) return w;
+  return {
+    ...w,
+    run: { id: runId, kind: 'crew', status: 'running', autoAdvance: false, position: 0, steps: [{ kind: 'info', title: 'Skeleton Crew run' }], driver: 'queue' },
+    proposal: null,
+    runSeq: w.runSeq + 1,
+  };
+}
+
+/** The controller ended a queue-driven run on its own. Refused (same object) for any other run or while a proposal waits. */
+export function finishQueueRun(w: WorkState): WorkState {
+  const run = w.run;
+  if (!isQueueDriven(run) || !isActive(run) || w.proposal !== null) return w;
+  return { ...w, run: { ...run, status: 'finished', position: run.steps.length } };
+}
+
 export function pauseRun(w: WorkState): WorkState {
   if (pauseRefusal(w) !== null) return w;
   const run = w.run as Run;
@@ -196,7 +232,7 @@ export type ProposalBuilder = (step: RunStep) => { diff: string; title: string; 
  */
 export function runOneStep(w: WorkState, proposalId: string, build?: ProposalBuilder): WorkState {
   const run = w.run;
-  if (!run || w.proposal !== null) return w;
+  if (!run || w.proposal !== null || isQueueDriven(run)) return w;
   if (run.status !== 'running' && run.status !== 'paused') return w;
   const step = run.steps[run.position];
   if (!step) return w;
@@ -226,7 +262,7 @@ export function decideProposal(w: WorkState, decision: 'approve' | 'reject', ent
   if (decisionRefusal(w, decision) !== null) return w;
   const run = w.run;
   const nextRun: Run | null =
-    run && run.status === 'awaiting_decision' ? { ...run, status: run.autoAdvance ? 'running' : 'paused' } : run;
+    run && run.status === 'awaiting_decision' ? { ...run, status: run.autoAdvance || isQueueDriven(run) ? 'running' : 'paused' } : run;
   if (decision === 'reject') return { ...w, proposal: null, run: nextRun };
   if (!entry) return w;
   return { ...w, proposal: null, run: nextRun, applied: [...w.applied, { ...entry }], undone: [] };
@@ -273,7 +309,7 @@ export function redoChange(w: WorkState): WorkState {
 /** The Edit panel opened: pause a running run, or stop auto-advance while a decision waits. */
 export function setSelfEditingPause(w: WorkState): WorkState {
   const run = w.run;
-  if (!run) return w;
+  if (!run || isQueueDriven(run)) return w;
   if (run.status === 'running') return { ...w, run: { ...run, status: 'paused', autoAdvance: false } };
   if (run.status === 'awaiting_decision' && run.autoAdvance) return { ...w, run: { ...run, autoAdvance: false } };
   return w;
@@ -295,6 +331,6 @@ export function workProblems(w: WorkState): string[] {
   if (w.run && w.run.position > w.run.steps.length) p.push('position past the end');
   if (w.run && w.run.steps.length > (w.run.kind === 'crew' ? SCAN_LIMITS.crewSteps : WORK_LIMITS.maxSteps)) p.push('too many steps');
   if (w.chat.length > WORK_LIMITS.maxChatReplies) p.push('too many chat lines');
-  if (w.run?.status === 'running' && !w.run.autoAdvance) p.push('running without autoAdvance');
+  if (w.run?.status === 'running' && !w.run.autoAdvance && w.run.driver !== 'queue') p.push('running without autoAdvance');
   return p;
 }

@@ -1,10 +1,11 @@
 // @node: F4.4
+// @node: F14.5 (queue-driven run marker)
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { RunStep } from '../src/engine/practiceScript';
 import {
-  addChat, createProposal, decideProposal, idleWork, MSG, pauseRun, redoChange, resumeRun, runOneStep,
-  setSelfEditingPause, startRun, stepRun, stopRun, undoChange, workProblems,
+  addChat, createProposal, decideProposal, finishQueueRun, idleWork, MSG, pauseRun, redoChange, resumeRun, runOneStep,
+  pauseRefusal, resumeRefusal, setSelfEditingPause, startQueueRun, startRun, stepRefusal, stepRun, stopRun, undoChange, workProblems,
   type HistoryEntry, type WorkState,
 } from '../src/store/workSlice';
 
@@ -276,5 +277,51 @@ describe('random sequences keep the invariants', () => {
       }
       expect(workProblems(w)).toEqual([]);
     }
+  });
+});
+
+describe('queue-driven run marker (3B-3)', () => {
+  const q = () => startQueueRun(idleWork(), 'q1', false);
+
+  it('starts running with autoAdvance false and no problems, and is refused like any start', () => {
+    const w = q();
+    expect(w.run).toMatchObject({ id: 'q1', kind: 'crew', status: 'running', autoAdvance: false, position: 0, driver: 'queue' });
+    expect(workProblems(w)).toEqual([]);
+    expect(startQueueRun(w, 'q2', false)).toBe(w);
+    expect(startQueueRun(idleWork(), 'q3', true).run).toBeNull();
+    expect(startRun(w, 'r', STEPS, false)).toBe(w);
+  });
+
+  it('runOneStep and stepRun never advance it', () => {
+    const w = q();
+    expect(runOneStep(w, 'p1')).toBe(w);
+    expect(stepRun(w, false, 'p1')).toBe(w);
+  });
+
+  it('pause, resume, and step refuse with one message; Edit opening leaves it alone', () => {
+    const w = q();
+    expect(pauseRefusal(w)).toBe(MSG.queueRun);
+    expect(resumeRefusal(w, false)).toBe(MSG.queueRun);
+    expect(stepRefusal(w, false)).toBe(MSG.queueRun);
+    expect(pauseRun(w)).toBe(w);
+    expect(resumeRun(w, false)).toBe(w);
+    expect(setSelfEditingPause(w)).toBe(w);
+  });
+
+  it('a decided proposal returns it to running; stop ends it; finish needs no waiting proposal', () => {
+    const w = q();
+    const waiting = createProposal(w, { id: 'p', path: 'x.ts', title: 't', diff: 'd', source: 'ai' });
+    expect(waiting.run!.status).toBe('awaiting_decision');
+    expect(workProblems(waiting)).toEqual([]);
+    expect(decideProposal(waiting, 'reject').run).toMatchObject({ status: 'running', autoAdvance: false });
+    expect(decideProposal(waiting, 'approve', entry(1)).run!.status).toBe('running');
+    expect(finishQueueRun(waiting)).toBe(waiting);
+    expect(stopRun(w).run).toMatchObject({ status: 'stopped', driver: 'queue' });
+    expect(finishQueueRun(w).run!.status).toBe('finished');
+    expect(finishQueueRun(startRun(idleWork(), 'r1', STEPS, false))).toEqual(startRun(idleWork(), 'r1', STEPS, false));
+  });
+
+  it('a legacy run is unchanged: no driver field', () => {
+    expect(started().run).not.toHaveProperty('driver');
   });
 });

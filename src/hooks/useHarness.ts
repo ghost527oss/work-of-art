@@ -1,5 +1,6 @@
 // @node: F4.7
 // @node: F11.9 (resetAI service)
+// @node: F14.5 (no tick timer for a queue-driven crew run)
 // The harness controller: owns the single run timer, turns typed commands and button presses
 // into one pure update each, bridges the layout store (Edit panel opening), and saves and
 // restores the work with the restore gate. No network and no AI request: the only AI
@@ -113,7 +114,7 @@ export function createHarnessController(
   function syncTimer(): void {
     const s = studio.getState();
     const run = s.work.run;
-    const should = !disposed && s.snapshot !== undefined && run !== null && run.status === 'running';
+    const should = !disposed && s.snapshot !== undefined && run !== null && run.status === 'running' && run.driver !== 'queue';
     if (!should) {
       clearTimer();
       return;

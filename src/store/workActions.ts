@@ -2,6 +2,7 @@
 // @node: F6.7 (crew runs: start crew, crew steps, re-check after changes)
 // @node: F8.5 (applyUserEdit)
 // @node: F11.9 (approve: hash round trip and re-check line for AI proposals)
+// @node: F14.5 (a queue-driven crew run is never advanced by a tick or a step)
 // Whole-state work actions: pure transitions from workSlice plus Log entries and chat replies,
 // as one atomic update. Imports withLog from useStudioStore, as aiActions.ts does.
 // useStudioStore imports only `idleWork` from workSlice, so there is no import cycle.
@@ -25,7 +26,7 @@ import type { PanelId } from './layoutSlice';
 import { type StudioState, withLog, MAX_LOG_ENTRIES } from './useStudioStore';
 import { repoKeyOf, type WorkRecord } from './workStorage';
 import {
-  addChat, decideProposal, decisionRefusal, idleWork, workProblems, pauseRefusal, pauseRun, redoChange, redoRefusal,
+  addChat, decideProposal, decisionRefusal, idleWork, isQueueDriven, workProblems, pauseRefusal, pauseRun, redoChange, redoRefusal,
   resumeRefusal, resumeRun, runOneStep, setSelfEditingPause, startRefusal, startRun, stepRefusal,
   stopRefusal, stopRun, undoChange, undoRefusal, amendLastEntry, appendEntry, dropLastEntry, type HistoryEntry, type ProposalBuilder, type Run, type WorkState,
 } from './workSlice';
@@ -202,7 +203,7 @@ function crewStepAndLog(state: StudioState, ctx: WorkCtx): StudioState {
 /** Runs the step at the run's position and logs it. Caller has checked the guard. */
 function runStepAndLog(state: StudioState, ctx: WorkCtx): StudioState {
   const before = state.work.run;
-  if (!before) return state;
+  if (!before || isQueueDriven(before)) return state;
   if (before.kind === 'crew') return crewStepAndLog(state, ctx);
   const stepBefore = before.steps[before.position];
   const next = runOneStep(state.work, ctx.newId());
@@ -221,7 +222,7 @@ function runStepAndLog(state: StudioState, ctx: WorkCtx): StudioState {
 /** One timer tick. Ignored unless the run is `running`, has this id, and is at this position. */
 export function tickRun(state: StudioState, runId: string, position: number, ctx: WorkCtx): StudioState {
   const run = state.work.run;
-  if (!run || run.status !== 'running' || run.id !== runId || run.position !== position) return state;
+  if (!run || isQueueDriven(run) || run.status !== 'running' || run.id !== runId || run.position !== position) return state;
   return runStepAndLog(state, ctx);
 }
 
