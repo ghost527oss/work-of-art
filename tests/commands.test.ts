@@ -1,4 +1,5 @@
 // @node: F4.2
+// @node: F14.6 (undo run)
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { WORK_LIMITS } from '../src/config/workLimits';
@@ -38,6 +39,31 @@ describe('parseCommand: accepted', () => {
     });
   }
   it('open with case, slash, and spacing', () => expect(parseCommand(' /OPEN   Chat ')).toEqual({ kind: 'command', name: 'open', arg: 'chat' }));
+});
+
+describe('parseCommand: undo run (F14.6)', () => {
+  for (const v of ['undo run', 'UNDO RUN', '/undo run', '  /Undo   Run  ', 'undo\trun']) {
+    it(`${JSON.stringify(v)}`, () => expect(parseCommand(v)).toEqual({ kind: 'command', name: 'undo', arg: 'run' }));
+  }
+  it('plain undo still has no argument', () => expect(parseCommand('undo')).toEqual({ kind: 'command', name: 'undo' }));
+  for (const v of ['undo everything', 'undo runs', 'undo 1', '/undo crew']) {
+    it(`${JSON.stringify(v)} is refused with the form`, () => expect(parseCommand(v)).toEqual({ kind: 'refused', reply: 'Use: undo, or undo run.' }));
+  }
+  for (const v of ['undo run now', 'undo the run', 'undo run please']) {
+    it(`${JSON.stringify(v)} is not a command`, () => expect(parseCommand(v)).toEqual({ kind: 'none' }));
+  }
+  it('redo takes no argument, so "redo run" is refused', () => {
+    const r = parseCommand('redo run');
+    expect(r.kind).toBe('refused');
+  });
+  it('there is no new action name: undo run is the undo action', () => {
+    expect(ACTIONS.map((a) => a.name)).not.toContain('undo run');
+    expect(ACTIONS.filter((a) => a.name === 'undo')).toHaveLength(1);
+  });
+  it('the help line for undo says how to undo a whole run', () => {
+    expect(HELP_LINES).toContain('undo: Take back the last applied change, or type undo run to take back a whole crew run.');
+    expect(HELP_LINES).toHaveLength(13);
+  });
 });
 
 describe('parseCommand: refused', () => {

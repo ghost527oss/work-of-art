@@ -3,6 +3,7 @@
 // @node: F8.5 (applyUserEdit)
 // @node: F11.9 (approve: hash round trip and re-check line for AI proposals)
 // @node: F14.5 (a queue-driven crew run is never advanced by a tick or a step)
+// @node: F14.6 (runId stamping, run-aware edit merge, undoRun: all-or-nothing run-level undo)
 // Whole-state work actions: pure transitions from workSlice plus Log entries and chat replies,
 // as one atomic update. Imports withLog from useStudioStore, as aiActions.ts does.
 // useStudioStore imports only `idleWork` from workSlice, so there is no import cycle.
@@ -24,9 +25,10 @@ import { PRACTICE_COMMENT, buildPracticeDiff, buildPracticeScript, practiceConte
 import { commentLineFor } from '../engine/unifiedDiff';
 import type { PanelId } from './layoutSlice';
 import { type StudioState, withLog, MAX_LOG_ENTRIES } from './useStudioStore';
+import { planRunUndo } from './runUndo';
 import { repoKeyOf, type WorkRecord } from './workStorage';
 import {
-  addChat, decideProposal, decisionRefusal, idleWork, isQueueDriven, workProblems, pauseRefusal, pauseRun, redoChange, redoRefusal,
+  addChat, closeEditKey, decideProposal, decisionRefusal, idleWork, isActive, isQueueDriven, MSG, runIdOf, workProblems, pauseRefusal, pauseRun, redoChange, redoRefusal,
   resumeRefusal, resumeRun, runOneStep, setSelfEditingPause, startRefusal, startRun, stepRefusal,
   stopRefusal, stopRun, undoChange, undoRefusal, amendLastEntry, appendEntry, dropLastEntry, type HistoryEntry, type ProposalBuilder, type Run, type WorkState,
 } from './workSlice';
@@ -357,6 +359,7 @@ export function runCommand(state: StudioState, cmd: CommandInput, ctx: WorkCtx):
       const entry: HistoryEntry = {
         id: ctx.newId(), path: proposal.path, title: proposal.title, at: ctx.now, diff: proposal.diff,
         beforeHash: hashText(current), afterHash: hashText(result.text),
+        ...(runIdOf(w) ? { runId: runIdOf(w) } : {}),
         ...(proposal.source === 'crew' && proposal.findingId ? { area: state.scan.result?.findings.find((f) => f.id === proposal.findingId)?.primary } : {}),
       };
       const afterState = refreshFindings({ ...state, work: decideProposal(w, 'approve', entry) }, [proposal.path]);
@@ -386,6 +389,10 @@ export function runCommand(state: StudioState, cmd: CommandInput, ctx: WorkCtx):
     }
     case 'undo':
     case 'redo': {
+      if (name === 'undo' && cmd.arg === 'run') {
+        const r = undoRun(state, undefined, ctx);
+        return r.ok ? accept(r.state, label, `Undid ${r.count} change${r.count === 1 ? '' : 's'} from the run.`) : refuse(r.state, label, r.reason);
+      }
       const refusal = name === 'undo' ? undoRefusal(w) : redoRefusal(w);
       if (refusal) return refuse(state, label, refusal);
       const entry = name === 'undo' ? w.applied[w.applied.length - 1]! : w.undone[w.undone.length - 1]!;
@@ -507,7 +514,9 @@ export function applyUserEdit(state: StudioState, edit: UserEdit, ctx: WorkCtx):
   const current = practiceContent(snap, w.applied, edit.path);
   if (current === undefined || hashText(current) !== edit.baseHash) return { state, recorded: false, reason: EDIT_REASONS.changed };
   const last = w.applied[w.applied.length - 1];
-  const merging = !!last && last.editKey === edit.editKey && last.path === edit.path && w.undone.length === 0;
+  const stamp = runIdOf(w);
+  // A burst never merges across runs: both undefined (your own changes) count as the same.
+  const merging = !!last && last.editKey === edit.editKey && last.path === edit.path && w.undone.length === 0 && last.runId === stamp;
   let work: WorkState;
   let message: string;
   let diff: string | null;
@@ -531,7 +540,7 @@ export function applyUserEdit(state: StudioState, edit: UserEdit, ctx: WorkCtx):
     if (diff === null) return { state, recorded: false, reason: undefined };
     const check = checkDiff(current, diff, edit.newContent);
     if (check) return { state, recorded: false, reason: check };
-    work = appendEntry(w, { id: ctx.newId(), path: edit.path, title: edit.title.slice(0, 80), at: ctx.now, diff, beforeHash: hashText(current), afterHash: hashText(edit.newContent), editKey: edit.editKey.slice(0, 200) });
+    work = appendEntry(w, { id: ctx.newId(), path: edit.path, title: edit.title.slice(0, 80), at: ctx.now, diff, beforeHash: hashText(current), afterHash: hashText(edit.newContent), editKey: edit.editKey.slice(0, 200), ...(stamp ? { runId: stamp } : {}) });
     message = `Style change recorded: ${edit.title.slice(0, 80)}`;
   }
   const s = logAll(refreshFindings({ ...state, work }, [edit.path]), ctx.now, [{ action: 'style_recorded', status: 'applied', message, affectedPaths: [edit.path] }]);
@@ -544,4 +553,67 @@ function checkDiff(from: string, diff: string, expected: string): string | null 
   const r = applyUnifiedDiff(from, diff);
   if (!r.ok || r.text !== expected) return EDIT_REASONS.changed;
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Undo this run (3B-3, design 9): every applied entry of one run, newest first, all or nothing.
+// ---------------------------------------------------------------------------
+
+export type UndoRunResult =
+  | { ok: true; state: StudioState; count: number; paths: string[] }
+  | { ok: false; state: StudioState; reason: string };
+
+const RUN_UNDO_STOP_FIRST = 'Stop the run first.';
+const RUN_UNDO_AI_PENDING = 'Wait for the AI request to finish, or stop it first.';
+const RUN_UNDO_WAITING = 'The run is waiting for the free AI. Stop the run first.';
+
+/** Plain reason when Undo this run is not allowed right now, or null. Paused for the daily limit is allowed. */
+function undoRunRefusal(state: StudioState): string | null {
+  const w = state.work;
+  const crew = state.crewRun?.status;
+  if (w.proposal !== null) return MSG.decideFirst;
+  if (state.ai.status === 'pending') return RUN_UNDO_AI_PENDING;
+  if (crew === 'waiting') return RUN_UNDO_WAITING;
+  if (isActive(w.run) && isQueueDriven(w.run) && crew !== 'paused_quota') return RUN_UNDO_STOP_FIRST;
+  if (w.run?.status === 'running' && !isQueueDriven(w.run)) return MSG.pauseFirst;
+  return null;
+}
+
+function newestRunId(state: StudioState): string | undefined {
+  const w = state.work;
+  for (let i = w.applied.length - 1; i >= 0; i--) {
+    const id = w.applied[i]!.runId;
+    if (id) return id;
+  }
+  return isQueueDriven(w.run) ? w.run!.id : undefined;
+}
+
+/**
+ * Reverts all applied entries of `runId` (default: the newest run found in History) in ONE update: the entries move to the redo
+ * list newest first (so Redo works one at a time, oldest first), the touched paths are re-scanned once, and one Log line is
+ * written. Any refusal changes nothing except one Log line with the plain reason. Log lines hold counts, paths, and the run id.
+ */
+export function undoRun(state: StudioState, runId: string | undefined, ctx: WorkCtx): UndoRunResult {
+  const refused = (reason: string, status: 'info' | 'failed'): UndoRunResult => ({
+    ok: false, reason,
+    state: logAll(state, ctx.now, [{ action: 'run_undo_refused', status, message: reason }]),
+  });
+  const snap = state.snapshot;
+  if (!snap) return { ok: false, reason: 'Load a repository first.', state };
+  const stateReason = undoRunRefusal(state);
+  if (stateReason) return refused(stateReason, 'info');
+  const id = runId ?? newestRunId(state);
+  const w = state.work;
+  const plan = id === undefined
+    ? ({ ok: false, reason: 'Nothing to undo for this run.' } as const)
+    : planRunUndo(w, id, (p) => practiceContent(snap, w.applied, p));
+  if (!plan.ok) return refused(plan.reason, 'failed');
+
+  const moved = plan.steps.map((st) => (st.entry.editKey ? { ...st.entry, editKey: closeEditKey(st.entry.editKey) } : st.entry));
+  const work: WorkState = { ...w, applied: w.applied.slice(0, w.applied.length - moved.length), undone: [...w.undone, ...moved] };
+  const paths = [...new Set(plan.steps.map((st) => st.path))];
+  const s = logAll(refreshFindings({ ...state, work }, paths), ctx.now, [
+    { action: 'run_undone', status: 'undone', message: `Undid ${moved.length} change${moved.length === 1 ? '' : 's'} from run ${id}.`, affectedPaths: paths },
+  ]);
+  return { ok: true, state: s, count: moved.length, paths };
 }

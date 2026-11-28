@@ -2,6 +2,7 @@
 // @node: F11.9 (Phase 3A: Proposal source `ai`)
 // @node: F14.1 (3B-3: optional runId on HistoryEntry)
 // @node: F14.5 (3B-3: a crew Run can be queue-driven; the step ticks and the step command never advance it)
+// @node: F14.6 (3B-3: runIdOf stamps History entries made while a queue-driven crew run is active)
 // Pure state for the practice run: the run, the one waiting proposal, the history, and the
 // command replies. Every transition returns the SAME object when it refuses, so nothing
 // re-renders and nothing is saved. The `*Refusal` helpers give the plain-English reason.
@@ -100,6 +101,18 @@ export function isActive(run: Run | null): run is Run {
 /** A run the crew run controller drives (3B-3). Ticks, `pause`, `resume`, and `step` leave it alone. */
 export function isQueueDriven(run: Run | null): boolean {
   return run !== null && run.driver === 'queue';
+}
+
+/** Same shape the saved History accepts (workStorage.ts), so a stamped entry can always be saved. */
+const RUN_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
+
+/**
+ * The `runId` to stamp on a new History entry: the id of the active queue-driven crew run, or undefined (your own changes,
+ * a practice run, a step-by-step crew run). 3B-3, @node: F14.6.
+ */
+export function runIdOf(w: WorkState): string | undefined {
+  const run = w.run;
+  return run !== null && isQueueDriven(run) && isActive(run) && RUN_ID_PATTERN.test(run.id) ? run.id : undefined;
 }
 
 // ---------------------------------------------------------------------------

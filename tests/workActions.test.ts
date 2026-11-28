@@ -4,11 +4,20 @@ import { buildSampleSnapshot } from '../src/data/sampleRepos';
 import { parseCommand, type ActionName } from '../src/engine/commands';
 import { practiceContent } from '../src/engine/practiceScript';
 import {
-  addChatReply, clearWork, enterSelfEditing, runCommand, tickRun, type Mode, type WorkCtx, type WorkEffect,
+  addChatReply, applyUserEdit, clearWork, enterSelfEditing, restoreWork, runCommand, tickRun, undoRun, type Mode, type WorkCtx, type WorkEffect,
 } from '../src/store/workActions';
 import { initialState, type StudioState } from '../src/store/useStudioStore';
-import { workProblems } from '../src/store/workSlice';
+import { createProposal, finishQueueRun, startQueueRun, stopRun, workProblems } from '../src/store/workSlice';
 import type { RepoSnapshot } from '../src/types/contracts';
+import { analyzeProject } from '../src/engine/analyzeProject';
+import { hashText } from '../src/engine/diffApply';
+import { scanProject } from '../src/engine/scanProject';
+import { buildLineDiff } from '../src/edit/textDiff';
+import { idleScan } from '../src/store/scanSlice';
+import { startCrewRunState, type CrewRunStatus } from '../src/store/crewRunState';
+import { understandingDone } from '../src/store/understandingSlice';
+import { buildRecord } from '../src/store/workStorage';
+import { snapshotOf } from './helpers/analyzeFixture';
 
 let idN = 0;
 const ctx = (mode: Mode = 'automation', now = 1000): WorkCtx => ({ now, mode, newId: () => `id-${++idN}` });
@@ -295,5 +304,314 @@ describe('verify is honest across runs (review finding)', () => {
     const lines = s.log.slice(before);
     expect(lines.some((e) => e.status === 'verified')).toBe(false);
     expect(lines.at(-1)!.message).toContain('no change was applied in this run');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// @node: F14.6 (3B-3): runId stamping, run-aware merge, undoRun (all or nothing)
+// ---------------------------------------------------------------------------
+
+describe('run-level undo (F14.6)', () => {
+  const SENT = 'SENTINEL_FILE_TEXT_run_undo';
+  const BAD = 'const a = 1;\nif (a > 0 {\n  go();\n}\n';
+  const FIXED = 'const a = 1;\nif (a > 0) {\n  go();\n}\n';
+  const UTIL = 'export const util = 1;\nexport const other = 2;\n';
+  const files = { 'app.js': BAD, 'util.js': UTIL };
+  const rctx = (now = 5000): WorkCtx => ({ now, mode: 'automation', newId: () => `rid-${++idN}` });
+
+  async function scannedBase(): Promise<StudioState> {
+    const snap = snapshotOf(files);
+    const analysis = await analyzeProject(snap, { yieldToMain: async () => undefined });
+    const result = await scanProject({ snapshot: snap, analysis, corrections: {}, effective: (p) => practiceContent(snap, [], p) }, { yieldToMain: async () => undefined });
+    return { ...initialState(), experience: 'studio', snapshot: snap, understanding: understandingDone(analysis, {}), scan: { ...idleScan(), status: 'done', runId: 1, snapshotId: snap.id, result } };
+  }
+  const text = (s: StudioState, path: string) => practiceContent(s.snapshot!, s.work.applied, path)!;
+  const withQueue = (s: StudioState, runId = 'run-1'): StudioState => ({ ...s, work: startQueueRun(s.work, runId, false) });
+  const withCrew = (s: StudioState, status: CrewRunStatus): StudioState => ({ ...s, crewRun: startCrewRunState({ runId: 'run-1', status }) });
+  /** A proposal for one file, made the way the crew would, then decided with the real approve command. */
+  function approveChange(s: StudioState, path: string, newText: string): StudioState {
+    const diff = buildLineDiff(path, text(s, path), newText)!;
+    const queued: StudioState = { ...s, work: createProposal(s.work, { id: `p-${++idN}`, path, title: `Fix ${path}`, diff, source: 'practice' }) };
+    const r = runCommand(queued, { name: 'approve' }, rctx());
+    expect(r.state.work.applied.length).toBe(s.work.applied.length + 1);
+    return r.state;
+  }
+  function userEdit(s: StudioState, path: string, newText: string, editKey = 'edit:k1'): StudioState {
+    const r = applyUserEdit(s, { path, baseHash: hashText(text(s, path)), newContent: newText, editKey, title: 'Style change' }, rctx());
+    expect(r.recorded).toBe(true);
+    return r.state;
+  }
+
+  describe('stamping and merging', () => {
+    it('approve stamps the runId only while a queue-driven run is active', async () => {
+      const base = await scannedBase();
+      const inRun = approveChange(withQueue(base), 'app.js', FIXED);
+      expect(inRun.work.applied[0]!.runId).toBe('run-1');
+      // your own approve with no run at all (a hand-made proposal) carries none
+      const own = approveChange({ ...base, work: { ...base.work, run: { id: 'p1', kind: 'practice', status: 'running', autoAdvance: false, position: 0, steps: [{ kind: 'info', title: 'x' }] } } }, 'app.js', FIXED);
+      expect(own.work.applied[0]!.runId).toBeUndefined();
+      expect('runId' in own.work.applied[0]!).toBe(false);
+      // a finished queue run no longer stamps
+      const done: StudioState = { ...inRun, work: finishQueueRun(inRun.work) };
+      expect(done.work.run!.status).toBe('finished');
+      expect(userEdit(done, 'util.js', UTIL + 'x\n').work.applied[1]!.runId).toBeUndefined();
+    });
+
+    it('the crew start path (steps, not a queue) stamps nothing', async () => {
+      let s = cmd(await scannedBase(), 'start crew').state;
+      while (!s.work.proposal) s = tick(s);
+      s = cmd(s, 'approve').state;
+      expect(s.work.applied).toHaveLength(1);
+      expect(s.work.applied[0]!.runId).toBeUndefined();
+    });
+
+    it('applyUserEdit stamps from a queue run and not from your own edit', async () => {
+      const base = await scannedBase();
+      const mine = userEdit(base, 'util.js', UTIL + 'a\n');
+      expect(mine.work.applied[0]!.runId).toBeUndefined();
+      const run = userEdit(withQueue(base, 'run-7'), 'util.js', UTIL + 'a\n');
+      expect(run.work.applied[0]!.runId).toBe('run-7');
+    });
+
+    it('a burst merges inside one run', async () => {
+      let s = withQueue(await scannedBase());
+      s = userEdit(s, 'util.js', UTIL + 'a\n');
+      s = userEdit(s, 'util.js', UTIL + 'a\nb\n');
+      expect(s.work.applied).toHaveLength(1);
+      expect(s.work.applied[0]!.runId).toBe('run-1');
+    });
+
+    it('a burst never merges across runs, and never between a run and you', async () => {
+      const base = await scannedBase();
+      // you, then a run (same editKey, same path)
+      let s = userEdit(base, 'util.js', UTIL + 'a\n');
+      s = userEdit(withQueue(s), 'util.js', UTIL + 'a\nb\n');
+      expect(s.work.applied.map((e) => e.runId)).toEqual([undefined, 'run-1']);
+      // a run, then you (the run finished)
+      let t = userEdit(withQueue(base), 'util.js', UTIL + 'a\n');
+      t = { ...t, work: finishQueueRun(t.work) };
+      t = userEdit(t, 'util.js', UTIL + 'a\nb\n');
+      expect(t.work.applied.map((e) => e.runId)).toEqual(['run-1', undefined]);
+      // run one, then run two
+      let u = userEdit(withQueue(base, 'run-1'), 'util.js', UTIL + 'a\n');
+      u = { ...u, work: stopRun(u.work) };
+      u = userEdit(withQueue(u, 'run-2'), 'util.js', UTIL + 'a\nb\n');
+      expect(u.work.applied.map((e) => e.runId)).toEqual(['run-1', 'run-2']);
+      expect(text(u, 'util.js')).toBe(UTIL + 'a\nb\n');
+    });
+  });
+
+  /** A finished run with two kept changes (a fix and a style change) on top of one of your own. */
+  async function finishedRun(): Promise<StudioState> {
+    let s = await scannedBase();
+    s = userEdit(s, 'util.js', UTIL + '// mine\n', 'edit:mine');
+    s = withQueue(s);
+    s = approveChange(s, 'app.js', FIXED);
+    s = userEdit(s, 'util.js', UTIL + '// mine\n' + SENT + '\n', 'edit:run');
+    return { ...s, work: finishQueueRun(s.work), crewRun: startCrewRunState({ runId: 'run-1', status: 'finished' }) };
+  }
+
+  describe('undoRun', () => {
+    it('reverts exactly the run entries in one update and redo works one at a time, oldest first', async () => {
+      const s0 = await finishedRun();
+      expect(s0.scan.result!.findings.some((f) => f.skillId === 'scan.frontend.js-syntax')).toBe(false);
+      const logBefore = s0.log.length;
+      const r = undoRun(s0, 'run-1', rctx());
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const s = r.state;
+      expect(r.count).toBe(2);
+      expect(r.paths.sort()).toEqual(['app.js', 'util.js']);
+      expect(s.work.applied.map((e) => e.runId)).toEqual([undefined]);
+      expect(s.work.undone.map((e) => e.path)).toEqual(['util.js', 'app.js']); // pushed newest first, like two undos
+      expect(text(s, 'app.js')).toBe(BAD);
+      expect(text(s, 'util.js')).toBe(UTIL + '// mine\n');
+      // findings re-scanned: the syntax finding is back
+      expect(s.scan.result!.findings.some((f) => f.skillId === 'scan.frontend.js-syntax' && f.path === 'app.js')).toBe(true);
+      // one Log line, counts and paths only
+      expect(s.log).toHaveLength(logBefore + 1);
+      const line = s.log.at(-1)!;
+      expect(line).toMatchObject({ action: 'run_undone', status: 'undone', message: 'Undid 2 changes from run run-1.' });
+      expect(line.affectedPaths.sort()).toEqual(['app.js', 'util.js']);
+      expect(workProblems(s.work)).toEqual([]);
+      // the closed edit key marks the entry as "was edited by you" for exports but never merges again
+      expect(s.work.undone.find((e) => e.path === 'util.js')!.editKey).toBe('edit:run#u');
+      // redo one at a time, oldest first
+      const r1 = cmd(s, 'redo').state;
+      expect(r1.work.applied.map((e) => e.path)).toEqual(['util.js', 'app.js']);
+      expect(text(r1, 'app.js')).toBe(FIXED);
+      expect(text(r1, 'util.js')).toBe(UTIL + '// mine\n');
+      const r2 = cmd(r1, 'redo').state;
+      expect(r2.work.applied.map((e) => e.runId)).toEqual([undefined, 'run-1', 'run-1']);
+      expect(text(r2, 'util.js')).toBe(UTIL + '// mine\n' + SENT + '\n');
+      expect(r2.work.undone).toEqual([]);
+    });
+
+    it('is atomic: a refusal changes nothing but one Log line', async () => {
+      const s0 = await finishedRun();
+      // something of yours after the run
+      const s1 = userEdit(s0, 'util.js', text(s0, 'util.js') + 'later\n', 'edit:later');
+      const before = JSON.stringify([s1.work, s1.scan]);
+      const r = undoRun(s1, 'run-1', rctx());
+      expect(r).toMatchObject({ ok: false, reason: 'You made changes after the run. Undo those first.' });
+      expect(JSON.stringify([r.state.work, r.state.scan])).toBe(before);
+      expect(r.state.work).toBe(s1.work);
+      expect(r.state.log).toHaveLength(s1.log.length + 1);
+      expect(r.state.log.at(-1)).toMatchObject({ action: 'run_undo_refused', message: 'You made changes after the run. Undo those first.' });
+    });
+
+    it('a hash mismatch refuses with the path and changes nothing', async () => {
+      const s0 = await finishedRun();
+      const fakeFile = s0.work.applied.map((e) => (e.path === 'util.js' && e.runId ? { ...e, afterHash: hashText('other') } : e));
+      const s1 = { ...s0, work: { ...s0.work, applied: fakeFile } };
+      const r = undoRun(s1, 'run-1', rctx());
+      expect(r).toMatchObject({ ok: false, reason: 'util.js changed since the run.' });
+      expect(r.state.work).toBe(s1.work);
+    });
+
+    it('nothing to undo, no repository, and the default run id', async () => {
+      const base = await scannedBase();
+      expect(undoRun(base, 'run-9', rctx())).toMatchObject({ ok: false, reason: 'Nothing to undo for this run.' });
+      expect(undoRun(base, undefined, rctx())).toMatchObject({ ok: false, reason: 'Nothing to undo for this run.' });
+      expect(undoRun(initialState(), 'run-1', rctx())).toMatchObject({ ok: false, reason: 'Load a repository first.' });
+      const s = await finishedRun();
+      const r = undoRun(s, undefined, rctx());
+      expect(r.ok && r.count).toBe(2);
+    });
+
+    it('the run entries already in the redo list are not reverted twice', async () => {
+      const s0 = await finishedRun();
+      const one = cmd({ ...s0, work: { ...s0.work, run: null } }, 'undo').state; // you undo the newest run entry by hand
+      expect(one.work.undone).toHaveLength(1);
+      const r = undoRun(one, 'run-1', rctx());
+      expect(r.ok && r.count).toBe(1);
+      expect(r.ok && r.state.work.undone.map((e) => e.path)).toEqual(['util.js', 'app.js']);
+      expect(r.ok && text(r.state, 'app.js')).toBe(BAD);
+    });
+
+    it('the Log and chat never hold file text, even when the diff does', async () => {
+      const s0 = await finishedRun();
+      expect(s0.work.applied.some((e) => e.diff.includes(SENT))).toBe(true);
+      const ok = cmd(s0, 'undo run').state;
+      const refused = cmd(ok, 'undo run').state;
+      const text2 = JSON.stringify([ok.log, ok.work.chat, refused.log, refused.work.chat]);
+      expect(text2).not.toContain(SENT);
+      expect(text2).not.toMatch(/@@ -|\+\+\+ b\/|--- a\//);
+      for (const f of snapshotOf(files).files) for (const line of (f.content ?? '').split('\n')) if (line.trim().length > 15) expect(text2).not.toContain(line.trim());
+    });
+  });
+
+  describe('refusals and when it is allowed', () => {
+    it('a waiting proposal', async () => {
+      const s0 = await finishedRun();
+      const run = startQueueRun({ ...s0.work, run: null }, 'run-2', false);
+      const diff = buildLineDiff('util.js', text(s0, 'util.js'), text(s0, 'util.js') + 'z\n')!;
+      const w = createProposal(run, { id: 'p', path: 'util.js', title: 't', diff, source: 'practice' });
+      const s = { ...s0, work: w, crewRun: null };
+      const r = undoRun(s, 'run-1', rctx());
+      expect(r).toMatchObject({ ok: false, reason: 'Decide the waiting proposal first.' });
+      expect(r.state.work).toBe(w);
+    });
+
+    it('a pending AI request', async () => {
+      const s0 = await finishedRun();
+      const s = { ...s0, ai: { ...s0.ai, status: 'pending' as const } };
+      const r = undoRun(s, 'run-1', rctx());
+      expect(r.ok).toBe(false);
+      expect(r.state.work).toBe(s.work);
+      expect(cmd(s, 'undo run').reply).toBe('Wait for the AI request to finish, or stop it first.');
+    });
+
+    it('a wait is active (crew run waiting)', async () => {
+      const s0 = await finishedRun();
+      const s = withCrew(s0, 'waiting');
+      expect(undoRun(s, 'run-1', rctx())).toMatchObject({ ok: false, reason: 'The run is waiting for the free AI. Stop the run first.' });
+      const active = withCrew({ ...s0, work: { ...s0.work, run: startQueueRun({ ...s0.work, run: null }, 'run-1', false).run } }, 'waiting');
+      expect(undoRun(active, 'run-1', rctx()).ok).toBe(false);
+    });
+
+    for (const status of ['running', 'measuring', 'auditing'] as const) {
+      it(`the run is still going (${status}): Stop the run first`, async () => {
+        const s0 = await finishedRun();
+        const live = startQueueRun({ ...s0.work, run: null }, 'run-1', false);
+        const s = withCrew({ ...s0, work: { ...s0.work, run: live.run } }, status);
+        const r = undoRun(s, 'run-1', rctx());
+        expect(r).toMatchObject({ ok: false, reason: 'Stop the run first.' });
+        expect(r.state.work).toBe(s.work);
+      });
+    }
+
+    it('a queue run with no crew run state is treated as still going', async () => {
+      const s0 = await finishedRun();
+      const live = startQueueRun({ ...s0.work, run: null }, 'run-1', false);
+      expect(undoRun({ ...s0, work: { ...s0.work, run: live.run }, crewRun: null }, 'run-1', rctx())).toMatchObject({ ok: false, reason: 'Stop the run first.' });
+    });
+
+    it('is allowed once the run finished, was stopped, or paused for the daily limit', async () => {
+      const s0 = await finishedRun();
+      expect(undoRun(s0, 'run-1', rctx()).ok).toBe(true);
+      const stopped = { ...s0, work: { ...s0.work, run: stopRun(startQueueRun({ ...s0.work, run: null }, 'run-1', false)).run }, crewRun: startCrewRunState({ runId: 'run-1', status: 'stopped' }) };
+      expect(undoRun(stopped, 'run-1', rctx()).ok).toBe(true);
+      // paused for the daily limit: allowed even while the Run still counts as active
+      const live = startQueueRun({ ...s0.work, run: null }, 'run-1', false);
+      const quota = withCrew({ ...s0, work: { ...s0.work, run: live.run } }, 'paused_quota');
+      expect(quota.work.run!.status).toBe('running');
+      expect(undoRun(quota, 'run-1', rctx()).ok).toBe(true);
+    });
+
+    it('works with no Run and no crew run state at all', async () => {
+      const s0 = await finishedRun();
+      const s = { ...s0, work: { ...s0.work, run: null }, crewRun: null };
+      const r = undoRun(s, undefined, rctx());
+      expect(r.ok && r.count).toBe(2);
+    });
+
+    it('single undo and redo still refuse while a queue run is running (A5 behaviour kept)', async () => {
+      const s = withQueue(await scannedBase());
+      expect(cmd(s, 'undo').reply).toBe('Pause the run first.');
+      expect(cmd(s, 'redo').reply).toBe('Pause the run first.');
+    });
+  });
+
+  describe('the undo run command and restore', () => {
+    it('undo run through runCommand', async () => {
+      const s0 = await finishedRun();
+      const r = cmd(s0, 'undo run');
+      expect(r.reply).toBe('Undid 2 changes from the run.');
+      expect(r.state.work.chat.at(-1)!.ok).toBe(true);
+      expect(r.state.work.undone).toHaveLength(2);
+      const again = cmd(r.state, 'undo run');
+      expect(again.reply).toBe('Nothing to undo for this run.');
+      expect(again.state.work.chat.at(-1)!.ok).toBe(false);
+      expect(again.state.work.applied).toBe(r.state.work.applied);
+      expect(cmd(initialState(), 'undo run').reply).toBe('Load a repository first.');
+    });
+
+    it('undo run picks the newest run found in History', async () => {
+      let s = await scannedBase();
+      s = approveChange(withQueue(s, 'run-1'), 'app.js', FIXED);
+      s = { ...s, work: stopRun(s.work) };
+      s = userEdit(withQueue(s, 'run-2'), 'util.js', UTIL + 'two\n', 'edit:two');
+      s = { ...s, work: finishQueueRun(s.work) };
+      const r = cmd(s, 'undo run').state;
+      expect(r.work.applied.map((e) => e.runId)).toEqual(['run-1']);
+      expect(r.work.undone.map((e) => e.runId)).toEqual(['run-2']);
+      expect(cmd(r, 'undo run').state.work.applied).toEqual([]);
+    });
+
+    it('works after a refresh and restore: restored entries carry the runId', async () => {
+      const s0 = await finishedRun();
+      const record = buildRecord(s0, 9000)!;
+      expect(record.applied.filter((e) => e.runId === 'run-1')).toHaveLength(2);
+      const fresh = await scannedBase();
+      const restored = restoreWork(fresh, JSON.parse(JSON.stringify(record)), rctx(), { restoreLog: false });
+      expect(restored.work.applied.map((e) => e.runId)).toEqual([undefined, 'run-1', 'run-1']);
+      expect(restored.work.run).toBeNull();
+      expect(restored.crewRun).toBeNull();
+      const r = cmd(restored, 'undo run');
+      expect(r.reply).toBe('Undid 2 changes from the run.');
+      expect(text(r.state, 'app.js')).toBe(BAD);
+      expect(text(r.state, 'util.js')).toBe(UTIL + '// mine\n');
+    });
   });
 });
