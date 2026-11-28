@@ -469,27 +469,29 @@ describe('Stop', () => {
     w.ctl.dispose();
   });
 
-  it('Stop during an Autopilot re-check lets that change finish its keep-or-undo decision, then starts nothing new', async () => {
-    let release: (() => void) | null = null;
-    const hold = new Promise<void>((resolve) => { release = resolve; });
-    const preview = fakePreview({ canMeasureNow: () => true, checkAll: async () => { await hold; return { status: 'done' }; } });
+  // A14 review fix 5 (this test replaces "lets that change finish its keep-or-undo decision", which waited for the re-measure to answer and
+  // kept the change): Stop now ends the re-measure at once, treats it as timed out, undoes the change, and the run ends without waiting.
+  it('Stop during an Autopilot re-check ends the re-measure at once: the unchecked change is undone, nothing new starts, and no clock time passes', async () => {
+    let signal: AbortSignal | undefined;
+    const preview = fakePreview({ canMeasureNow: () => true, checkAll: (s) => { signal = s; return new Promise(() => undefined); } });
     const pages = { 'index.html': LINK_HTML, 'other.html': LINK_HTML.replace('Shop', 'Other') };
     const base = await scannedState(pages, { layout: [] });
     const w = await world(pages, {}, { preview }, base);
     await w.ctl.start({ mode: 'autopilot', confirmed: true });
     await drive(w.clock, () => preview.calls.checkAll === 1);
     expect(w.st().work.applied).toHaveLength(1);
+    expect(signal?.aborted).toBe(false);
+    const at = w.clock.now();
     w.ctl.stop();
-    // not finished yet: the decision is still pending
-    expect(w.st().crewRun!.status).toBe('running');
-    expect(w.ctl.getState().active).toBe(true);
-    release!();
+    expect(signal?.aborted).toBe(true);
     await w.ctl.idle();
+    expect(w.clock.now()).toBe(at); // the 12 s re-check limit was not waited for
     const s = w.st();
     expect(s.crewRun!.status).toBe('stopped');
     expect(s.work.run?.status).toBe('stopped');
-    expect(s.work.applied).toHaveLength(1); // kept: the re-scan no longer found it
-    expect(items(w).filter((i) => i.status === 'kept')).toHaveLength(1);
+    expect(s.work.applied).toHaveLength(0); // no half-applied change: it was undone
+    expect(s.work.undone).toHaveLength(1);
+    expect(items(w).filter((i) => i.status === 'kept')).toHaveLength(0);
     expect(logActions(s).filter((a) => a === 'proposal_created')).toHaveLength(1);
     expect(s.work.proposal).toBeNull();
     expect(w.clock.pendingCount()).toBe(0);

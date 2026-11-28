@@ -77,7 +77,7 @@ export function createRecipeStageHandler(deps: RecipeStageDeps = {}): StageHandl
     if (pv.mode !== 'static' || pv.scripts || pv.status !== 'ready' || !pv.entryPath || !HTML_PAGE.test(pv.entryPath) || !i.editable || !i.ready) return 'skippedSandbox';
     if (fullCheck(ctx.store.getState())) return null;
     // The page was measured at Start, but a change since then made the old result obsolete. One bounded re-measure, scripts never turned on.
-    const r = await orStop(ctx, ctx.preview.checkAll());
+    const r = await orStop(ctx, ctx.preview.checkAll(ctx.signal));
     if (r === 'stop' || !ctx.alive()) return 'stopped';
     return r.status === 'done' && fullCheck(ctx.store.getState()) ? null : 'skipNotMeasurable';
   }

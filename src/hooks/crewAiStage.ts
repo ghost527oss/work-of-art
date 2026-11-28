@@ -170,7 +170,7 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
       if (ctx.signal.aborted) return done();
       ctx.signal.addEventListener('abort', done, { once: true });
       let p: Promise<unknown>;
-      try { p = ctx.preview.checkAll(); } catch { return done(); }
+      try { p = ctx.preview.checkAll(ctx.signal); } catch { return done(); }
       p.then(done, done);
     });
   }

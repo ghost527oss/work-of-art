@@ -51,8 +51,11 @@ export interface CrewPreviewHooks {
   canMeasureNow(): boolean;
   /** Switches Run scripts OFF (never on) when needed. `ok` only when the static preview is ready to measure. */
   ensureMeasurable(): Promise<EnsureMeasurableResult>;
-  /** Does what the "Check at all widths" button does and resolves when the check leaves `running`. */
-  checkAll(): Promise<CheckAllResult>;
+  /**
+   * Does what the "Check at all widths" button does and resolves when the check leaves `running`. When `signal` aborts (Stop or dispose)
+   * every wait inside is cancelled at once (its store subscription and timer are removed), no new check is started, and the result is `unavailable`.
+   */
+  checkAll(signal?: AbortSignal): Promise<CheckAllResult>;
 }
 
 export const previewHandle: {
@@ -103,7 +106,7 @@ export const crewInfoStore: Store<PreviewInfo> = {
 export const crewPreview: CrewPreviewHooks = {
   canMeasureNow: () => previewHandle.canMeasureNow?.() ?? false,
   ensureMeasurable: async () => (previewHandle.ensureMeasurable ? previewHandle.ensureMeasurable() : { ok: false, switchedToLookOnly: false }),
-  checkAll: async () => (previewHandle.checkAll ? previewHandle.checkAll() : { status: 'unavailable' }),
+  checkAll: async (signal) => (previewHandle.checkAll ? previewHandle.checkAll(signal) : { status: 'unavailable' }),
 };
 
 export interface StoreWait {
@@ -121,15 +124,17 @@ const realTimers: WaitTimers = { setTimer: (fn, ms) => setTimeout(fn, ms), clear
 
 /**
  * Waits for `test(state)` to be true, checking at once and after every store change. One subscription and at most one timer,
- * both removed as soon as it settles. No `timeoutMs` means no timer (it waits until true or cancelled).
+ * both removed as soon as it settles. No `timeoutMs` means no timer (it waits until true or cancelled). An aborted `signal`
+ * settles it `false` at once (and an already aborted one never subscribes).
  */
-export function waitForStore<S>(store: Store<S>, test: (state: S) => boolean, opts: { timeoutMs?: number; timers?: WaitTimers } = {}): StoreWait {
+export function waitForStore<S>(store: Store<S>, test: (state: S) => boolean, opts: { timeoutMs?: number; timers?: WaitTimers; signal?: AbortSignal } = {}): StoreWait {
   const timers = opts.timers ?? realTimers;
   let settle: (value: boolean) => void = () => undefined;
   let unsub: (() => void) | null = null;
   let timer: unknown = null;
   let done = false;
   const promise = new Promise<boolean>((resolve) => { settle = resolve; });
+  const onAbort = (): void => finish(false);
   const finish = (value: boolean): void => {
     if (done) return;
     done = true;
@@ -137,11 +142,14 @@ export function waitForStore<S>(store: Store<S>, test: (state: S) => boolean, op
     unsub = null;
     if (timer !== null) timers.clearTimer(timer);
     timer = null;
+    opts.signal?.removeEventListener('abort', onAbort);
     settle(value);
   };
   if (test(store.getState())) { finish(true); return { promise, cancel: () => undefined }; }
+  if (opts.signal?.aborted) { finish(false); return { promise, cancel: () => undefined }; }
   unsub = store.subscribe(() => { if (!done && test(store.getState())) finish(true); });
   if (opts.timeoutMs !== undefined) timer = timers.setTimer(() => finish(false), opts.timeoutMs);
+  opts.signal?.addEventListener('abort', onAbort, { once: true });
   return { promise, cancel: () => finish(false) };
 }
 
@@ -175,27 +183,37 @@ export function createCrewHooks(deps: CrewHookDeps): CrewPreviewHooks {
       const ok = await waitForStore(deps.store, ready, waitOpts).promise;
       return { ok, switchedToLookOnly: switched };
     },
-    async checkAll() {
+    async checkAll(signal) {
+      const opts = { ...waitOpts, ...(signal ? { signal } : {}) };
+      const stopped = (): boolean => signal?.aborted === true;
       // A14 gate fix (@node: F14.8). A change made just now (Autopilot applies a patch and measures at once) is not in the panel's page
       // until the panel has rendered again, and the panel then drops the old result (`markContent`). Wait for that (bounded) so this
       // check never measures the page as it was before the change.
       const s0 = deps.store.getState();
       const l0 = s0.preview.layout;
+      if (stopped()) return { status: 'unavailable' };
       if (l0.status === 'done' && l0.contentKey !== '' && l0.contentKey !== previewContentKey(s0.snapshot?.id, s0.work.applied.map((a) => a.id), s0.preview.entryPath)) {
-        await waitForStore(deps.store, (st) => st.preview.layout.status !== 'done' || st.preview.layout.contentKey !== l0.contentKey, waitOpts).promise;
+        await waitForStore(deps.store, (st) => st.preview.layout.status !== 'done' || st.preview.layout.contentKey !== l0.contentKey, opts).promise;
+        if (stopped()) return { status: 'unavailable' };
       }
       if (!ready(deps.store.getState())) {
         // The page may still be loading after a switch: give it the bounded wait, then give up.
         const p = deps.store.getState().preview;
-        if (p.mode !== 'static' || p.scripts || !(await waitForStore(deps.store, ready, waitOpts).promise)) return { status: 'unavailable' };
+        if (p.mode !== 'static' || p.scripts || !(await waitForStore(deps.store, ready, opts).promise) || stopped()) return { status: 'unavailable' };
       }
       // Never start while another check is running: wait for it to leave `running` first.
-      if (!notRunning(deps.store.getState()) && !(await waitForStore(deps.store, notRunning, waitOpts).promise)) return { status: 'timeout' };
-      if (!ready(deps.store.getState()) || !deps.startCheck(CHECK_ALL_WIDTHS.slice())) return { status: 'unavailable' };
+      if (!notRunning(deps.store.getState())) {
+        const idle = await waitForStore(deps.store, notRunning, opts).promise;
+        if (stopped()) return { status: 'unavailable' };
+        if (!idle) return { status: 'timeout' };
+      }
+      if (stopped() || !ready(deps.store.getState()) || !deps.startCheck(CHECK_ALL_WIDTHS.slice())) return { status: 'unavailable' };
       // The check may already be over by now (a very fast page). Anything but running or done means it never started.
       const started = deps.store.getState().preview.layout.status;
       if (started !== 'running' && started !== 'done') return { status: 'unavailable' };
-      if (!(await waitForStore(deps.store, notRunning, waitOpts).promise)) return { status: 'timeout' };
+      const finished = await waitForStore(deps.store, notRunning, opts).promise;
+      if (stopped()) return { status: 'unavailable' };
+      if (!finished) return { status: 'timeout' };
       const l = deps.store.getState().preview.layout;
       return l.status === 'done' && CHECK_ALL_WIDTHS.every((w) => l.widths.includes(w)) ? { status: 'done' } : { status: 'unavailable' };
     },

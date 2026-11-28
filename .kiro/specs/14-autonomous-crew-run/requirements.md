@@ -132,7 +132,7 @@ Deep Audit (R16); queue, order, caps (R1); free fixes (R2); recipes (R3); Review
 6. Answers without the fields still work. Missing fields mean a default wait of 60 s and `limit: 'unknown'`.
 
 ### R12. Stop, refresh, and cleanup
-1. **Stop** stops the run at once: cancels a pending request and any wait, rejects a waiting proposal, undoes an active unfinished recipe, and leaves every change that already passed its re-check (the summary says so; **Undo this run** removes them). Stop clears the bookmark.
+1. **Stop** stops the run at once: cancels a pending request and any wait, rejects a waiting proposal, undoes an active unfinished recipe, and leaves every change that already passed its re-check (the summary says so; **Undo this run** removes them). A re-measure that is still running (Autopilot's re-check, or Review's re-measure after Approve) is cut short at once through an abort signal: its waits, timers, and store subscriptions are removed; an Autopilot change that was not re-checked counts as timed out and is undone if it is still the newest entry, and a change you approved in Review stays. Stop does not wait for the 12 s re-check limit. Stop clears the bookmark.
 2. **Refresh or closing the tab ends the running loop.** The queue is not saved. If a bookmark exists, the restored page offers **Resume run** (R17). History comes back as today (replayed only if file hashes match), keeping `runId`, so **Undo this run** works.
 3. A restore never resumes an AI request or a wait by itself; Resume run is always your click.
 4. All timers, listeners (`visibilitychange`), `AbortController`s, and store subscriptions made by the run are removed when the run ends, on Stop, and on unmount. A test proves nothing keeps running afterwards.

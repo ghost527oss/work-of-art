@@ -702,6 +702,27 @@ describe('a visual finding', () => {
       w.dispose();
     });
 
+    it('A14 review fix 5: Stop during that re-measure ends it at once; the change you approved stays (you decided) and nothing is left running', async () => {
+      let signal: AbortSignal | undefined;
+      let raw!: Store<StudioState>;
+      void raw;
+      const w = await world({ files: VIS_FILES, over: { layout: [VIS, OTHER] }, script: (req) => good(req, EDIT), preview: { canMeasureNow: () => true, checkAll: (s) => { signal = s; return new Promise(() => undefined); } }, prepare: (s) => { raw = s; } });
+      await w.start();
+      await w.waitProposal();
+      w.approve();
+      await drive(w.clock, () => signal !== undefined);
+      const at = w.clock.now();
+      w.ctl.stop();
+      expect(signal!.aborted).toBe(true);
+      await w.ctl.idle();
+      expect(w.clock.now()).toBe(at);
+      expect(w.st().crewRun!.status).toBe('stopped');
+      expect(practiceOf(w.st(), 'index.html')).toBe(FIXED_PAGE);
+      expect(w.item('index.html')).toMatchObject({ status: 'kept', note: CREW_NOTES.keptByYouTimeout });
+      expect(w.clock.pendingCount()).toBe(0);
+      w.dispose();
+    });
+
     it('a re-measure that does not finish in time: kept, "Could not re-measure in time", the timer is gone', async () => {
       const w = await reviewed('never');
       expect(practiceOf(w.st(), 'index.html')).toBe(FIXED_PAGE);

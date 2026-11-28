@@ -342,6 +342,9 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     sleepers.clear();
     for (const t of [...timers]) clock.clearTimer(t);
     timers.clear();
+    // An Autopilot re-check that is still measuring counts as timed out NOW (its timer is cleared and fired), so Stop does not wait for it:
+    // the change is undone if it is still the newest entry, and nothing half done is left.
+    for (const [h, fn] of [...autoTimers]) { clock.clearTimer(h); autoTimers.delete(h); fn(); }
   }
 
   function raise(kind: Interrupt['kind'], note: CrewNoteKey): void {
@@ -564,7 +567,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
         if (!idle) return setNote(false, 'measureTimeout');
         if (fullyMeasured(store.getState())) return setNote(true, switched ? 'measureScriptsOff' : 'measureOk');
       }
-      const r = await withTimeout(deps.preview.checkAll(), CREW_RUN_LIMITS.measureTimeoutMs, { status: 'timeout' as const }, { status: 'unavailable' as const });
+      const r = await withTimeout(deps.preview.checkAll(abort.signal), CREW_RUN_LIMITS.measureTimeoutMs, { status: 'timeout' as const }, { status: 'unavailable' as const });
       if (interrupted()) return false;
       if (r.status === 'timeout') return setNote(false, 'measureTimeout');
       if (r.status !== 'done' || !fullyMeasured(store.getState())) return setNote(false, 'measureFailed');
@@ -578,7 +581,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
 
   /** Re-measure for Autopilot's keep-or-undo check: the same three-width check as the button. */
   async function measureForAuto(): Promise<MeasureOutcome> {
-    const r = await deps.preview.checkAll();
+    const r = await deps.preview.checkAll(abort.signal);
     const l = store.getState().preview.layout;
     return { status: r.status, visualKeys: r.status === 'done' && l.status === 'done' ? visualKeysOf(l.findings) : null };
   }
@@ -592,6 +595,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
         now: () => clock.now(),
         newId: deps.newId,
         timeoutMs: CREW_RUN_LIMITS.recheckTimeoutMs,
+        aborted: () => interrupted(),
         setTimer: (fn, ms) => { const h = clock.setTimer(fn, ms); autoTimers.set(h, fn); return h; },
         clearTimer: (h) => { autoTimers.delete(h); clock.clearTimer(h); },
       };
@@ -653,7 +657,15 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       let rechecked: 'scanned' | 'measured' = 'scanned';
       let phrase = 'the layout could not be measured here';
       if (beforeKeys !== null && isHtmlOrCss(path) && deps.preview.canMeasureNow()) {
-        const r = await withTimeout(measureForAuto(), CREW_RUN_LIMITS.recheckTimeoutMs, { status: 'timeout' as const, visualKeys: null }, { status: 'unavailable' as const, visualKeys: null });
+        // The change is already applied and kept (you decided). Like Autopilot's re-check, this wait finishes the item before a Stop ends the run
+        // (Stop still cuts the measuring short at once), so the item is never left "skipped" with its change applied.
+        inAuto = true;
+        let r: MeasureOutcome;
+        try {
+          r = await withTimeout(measureForAuto(), CREW_RUN_LIMITS.recheckTimeoutMs, { status: 'timeout' as const, visualKeys: null }, { status: 'unavailable' as const, visualKeys: null });
+        } finally {
+          inAuto = false;
+        }
         const now = store.getState();
         const measured = r.status === 'done' && r.visualKeys !== null && !interrupted();
         const scanOk = now.scan.status === 'done' && now.scan.result !== null;
@@ -1129,8 +1141,6 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       if (running) {
         raise('stop', 'stopYou');
         if (!inAuto) finalize();
-        // An unfinished Autopilot re-check is treated as timed out, so its change is kept or undone now and nothing is left half done.
-        for (const [h, fn] of [...autoTimers]) { clock.clearTimer(h); autoTimers.delete(h); fn(); }
       }
       releaseAll();
       abort.abort();

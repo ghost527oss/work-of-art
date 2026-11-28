@@ -35,6 +35,11 @@ export interface AutoApplyDeps {
   timeoutMs?: number;
   setTimer?(fn: () => void, ms: number): unknown;
   clearTimer?(handle: unknown): void;
+  /**
+   * True once the run was stopped. A re-measure that was cut short by Stop counts as timed out: the change is undone (if it is still the
+   * newest entry), so Stop never leaves a change nobody re-checked (A14 review fix 5).
+   */
+  aborted?(): boolean;
 }
 
 export interface AutoApplyInput {
@@ -199,6 +204,7 @@ async function apply({ store, deps, item, proposalId }: AutoApplyInput, progress
   let afterKeys: Set<string> | null = null;
   if (wantsMeasure) afterKeys = await measureWithTimeout(deps);
   const measured = afterKeys !== null;
+  const cutShort = wantsMeasure && !measured && deps.aborted?.() === true;
   const rechecked: RecheckState = measured && (kind === 'visual' || beforeKeys !== null) ? 'measured' : 'scanned';
 
   // ---- 4. Decide. A scan that is gone, or a visual item that was not measured, is never kept. ---------------------------
@@ -209,7 +215,7 @@ async function apply({ store, deps, item, proposalId }: AutoApplyInput, progress
     diff,
     kind,
     before: { findingsInFile: beforeFindings, visualKeys: beforeKeys },
-    after: { findingsInFile: scanFindingsOf(now, changedPath), visualKeys: afterKeys, timedOut: !scanOk || (kind === 'visual' && !measured) },
+    after: { findingsInFile: scanFindingsOf(now, changedPath), visualKeys: afterKeys, timedOut: !scanOk || (kind === 'visual' && !measured) || cutShort },
   });
   progress.decided = true;
 

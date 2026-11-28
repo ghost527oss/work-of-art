@@ -99,6 +99,6 @@ export function fakePreview(over: Partial<CrewPreviewHooks> = {}): FakePreview {
     calls,
     canMeasureNow: () => { calls.canMeasureNow++; return over.canMeasureNow ? over.canMeasureNow() : false; },
     ensureMeasurable: async () => { calls.ensureMeasurable++; return over.ensureMeasurable ? over.ensureMeasurable() : { ok: false, switchedToLookOnly: false }; },
-    checkAll: async () => { calls.checkAll++; return over.checkAll ? over.checkAll() : { status: 'unavailable' }; },
+    checkAll: async (signal) => { calls.checkAll++; return over.checkAll ? over.checkAll(signal) : { status: 'unavailable' }; },
   };
 }

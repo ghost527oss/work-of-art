@@ -321,6 +321,74 @@ describe('Sandbox hooks: checkAll', () => {
     r.raw.update((s) => finishLayout(s, [], 'k1', [], 1));
     expect(await p).toEqual({ status: 'done' });
   });
+  // A14 review fix 5: Stop or dispose aborts every wait inside checkAll.
+  it('an abort while the check is running ends the wait at once: no subscription, no timer, and the answer is "unavailable"', async () => {
+    const r = await hookRig();
+    const ac = new AbortController();
+    const p = r.hooks.checkAll(ac.signal);
+    await tick();
+    expect(r.started).toHaveLength(1);
+    expect(r.store.subscribers()).toBe(1);
+    expect(r.clock.pendingCount()).toBe(1);
+    const at = r.clock.now();
+    ac.abort();
+    expect(await p).toEqual({ status: 'unavailable' });
+    expect(r.clock.now()).toBe(at);
+    expect(r.store.subscribers()).toBe(0);
+    expect(r.clock.pendingCount()).toBe(0);
+  });
+  it('an abort while it waits for another check never starts a check afterwards', async () => {
+    const r = await hookRig();
+    r.raw.update((s) => beginLayout(s, [768]));
+    const ac = new AbortController();
+    const p = r.hooks.checkAll(ac.signal);
+    await tick();
+    expect(r.store.subscribers()).toBe(1);
+    ac.abort();
+    expect(await p).toEqual({ status: 'unavailable' });
+    expect(r.store.subscribers()).toBe(0);
+    expect(r.clock.pendingCount()).toBe(0);
+    // the other check ends later: nothing is started by the aborted call
+    r.raw.update((s) => finishLayout(s, [], 'k0', [], 1));
+    await tick();
+    expect(r.started).toEqual([]);
+  });
+  it('an abort while it waits for the page to be ready is clean too, and an already aborted signal starts nothing', async () => {
+    const r = await hookRig({ frame: false });
+    const ac = new AbortController();
+    const p = r.hooks.checkAll(ac.signal);
+    await tick();
+    expect(r.clock.pendingCount()).toBe(1);
+    ac.abort();
+    expect(await p).toEqual({ status: 'unavailable' });
+    expect(r.clock.pendingCount()).toBe(0);
+    expect(r.store.subscribers()).toBe(0);
+    const ready = await hookRig();
+    const done = new AbortController();
+    done.abort();
+    expect(await ready.hooks.checkAll(done.signal)).toEqual({ status: 'unavailable' });
+    expect(ready.started).toEqual([]);
+    expect(ready.store.subscribers()).toBe(0);
+  });
+  it('waitForStore: an aborted signal settles false and removes its subscription and timer', async () => {
+    const raw = createStore(1);
+    const store = countingStore(raw);
+    const clock = createFakeClock();
+    const ac = new AbortController();
+    const w = waitForStore(store, (n) => n > 5, { timeoutMs: 1000, timers: clock, signal: ac.signal });
+    expect(store.subscribers()).toBe(1);
+    expect(clock.pendingCount()).toBe(1);
+    ac.abort();
+    expect(await w.promise).toBe(false);
+    expect(store.subscribers()).toBe(0);
+    expect(clock.pendingCount()).toBe(0);
+    const late = new AbortController();
+    late.abort();
+    const never = waitForStore(store, (n) => n > 5, { timeoutMs: 1000, timers: clock, signal: late.signal });
+    expect(await never.promise).toBe(false);
+    expect(store.subscribers()).toBe(0);
+    expect(clock.pendingCount()).toBe(0);
+  });
   it('times out when a check never ends, without starting a second one', async () => {
     const r = await hookRig();
     r.raw.update((s) => beginLayout(s, [768]));
