@@ -63,6 +63,8 @@ export interface WorldOpts {
   live?: boolean;
   consent?: boolean;
   acceptNotice?: boolean;
+  /** Replaces the accept or decline of the first-live-request notice: called (in a microtask) each time the notice opens, with how many times it has opened. */
+  onNotice?: (opened: number, actions: ReturnType<typeof createAssistantController>['actions']) => void;
   /** Called with the store before the run starts. */
   prepare?: (store: Store<StudioState>) => void;
   /** Leave the audit sender out of the controller (the audit is then skipped as unavailable). */
@@ -92,7 +94,8 @@ export async function aiWorld(o: WorldOpts) {
   await actions.refreshStatus!();
   const ui = actions.ui!;
   let notices = 0;
-  if (o.acceptNotice !== false) ui.subscribe(() => { if (ui.getState().noticeOpen) { notices++; queueMicrotask(() => actions.acceptNotice!()); } });
+  if (o.onNotice) ui.subscribe(() => { if (ui.getState().noticeOpen) { notices++; const n = notices; queueMicrotask(() => o.onNotice!(n, actions)); } });
+  else if (o.acceptNotice !== false) ui.subscribe(() => { if (ui.getState().noticeOpen) { notices++; queueMicrotask(() => actions.acceptNotice!()); } });
   else ui.subscribe(() => { if (ui.getState().noticeOpen) { notices++; queueMicrotask(() => actions.discardHeld!()); } });
   const globalHandled: string[] = [];
   actions.setResultHandler!(() => { globalHandled.push('global'); });

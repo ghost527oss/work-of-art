@@ -149,7 +149,7 @@ Deep Audit (R16); queue, order, caps (R1); free fixes (R2); recipes (R3); Review
 - **One new storage key** (`patchbay.run.v1`, the bookmark of R17), one optional `runId` on saved History entries, and nothing else. The key is listed in "Saved in this browser" and removed by Reset session.
 - Browser code never imports the live engine; provider calls stay in `providers.ts`; no `eval`, `new Function`, or raw HTML.
 - The 3-attempt cap per finding holds. The AI cannot approve, reject, undo, reset, or change the run mode.
-- **Code lines go to the AI only with the 3A consent tick,** are redacted exactly as in 3A, and the first-live-request notice still applies.
+- **Code lines go to the AI only with the 3A consent tick,** are redacted exactly as in 3A, and the first-live-request notice still applies. A declined notice skips the run's AI items; an AI Chat send that only takes the place of the held request is not a decline: that item (or the audit) ends with the busy note and the run is not marked "notice not accepted".
 - Only the practice copy changes. Nothing is pushed. `AI_MODE=mock` stays the default; the free stages work in it.
 - Free tiers only. No paid service.
 

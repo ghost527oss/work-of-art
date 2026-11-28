@@ -67,6 +67,7 @@ type Attempt =
   | { kind: 'rate_limited'; error: ApiError }
   | { kind: 'error' }
   | { kind: 'declined' }
+  | { kind: 'replaced' }
   | { kind: 'cancelled' }
   | { kind: 'stopped' }
   | { kind: 'unsent' };
@@ -124,7 +125,7 @@ function requestOnce(ctx: AuditStageCtx, request: AIRequest, path: string): Prom
         prebuilt: request,
         onResult: (result) => finish({ kind: 'result', result }),
         onError: (error) => finish(error.code === 'rate_limited' ? { kind: 'rate_limited', error } : { kind: 'error' }),
-        onDiscard: (why) => finish(why === 'notice' ? { kind: 'declined' } : { kind: 'cancelled' }),
+        onDiscard: (why) => finish(why === 'notice' ? { kind: 'declined' } : why === 'replaced' ? { kind: 'replaced' } : { kind: 'cancelled' }),
       });
     } catch {
       message = 'The request could not be sent.';
@@ -158,6 +159,9 @@ async function auditOne(ctx: AuditStageCtx, chunk: AuditChunk): Promise<ChunkEnd
     switch (attempt.kind) {
       case 'declined':
         return 'declined';
+      case 'replaced':
+        // Another send took the place of the held request: not a decline. The audit ends with the same "busy" note as a request that is already running.
+        return 'busy';
       case 'unsent':
       case 'error':
       case 'cancelled':

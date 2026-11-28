@@ -64,6 +64,7 @@ export type AiAttempt =
   | { kind: 'rate_limited'; error: ApiError }
   | { kind: 'error'; error: ApiError }
   | { kind: 'declined' }
+  | { kind: 'replaced' }
   | { kind: 'cancelled' }
   | { kind: 'stopped' }
   | { kind: 'unsent' };
@@ -145,7 +146,7 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
           queueOwned: true,
           onResult: (result, request) => finish(judge(result, request)),
           onError: (error) => finish(error.code === 'rate_limited' ? { kind: 'rate_limited', error } : { kind: 'error', error }),
-          onDiscard: (why) => finish(why === 'notice' ? { kind: 'declined' } : { kind: 'cancelled' }),
+          onDiscard: (why) => finish(why === 'notice' ? { kind: 'declined' } : why === 'replaced' ? { kind: 'replaced' } : { kind: 'cancelled' }),
         });
       } catch {
         message = 'The request could not be built.';
@@ -228,6 +229,9 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
           declinedRun = key;
           log(ctx, 'crew_ai_notice_declined', 'info', 'The AI notice was not accepted, so the AI items of this run were skipped.', []);
           return skip('skippedNotice');
+        case 'replaced':
+          // Another send (an AI Chat question) took the place of the held request. That is not a decline: only this item is skipped.
+          return skip('skippedAiBusy');
         case 'cancelled':
           return skip('skippedAiCancelled');
         case 'unsent':

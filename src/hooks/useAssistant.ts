@@ -42,7 +42,7 @@ export type SendInput = BuildLiveRequestOptions & {
   /** Queue-owned sends only. Called once with the failed request's error (code, message, and the two wait values). */
   onError?: (error: ApiError) => void;
   /** Queue-owned sends only. Called once if the request never ends in a result or error: `notice` (the first-live-request notice was declined, discarded, cancelled, or cleared) or `cancelled` (the request in flight was cancelled). */
-  onDiscard?: (why: 'notice' | 'cancelled') => void;
+  onDiscard?: (why: 'notice' | 'cancelled' | 'replaced') => void;
   /**
    * 3B-3 (Deep Audit). A request the crew run built itself. It is honoured ONLY together with `queueOwned: true`; otherwise it is ignored
    * and the request is built from the other fields as always. It goes through `validateAIRequest` again, then through the same notice,
@@ -153,14 +153,18 @@ export function createAssistantController(
     if (o?.input.onDiscard) { const fn = o.input.onDiscard; safely(() => fn('cancelled')); }
   }
 
-  function discardHeld(notify = true): void {
+  /**
+   * Drops the held request. `notice`: it will never be sent (the notice was declined, or the project or mode changed). `replaced`: another
+   * send took its place (an AI Chat question while the notice was open), which is NOT a decline. `false`: nobody is told.
+   */
+  function discardHeld(why: 'notice' | 'replaced' | false = 'notice'): void {
     const h = held;
     held = null;
     unsubHeld?.();
     unsubHeld = null;
     if (ui.getState().noticeOpen) ui.update((s) => ({ ...s, noticeOpen: false }));
     // A queue-owned request that waited for the notice and will never be sent: tell its owner, once.
-    if (notify && h?.input.queueOwned === true && h.input.onDiscard) { const fn = h.input.onDiscard; safely(() => fn('notice')); }
+    if (why !== false && h?.input.queueOwned === true && h.input.onDiscard) { const fn = h.input.onDiscard; safely(() => fn(why)); }
   }
 
   function cancel(logIt = true): void {
@@ -325,7 +329,7 @@ export function createAssistantController(
 
       // The first live request of the page session waits for the notice.
       if (mode !== 'mock' && !accepted) {
-        discardHeld();
+        discardHeld('replaced');
         held = { request, input, key, storeSnapshot: store.getState().snapshot };
         ui.update((s) => ({ ...s, noticeOpen: true }));
         unsubHeld = store.subscribe(() => {

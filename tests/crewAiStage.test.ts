@@ -489,6 +489,54 @@ describe('the first-live-request notice', () => {
     w.dispose();
   });
 
+  // A14 review fix 7: an AI Chat send that takes the place of the held request is not a decline.
+  it('a chat question that replaces the held request skips only that item (busy note); the rest of the run is NOT marked "notice not accepted"', async () => {
+    const w = await world({ files: TWO_SQL, script: (req) => (req.taskType === 'suggest_change' ? good(req) : good(req)), acceptNotice: false });
+    const ui = w.actions.ui!;
+    let opened = 0;
+    ui.subscribe(() => {
+      if (!ui.getState().noticeOpen) return;
+      opened++;
+      if (opened === 1) {
+        // The user types a question in AI Chat while the notice for the crew request is open.
+        queueMicrotask(() => { w.actions.send({ snapshot: w.st().snapshot!, instruction: 'What does this file do?', taskType: 'explain', selectedPaths: ['server/db.js'], includeContent: true } as never); });
+      } else {
+        queueMicrotask(() => w.actions.acceptNotice!());
+      }
+    });
+    await w.start();
+    for (let i = 0; i < 60 && w.st().crewRun?.status !== 'finished'; i++) {
+      if (w.st().work.proposal) w.reject();
+      await tick();
+      w.clock.fireAll();
+    }
+    const ai = w.st().crewRun!.items.filter((i) => i.stage === 'ai');
+    expect(w.st().crewRun!.status).toBe('finished');
+    expect(ai).toHaveLength(2);
+    expect(ai[0]).toMatchObject({ status: 'skipped', note: CREW_NOTES.skippedAiBusy });
+    expect(ai[1]!.status).toBe('rejected'); // it was sent after the notice was accepted
+    for (const i of ai) expect(i.note).not.toBe(CREW_NOTES.skippedNotice);
+    expect(w.st().log.map((e) => e.action)).not.toContain('crew_ai_notice_declined');
+    expect(w.st().crewRun!.status).toBe('finished');
+    w.dispose();
+  });
+
+  it('the held request tells its owner "replaced" for a send, and "notice" for a decline', async () => {
+    const w = await world({ files: TWO_SQL, script: (req) => good(req), acceptNotice: false });
+    const whys: string[] = [];
+    const base = { snapshot: w.st().snapshot!, instruction: 'x', taskType: 'explain' as const, selectedPaths: ['server/db.js'], includeContent: true };
+    w.actions.send({ ...base, queueOwned: true, onDiscard: (why: string) => whys.push(why) } as never);
+    expect(w.actions.ui!.getState().noticeOpen).toBe(true);
+    w.actions.send({ ...base } as never);
+    expect(whys).toEqual(['replaced']);
+    // a queue-owned request held again, then the notice is declined
+    w.actions.discardHeld!();
+    w.actions.send({ ...base, queueOwned: true, onDiscard: (why: string) => whys.push(why) } as never);
+    w.actions.discardHeld!();
+    expect(whys).toEqual(['replaced', 'notice']);
+    w.dispose();
+  });
+
   it('a notice that is accepted sends the request once and the item goes on', async () => {
     const w = await world({ script: (req) => good(req) });
     await w.start();

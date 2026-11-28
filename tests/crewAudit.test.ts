@@ -371,6 +371,29 @@ describe('the audit is skipped, with a fixed note, when it may not run', () => {
   });
 });
 
+describe('A14 review fix 7: a chat question that replaces the held audit request', () => {
+  it('is not a decline: the audit ends with the busy note, and the AI items of the run are NOT skipped as "notice not accepted"', async () => {
+    const w = await world({
+      script: provider({ 'src/app.js': [good] }),
+      onNotice: (n, actions) => {
+        if (n === 1) actions.send({ snapshot: w.st().snapshot!, instruction: 'What does this do?', taskType: 'explain', selectedPaths: ['src/app.js'], includeContent: true } as never);
+        else actions.acceptNotice!();
+      },
+    });
+    await w.start({ deepAudit: true });
+    await drive(w.clock, () => auditDone(w) || ['finished', 'stopped'].includes(status(w) ?? ''));
+    expect(w.st().crewRun!.audit!.note).toBe(CREW_NOTES.auditSkipBusy);
+    expect(w.st().crewRun!.audit!.note).not.toBe(CREW_NOTES.auditSkipNotice);
+    // the run goes on: its AI item is not marked as declined (it waits for Approve like any other)
+    await drive(w.clock, () => w.st().work.proposal !== null || ['finished', 'stopped'].includes(status(w) ?? ''));
+    const ai = w.st().crewRun!.items.filter((i) => i.stage === 'ai');
+    for (const i of ai) expect(i.note).not.toBe('The AI notice was not accepted.');
+    w.ctl.stop();
+    await w.ctl.idle();
+    w.dispose();
+  });
+});
+
 // ---- no side effects ---------------------------------------------------------------------------------------------------------------
 
 describe('the audit changes nothing', () => {

@@ -928,10 +928,10 @@ describe('3B-3: queue-owned sends', () => {
     const d: string[] = [];
     owned(t, { onDiscard: (w: string) => d.push(`a:${w}`) });
     owned(t, { onDiscard: (w: string) => d.push(`b:${w}`) });
-    expect(d).toEqual(['a:notice']);
+    expect(d).toEqual(['a:replaced']);
     t.actions.acceptNotice!();
     expect(t.calls).toHaveLength(1);
-    expect(d).toEqual(['a:notice']);
+    expect(d).toEqual(['a:replaced']);
   });
 
   it('a request in flight that is cancelled calls onDiscard("cancelled") once; a finished one never does', async () => {
