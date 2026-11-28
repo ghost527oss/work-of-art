@@ -2,6 +2,7 @@
 // @node: F14.9 (StageContext.aiLive and codeConsent; the hook's default AI stage handler and eligibility)
 // @node: F14.9 (recipe stage seams: StageContext.awaitDecision, ownChanges, halt; applyRecipe and rejectRecipe; ui.recipeWaiting)
 // @node: F14.10 (Deep Audit stage, wait and resume on a rate limit, paused_quota and Continue, a bounded loop)
+// @node: F14.11 (the run bookmark: saved after each item and each wait, cleared when the run ends; Resume run through `resumeFrom`)
 // The crew run controller (3B-3, design 6): auto-measure at Start, the free-fix stage, Review, Autopilot, Stop, and dispose.
 // It owns the loop over the frozen queue and every timer, store subscription, and abort handle it makes. Everything outside
 // (the store, the clock, ids, the Sandbox hooks, the file text, the recipe and AI stages, live or mock AI) is injected, so tests
@@ -24,9 +25,12 @@ import {
   setMode as setCrewMode, setQueue, setRechecked, setStatus, setWait, startCrewRunState, stopRunState, TERMINAL_ITEM,
   type CrewNoteKey, type CrewRunMode, type CrewRunState,
 } from '../store/crewRunState';
+import { buildBookmark, browserRunPort, type RunBookmarkPort } from '../store/runStorage';
+import { orderByRemaining, restrictToRemaining, resumeNotes, type ResumeFrom } from '../store/runResume';
 import { createStore, studioStore, useStudioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
 import { crewProposalFor, proposeQueueFix, runCommand } from '../store/workActions';
 import { decideProposal, finishQueueRun, isActive, startQueueRun, type HistoryEntry } from '../store/workSlice';
+import { repoKeyOf } from '../store/workStorage';
 import { makeAiEligible } from '../engine/crewEligibility';
 import { makeRecipeAvailable } from '../engine/crewRecipes';
 import { createAiStageHandler, type OnRateLimited, type RateLimitedDecision } from './crewAiStage';
@@ -136,6 +140,10 @@ export interface CrewRunDeps {
   /** Cancels a pending AI request (the `cancel_ai` effect of Stop). */
   cancelAI(): void;
   stageHandlers: StageHandlers;
+  /** The run bookmark (patchbay.run.v1): save, clear, load. The default does nothing; the hook passes the real one over the browser's storage. */
+  bookmark: RunBookmarkPort;
+  /** The key of the loaded repository (the same key as the saved work record), or null when none is loaded. */
+  repoKey(): string | null;
 }
 
 export type CrewRunDepsInput = Partial<CrewRunDeps>;
@@ -148,8 +156,12 @@ export interface StartOptions {
   deepAudit?: boolean;
   /** The code-lines consent tick of 3A, read by the caller. Without it every AI item is skipped with a plain reason. */
   codeConsent?: boolean;
-  /** A11: continue with the same run id. The run always starts in Review. */
-  resumeFrom?: { runId: string };
+  /**
+   * A11: continue an earlier run with the same run id. The run always starts in Review and measures again. With `remainingIds`
+   * the queue is built from the fresh scan, only for those ids, in that order; an id that is gone is counted in the notes, and
+   * AI-found bugs of the earlier run are not restored. `resumeAt` in the future makes the run wait until then.
+   */
+  resumeFrom?: ResumeFrom;
 }
 
 export interface ActionResult { ok: boolean; reason?: string }
@@ -194,6 +206,9 @@ function realClock(): CrewClock {
   return { now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
 }
 
+/** No bookmark: nothing is saved or cleared (the default for a controller made without storage). */
+const NO_BOOKMARK: RunBookmarkPort = { save: () => ({ ok: true }), clear: () => undefined, load: () => null, present: () => false };
+
 const noteKeyFor = (text: string, fallback: CrewNoteKey): CrewNoteKey => {
   for (const k of Object.keys(CREW_NOTES) as CrewNoteKey[]) if (CREW_NOTES[k] === text) return k;
   return fallback;
@@ -225,6 +240,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     selfEditing: input.selfEditing ?? (() => layoutStore.getState().openPanel === 'edit'),
     cancelAI: input.cancelAI ?? (() => undefined),
     stageHandlers: input.stageHandlers ?? DEFAULT_STAGE_HANDLERS,
+    bookmark: input.bookmark ?? NO_BOOKMARK,
+    repoKey: input.repoKey ?? (() => { const snap = store.getState().snapshot; return snap ? repoKeyOf(snap) : null; }),
   };
   const ui = input.ui ?? createStore<CrewRunUi>({ stopReason: null, deepAuditRequested: false, recipeWaiting: null });
 
@@ -249,6 +266,10 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   let noticeDeclined = false;
   /** Audit windows that were not finished (the daily limit cut the audit). Continue runs them first. */
   let pendingChunks: AuditChunk[] = [];
+  /** The flags saved in the bookmark (never the mode). */
+  let flagDeepAudit = false;
+  /** "Run bookmark could not be saved." is logged once per run. */
+  let bookmarkFailLogged = false;
   let unsub: (() => void) | null = null;
   let seen: Seen = { applied: [], undone: [], proposalId: null };
   let waiting: { proposalId: string; path: string } | null = null;
@@ -265,6 +286,38 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     store.update((s) => { const c = ours(s); if (!c) return s; const n = change(c); return n === c ? s : { ...s, crewRun: n }; });
   const mark = (id: string, status: CrewItem['status'], note: CrewNoteKey): void => updateCrew((c) => markItem(c, id, status, note));
   const itemNow = (id: string): CrewItem | undefined => ours(store.getState())?.items.find((i) => i.id === id);
+
+  // ---- the run bookmark (R17) --------------------------------------------------------------------------------------------
+
+  /**
+   * Saves the bookmark: ids and numbers only, never the mode. Once the queue is frozen it is written after each finished item, at each
+   * wait, and at each pause for the daily limit. A save that fails (blocked, full, too big, secret-like) is skipped: ONE Log line per run.
+   */
+  function saveBookmark(): void {
+    if (finalized || disposed || runId === null) return;
+    const s = store.getState();
+    const crew = ours(s);
+    if (!crew || crew.items.length === 0 || crew.status === 'stopped' || crew.status === 'finished') return;
+    let ok = false;
+    try {
+      const key = deps.repoKey();
+      if (key !== null) {
+        ok = deps.bookmark.save(buildBookmark({ runId, repoKey: key, state: crew, work: s.work, now: clock.now(), flags: { deepAudit: flagDeepAudit, codeConsent } })).ok;
+      } else {
+        ok = true; // no repository: there is nothing to bookmark
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok && !bookmarkFailLogged) {
+      bookmarkFailLogged = true;
+      log('crew_bookmark_failed', 'info', 'Run bookmark could not be saved.');
+    }
+  }
+
+  function clearBookmark(): void {
+    try { deps.bookmark.clear(); } catch { /* blocked */ }
+  }
 
   // ---- interrupts, waits, and cleanup ------------------------------------------------------------------------------
 
@@ -408,6 +461,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     const why = interrupt;
     releaseSubscription();
     cancelWaiters();
+    clearBookmark(); // a stopped run is not resumable
     let cancelAi = false;
     store.update((s0) => {
       let s = s0;
@@ -444,6 +498,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
 
   function finishNormally(): void {
     releaseSubscription();
+    clearBookmark();
     store.update((s0) => {
       let s = s0;
       const c = ours(s);
@@ -631,12 +686,20 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       if (forItem) quotaRequested = true;
       return Promise.resolve('quota');
     }
-    const { resumeAt, seconds } = plan;
+    return holdUntil(plan.resumeAt, plan.seconds, target, `The free AI is busy; retrying in ${plan.seconds} seconds.`);
+  }
+
+  /**
+   * Holds until the CLOCK says `resumeAt` has come (see `rateLimitWait`). `countSeconds` is added to the run's wait total (0 for the
+   * wait of a resumed run). `retry` when the time came; `skip` when the run was stopped or the wait could not start.
+   */
+  function holdUntil(resumeAt: number, countSeconds: number, target: WaitTarget, startMessage: string): Promise<RateLimitedDecision> {
     let started = false;
-    updateCrew((c) => { const n = setWait(c, resumeAt, seconds); started = n !== c; return n; });
+    updateCrew((c) => { const n = setWait(c, resumeAt, countSeconds); started = n !== c; return n; });
     if (!started) return Promise.resolve('skip');
     if ('itemId' in target) mark(target.itemId, 'waiting', 'waitBusy');
-    log('crew_run_waiting', 'info', `The free AI is busy; retrying in ${seconds} seconds.`);
+    log('crew_run_waiting', 'info', startMessage);
+    saveBookmark();
 
     return new Promise<RateLimitedDecision>((resolve) => {
       let settled = false;
@@ -752,6 +815,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       const next: StudioState = { ...s, work, crewRun: paused };
       return { ...next, ...withLog(next, clock.now(), { action: 'crew_run_quota', status: 'info', message: `Run ${runId} paused for the free daily AI limit. ${paused.summary?.notTriedQuota ?? 0} AI items were not tried.` }) };
     });
+    saveBookmark();
   }
 
   // ---- the stages -------------------------------------------------------------------------------------------------------
@@ -834,6 +898,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       if (checkpoint()) return;
       if (quotaRequested) { pauseQuota(); return; }
       updateCrew(advance);
+      saveBookmark();
       if (!(await sleep(CREW_RUN_LIMITS.stepGapMs))) { checkpoint(); return; }
     }
     if (checkpoint()) return;
@@ -854,8 +919,10 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       if (checkpoint()) return;
       const state = store.getState();
       const findings = mergedFindings(state);
-      const queue = buildCrewQueue({
-        findings,
+      const resumeIds = opts.resumeFrom?.remainingIds;
+      const restricted = resumeIds ? restrictToRemaining(findings, resumeIds) : null;
+      const built = buildCrewQueue({
+        findings: restricted ? restricted.findings : findings,
         ctx: {
           aiLive: deps.aiLive(),
           codeConsent: opts.codeConsent === true,
@@ -865,9 +932,20 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
           aiEligible: deps.aiEligible,
         },
       });
+      // A resumed run keeps the saved order and adds its fixed notes (no AI text is restored; ids that are gone are only counted).
+      const queue = restricted && resumeIds ? { ...orderByRemaining(built, resumeIds), notes: Object.freeze([...built.notes, ...resumeNotes(restricted)]) } : built;
       updateCrew((c) => setStatus(setQueue(c, queue, findings.map((f) => f.id)), 'running'));
       const measure = ours(store.getState())?.measure.note ?? CREW_NOTES.measureNotRun;
       log('crew_run_measured', 'info', `${measure} Queue: ${queue.items.length} items, ${queue.guided.length} guided, ${queue.leftOut.total} left out.`);
+      saveBookmark();
+      // A saved retry time in the future: wait until then on the same clock machinery (never longer than one long wait).
+      const resumeAt = opts.resumeFrom?.resumeAt;
+      if (typeof resumeAt === 'number' && resumeAt > clock.now() && queue.items.length > 0) {
+        const until = Math.min(resumeAt, clock.now() + CREW_RUN_LIMITS.longWaitSeconds * 1000);
+        await holdUntil(until, 0, { counters: { waits: 0 } }, 'The earlier run was waiting for the free AI. Waiting until its retry time.');
+        if (checkpoint()) return;
+        saveBookmark();
+      }
       await runQueue();
     } catch {
       raise('error', 'stopUnexpected');
@@ -930,6 +1008,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       waiting = null;
       abort = new AbortController();
       codeConsent = opts.codeConsent === true;
+      flagDeepAudit = opts.deepAudit === true;
+      bookmarkFailLogged = false;
       quotaRequested = false;
       quotaPending = false;
       noticeDeclined = false;
@@ -981,6 +1061,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
         const moved: StudioState = { ...s, work, crewRun: next };
         return { ...moved, ...withLog(moved, clock.now(), { action: 'crew_run_continued', status: 'info', message: `Run ${runId} continues after the free daily AI limit.` }) };
       });
+      saveBookmark();
       loop = tracked(() => driveAfterContinue(auditFirst));
       return { ok: true };
     },
@@ -1060,6 +1141,8 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
     const aiEligible = makeAiEligible(() => st.getState(), () => st.getState().crewRun?.measure.done === true);
     const c = createCrewRunController({
       ui,
+      // The run bookmark goes to the browser's storage, but only through runStorage.ts.
+      bookmark: browserRunPort(),
       aiLive: () => {
         const status = optionsRef.current.assistant?.ui?.getState().status;
         return status?.kind === 'live' && status.ready;

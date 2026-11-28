@@ -1,4 +1,5 @@
 // @node: F10.4
+// @node: F14.11 (Reset session also removes the run bookmark; Back to Start leaves it)
 import { describe, expect, it } from 'vitest';
 import { SESSION_KEY } from '../src/store/sessionRecord';
 import { RESET_NOTICE } from '../src/store/sessionStore';
@@ -6,7 +7,7 @@ import { runCommand } from '../src/store/workActions';
 import { makePage, network, openSample, refresh } from './helpers/sessionHarness';
 import { recordingStorage } from './helpers/sessionFakes';
 
-const KEYS = ['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.studio-layout.v1', 'patchbay.journal.v1'];
+const KEYS = ['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.studio-layout.v1', 'patchbay.journal.v1', 'patchbay.run.v1'];
 
 async function busySession() {
   const storage = recordingStorage({ 'patchbay.journal.v1': '{"version":1,"level":"deeper"}', 'patchbay.corrections.v1': '{"version":1}' });
@@ -41,12 +42,26 @@ describe('Back to Start', () => {
   });
 });
 
+describe('the run bookmark', () => {
+  it('Back to Start leaves patchbay.run.v1; Reset session removes it', async () => {
+    const { p, storage } = await busySession();
+    storage.setItem('patchbay.run.v1', '{"version":1}');
+    p.sessionCtl.actions.backToStart();
+    expect(storage.data.has('patchbay.run.v1')).toBe(true);
+    expect(storage.removals).not.toContain('patchbay.run.v1');
+    p.sessionCtl.actions.resetSession();
+    expect(storage.data.has('patchbay.run.v1')).toBe(false);
+    expect(storage.removals).toContain('patchbay.run.v1');
+    p.dispose();
+  });
+});
+
 describe('Reset session', () => {
-  it('removes exactly the three keys, clears memory and log, keeps layout and level, sets the notice; a refresh finds nothing', async () => {
+  it('removes exactly the three session keys and the run bookmark, clears memory and log, keeps layout and level, sets the notice; a refresh finds nothing', async () => {
     const { p, storage, net } = await busySession();
     const removals = storage.removals.length;
     p.sessionCtl.actions.resetSession();
-    expect(storage.removals.slice(removals)).toEqual(['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1']);
+    expect(storage.removals.slice(removals)).toEqual(['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.run.v1']);
     expect([...storage.data.keys()].filter((k) => KEYS.includes(k)).sort()).toEqual(['patchbay.journal.v1', 'patchbay.studio-layout.v1']);
     const s = p.studio.getState();
     expect(s.experience).toBe('start');

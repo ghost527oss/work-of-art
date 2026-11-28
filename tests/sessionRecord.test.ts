@@ -57,11 +57,11 @@ describe('the session record', () => {
     expect(saveSession(s, { ...gh, extra: 1 } as never)).toBeNull();
   });
   it('clear helpers remove exactly their keys and survive blocked storage', () => {
-    const s = recordingStorage({ [SESSION_KEY]: '1', 'patchbay.work.v1': '1', 'patchbay.corrections.v1': '1', 'patchbay.studio-layout.v1': '1', 'patchbay.journal.v1': '1' });
+    const s = recordingStorage({ [SESSION_KEY]: '1', 'patchbay.work.v1': '1', 'patchbay.corrections.v1': '1', 'patchbay.studio-layout.v1': '1', 'patchbay.journal.v1': '1', 'patchbay.run.v1': '1' });
     clearSessionRecord(s);
     expect(s.removals).toEqual([SESSION_KEY]);
     clearAllSession(s);
-    expect(s.removals.slice(1)).toEqual([SESSION_KEY, 'patchbay.work.v1', 'patchbay.corrections.v1']);
+    expect(s.removals.slice(1)).toEqual([SESSION_KEY, 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.run.v1']);
     expect([...s.data.keys()].sort()).toEqual(['patchbay.journal.v1', 'patchbay.studio-layout.v1']);
     expect(() => { clearSessionRecord(throwingStorage); clearAllSession(throwingStorage); clearAllSession(undefined); }).not.toThrow();
   });

@@ -1,4 +1,5 @@
 // @node: F11.11
+// @node: F14.11 (the run bookmark is the only new storage user)
 // Static checks on the source tree for Phase 3A: where secrets, providers, and environment access may appear.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -126,5 +127,37 @@ describe('429 wait-time passthrough (F14.2)', () => {
     const t = read('api/assistant.ts');
     expect(t).toContain("'retry-after'");
     expect(t).not.toMatch(/outcome\.(?:headers|body|text|raw)/);
+  });
+});
+
+describe('the run bookmark is the only new browser storage (F14.11)', () => {
+  const STORAGE_API = /localStorage|sessionStorage|indexedDB|document\.cookie|\bKeyValueStorage\b|\bbrowserStorage\b|\.(?:getItem|setItem|removeItem)\b/;
+  /** Source files whose every @node tag is an F14 node: the files the autonomous run added. */
+  const f14Only = SRC.filter((p) => {
+    const tags = raw(p).match(/@node: F\d+(?:\.\d+)?/g) ?? [];
+    return tags.length > 0 && tags.every((t) => t.startsWith('@node: F14'));
+  });
+  it('runStorage.ts takes an injected KeyValueStorage and never names the browser objects', () => {
+    const t = read('src/store/runStorage.ts');
+    expect(t).toMatch(/storage: KeyValueStorage \| undefined/);
+    expect(t).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/);
+    expect(t.match(/browserStorage\(\)/g)?.length).toBeGreaterThan(0);
+  });
+  it('no other F14-only file touches a storage API (they reach it only through runStorage.ts)', () => {
+    expect(f14Only).toContain('src/store/runStorage.ts');
+    expect(f14Only.length).toBeGreaterThan(15);
+    for (const p of f14Only.filter((x) => x !== 'src/store/runStorage.ts')) expect(read(p), p).not.toMatch(STORAGE_API);
+  });
+  it('the key patchbay.run.v1 is named in exactly two source files: its own, and the saved-data list', () => {
+    const named = SRC.filter((p) => read(p).includes('patchbay.run.v1')).sort();
+    expect(named).toEqual(['src/store/runStorage.ts', 'src/store/sessionRecord.ts']);
+  });
+  it('the app uses six storage keys in all (the five of Phase 2 and the run bookmark)', () => {
+    const keys = new Set<string>();
+    for (const p of SRC) for (const m of read(p).matchAll(/'(patchbay\.[a-z-]+\.v\d+)'/g)) keys.add(m[1]!);
+    expect([...keys].sort()).toEqual(['patchbay.corrections.v1', 'patchbay.journal.v1', 'patchbay.run.v1', 'patchbay.session.v1', 'patchbay.studio-layout.v1', 'patchbay.work.v1']);
+  });
+  it('every new F14.11 source file has its node tag', () => {
+    for (const p of ['src/store/runStorage.ts', 'src/store/runResume.ts', 'src/hooks/useRunResume.ts']) expect(raw(p), p).toContain('@node: F14.11');
   });
 });
