@@ -24,10 +24,16 @@ export interface RunResumeDeps {
   now(): number;
 }
 
+/** What the click brings: the Run panel's own code-lines consent tick. Nothing about consent is read from the saved run. */
+export interface ResumeOptions { codeConsent: boolean }
+
 export interface RunResumeController {
   ui: Store<ResumeUiState>;
-  /** Starts the resumed run (Review, same run id). Only after the offer; a click. */
-  resume(): Promise<ActionResult>;
+  /**
+   * Starts the resumed run (Review, same run id). Only after the offer; a click. `codeConsent` is the state of the Run panel's own
+   * tick at the click (off after a refresh): the consent saved in the bookmark is only a hint and is never used.
+   */
+  resume(opts: ResumeOptions): Promise<ActionResult>;
   /** The user does not want the saved run: the bookmark is removed. */
   dismiss(): void;
   /** The refusal reason was read: hide it. */
@@ -80,7 +86,7 @@ export function createRunResumeController(deps: RunResumeDeps): RunResumeControl
 
   return {
     ui,
-    async resume() {
+    async resume(opts) {
       const cur = ui.getState();
       if (cur.kind !== 'offer' || resuming) return NO_OFFER;
       const s = studio.getState();
@@ -100,7 +106,7 @@ export function createRunResumeController(deps: RunResumeDeps): RunResumeControl
           resumeFrom: { runId: bookmark.runId, remainingIds: [...bookmark.remaining], resumeAt: bookmark.resumeAt },
           mode: 'review',
           deepAudit: false,
-          codeConsent: bookmark.codeConsent,
+          codeConsent: opts.codeConsent === true,
         });
         if (r.ok) setUi(NONE);
         return r;
@@ -127,7 +133,7 @@ export function createRunResumeController(deps: RunResumeDeps): RunResumeControl
 }
 
 export interface RunResumeActions {
-  resume(): Promise<ActionResult>;
+  resume(opts: ResumeOptions): Promise<ActionResult>;
   dismiss(): void;
   dismissNotice(): void;
 }
@@ -150,7 +156,7 @@ export function useRunResume(crew: { start(opts?: StartOptions): Promise<ActionR
   useEffect(() => () => controller.dispose(), [controller]);
   const state = useSyncExternalStore(controller.ui.subscribe, controller.ui.getState, controller.ui.getState);
   const actions = useMemo<RunResumeActions>(() => ({
-    resume: () => controller.resume(),
+    resume: (opts) => controller.resume(opts),
     dismiss: () => controller.dismiss(),
     dismissNotice: () => controller.dismissNotice(),
   }), [controller]);

@@ -490,7 +490,7 @@ describe('Resume run after a refresh', () => {
     expect(loadRun(s.storage)).not.toBeNull();
 
     // the click
-    expect((await r.resume.resume()).ok).toBe(true);
+    expect((await r.resume.resume({ codeConsent: false })).ok).toBe(true);
     expect(r.resume.ui.getState()).toEqual({ kind: 'none' });
     await drive(r.clock, () => r.q.studio.getState().work.proposal !== null);
     let crew = r.q.studio.getState().crewRun!;
@@ -548,7 +548,7 @@ describe('Resume run after a refresh', () => {
     expect(s.storage.data.has(RUN_KEY)).toBe(false);
     r.resume.dismissNotice();
     expect(r.resume.ui.getState()).toEqual({ kind: 'none' });
-    expect((await r.resume.resume()).ok).toBe(false);
+    expect((await r.resume.resume({ codeConsent: false })).ok).toBe(false);
     r.done();
   }, 60_000);
 
@@ -603,6 +603,23 @@ describe('Resume run after a refresh', () => {
     u.done();
   }, 60_000);
 
+  it('A14 review fix 4: the saved consent is never reused: Resume passes the Run panel tick it is given', async () => {
+    const s = await midRun();
+    expect(loadRun(s.storage)!.codeConsent).toBe(true); // the saved run had the tick on
+    const r = await reload(s);
+    await r.scan();
+    expect(r.resume.ui.getState()).toMatchObject({ kind: 'offer', codeConsent: true });
+    const seen: Array<boolean | undefined> = [];
+    const spy = createRunResumeController({ studio: r.q.studio, session: r.q.session, bookmark: createRunBookmarkPort(s.storage), start: async (o) => { seen.push(o.codeConsent); return { ok: false, reason: 'not started' }; }, now: () => r.clock.now() });
+    const off = spy.attach();
+    await spy.resume({ codeConsent: false });
+    await spy.resume({ codeConsent: true });
+    expect(seen).toEqual([false, true]);
+    off();
+    spy.dispose();
+    r.done();
+  }, 60_000);
+
   it('a start that is refused keeps the offer and the bookmark', async () => {
     const s = await midRun();
     const r = await reload(s);
@@ -613,7 +630,7 @@ describe('Resume run after a refresh', () => {
     const gate = createRunResumeController({ studio: r.q.studio, session: r.q.session, bookmark: createRunBookmarkPort(s.storage), start: (o) => blocked.start(o), now: () => r.clock.now() });
     const off = gate.attach();
     expect(gate.ui.getState().kind).toBe('offer');
-    expect(await gate.resume()).toEqual({ ok: false, reason: 'Close the Edit panel first.' });
+    expect(await gate.resume({ codeConsent: false })).toEqual({ ok: false, reason: 'Close the Edit panel first.' });
     expect(gate.ui.getState().kind).toBe('offer');
     expect(s.storage.data.has(RUN_KEY)).toBe(true);
     expect(r.q.studio.getState().crewRun).toBeNull();

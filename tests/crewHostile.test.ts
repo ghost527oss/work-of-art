@@ -461,7 +461,7 @@ describe('hostile bookmarks', () => {
     expect(r.resume.ui.getState()).toEqual({ kind: 'refused', reason: RUN_REASONS.damaged });
     expect(w.storage.data.has(RUN_KEY)).toBe(false);
     expect(w.st().crewRun).toBeNull();
-    expect(await r.resume.resume()).toMatchObject({ ok: false });
+    expect(await r.resume.resume({ codeConsent: false })).toMatchObject({ ok: false });
     r.done();
     w.dispose();
   });

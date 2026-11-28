@@ -13,7 +13,7 @@ import { RUN_CONSENT_LABEL, type CrewItem } from '../engine/crewQueue';
 import type { CrewRunActions, CrewRunUi } from '../hooks/useCrewRun';
 import type { ResumeUiState, RunResumeActions } from '../hooks/useRunResume';
 import { CREW_NOTES, currentItem, type CrewRunState } from '../store/crewRunState';
-import { offerLine } from '../store/runResume';
+import { offerLine, RESUME_CONSENT_HINT } from '../store/runResume';
 import type { Store } from '../store/useStudioStore';
 import { CrewRunSummary, ORIGIN_LABEL } from './CrewRunSummary';
 
@@ -226,7 +226,8 @@ export function createPanelHandlers(deps: PanelHandlerDeps): PanelHandlers {
       report(deps.crew.continueAfterQuota());
     },
     async resume() {
-      report(await deps.resume.resume());
+      // The consent comes from this panel's own tick (off after a refresh), never from the saved run.
+      report(await deps.resume.resume({ codeConsent: deps.getLocal().consent }));
     },
     dismissResume() {
       deps.resume.dismiss();
@@ -324,6 +325,7 @@ export function CrewRunPanelView({ crew, stopReason, recipeWaiting, startState, 
       {resume.kind === 'offer' && !active && (
         <div className="run-resume" role="group" aria-label="Resume run">
           <p>{offerLine(resume.left)}</p>
+          {resume.codeConsent && !local.consent && <p className="note">{RESUME_CONSENT_HINT}</p>}
           <p className="button-row">
             <button type="button" onClick={() => void on.resume()}>{RUN_TEXT.resumeRun}</button>{' '}
             <button type="button" onClick={on.dismissResume}>{RUN_TEXT.dismiss}</button>
@@ -435,7 +437,7 @@ export function CrewRunPanel({ crew, startState, canUndoRun, onStop, onUndoRun }
       continueAfterQuota: () => latest.current.crew.run.actions.continueAfterQuota(),
     },
     resume: {
-      resume: () => latest.current.crew.resume.actions.resume(),
+      resume: (opts) => latest.current.crew.resume.actions.resume(opts),
       dismiss: () => latest.current.crew.resume.actions.dismiss(),
       dismissNotice: () => latest.current.crew.resume.actions.dismissNotice(),
     },

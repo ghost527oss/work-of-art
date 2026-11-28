@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FindingDetail } from '../src/components/FindingDetail';
+import { CREW_NOTES } from '../src/store/crewRunState';
 import { buildSessionRecord } from '../src/store/sessionRecord';
 import { INITIAL_VIEW } from '../src/store/shellView';
 import { withLog } from '../src/store/useStudioStore';
@@ -213,12 +214,50 @@ describe('a bookmark is saved, the page is refreshed, and the run is resumed', (
     await tick();
     expect(w.provider.log.length).toBe(before);
 
-    expect((await r.resume.resume()).ok).toBe(true);
+    expect((await r.resume.resume({ codeConsent: false })).ok).toBe(true);
     expect(w.st().crewRun!.runId).toBe(runId);
     expect(w.st().crewRun!.mode).toBe('review');
     await approveAll(w);
     expect(w.st().crewRun!.status).toBe('finished');
     expect(w.hasBookmark()).toBe(false);
+    expectClean(w);
+    r.done();
+    w.dispose();
+  }, 60_000);
+
+  // A14 review fix 4: the saved consent is a hint only. After a refresh the Run panel's tick decides what may go to the AI.
+  async function savedWithAiWaiting() {
+    let busy = true;
+    const p = scriptedProvider({ suggest: () => (busy ? rate({ retryAfter: '30', body: { error: { message: S.providerBody } } }) : undefined) });
+    const w = await e2eWorld({ files: FILES, provider: p });
+    await w.start({});
+    await w.waitProposal();
+    w.approve();
+    await w.reach(() => w.st().crewRun?.status === 'waiting');
+    expect(w.bookmark()).toMatchObject({ codeConsent: true });
+    busy = false;
+    w.unload();
+    const r = w.reload();
+    const before = w.provider.calls('suggest_change').length;
+    return { w, r, before };
+  }
+
+  it('Resume with the tick off sends no code line to the AI: the AI items are skipped with the consent note', async () => {
+    const { w, r, before } = await savedWithAiWaiting();
+    expect((await r.resume.resume({ codeConsent: false })).ok).toBe(true);
+    await approveAll(w);
+    expect(w.provider.calls('suggest_change').length).toBe(before);
+    expect(w.item('server/db.js')).toMatchObject({ status: 'skipped', note: CREW_NOTES.skipConsent });
+    expectClean(w);
+    r.done();
+    w.dispose();
+  }, 60_000);
+
+  it('Resume with the tick on (given now, not read from the saved run) lets the AI item go out', async () => {
+    const { w, r, before } = await savedWithAiWaiting();
+    expect((await r.resume.resume({ codeConsent: true })).ok).toBe(true);
+    await approveAll(w);
+    expect(w.provider.calls('suggest_change').length).toBeGreaterThan(before);
     expectClean(w);
     r.done();
     w.dispose();

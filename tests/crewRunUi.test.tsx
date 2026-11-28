@@ -30,7 +30,7 @@ import { DEFAULT_LAYOUT } from '../src/store/layoutSlice';
 import {
   buildSummary, CREW_NOTES, markItem, setAudit, setQueue, setStatus, startCrewRunState, summaryLines, type CrewRunState, type CrewRunStatus,
 } from '../src/store/crewRunState';
-import { RESUME_NOTES } from '../src/store/runResume';
+import { RESUME_CONSENT_HINT, RESUME_NOTES } from '../src/store/runResume';
 import { createStore, initialState, studioStore } from '../src/store/useStudioStore';
 import type { HistoryEntry } from '../src/store/workSlice';
 import { createFakeClock, drive, fakePreview, tick } from './helpers/clockHarness';
@@ -377,6 +377,29 @@ describe('Resume run', () => {
     for (const b of buttonsOf(view)) if (b.text === 'Resume run' || b.text === 'Dismiss') b.click!();
     await tick();
     expect(calls).toEqual(['resume', 'dismiss']);
+  });
+
+  it('A14 review fix 4: a saved run that had the tick on shows the plain "tick again" line while the tick is off', () => {
+    const hint = "AI fixes need the 'Let the AI read code lines' tick again after a refresh.";
+    const on = (codeConsent: boolean): ResumeUiState => ({ kind: 'offer', runId: 'r-abc', left: 3, resumeAt: null, deepAudit: false, codeConsent });
+    const text = (m: string): string => m.replace(/&#x27;/g, "'");
+    expect(text(panel({ resume: on(true) }))).toContain(hint);
+    expect(text(panel({ resume: on(true), local: { ...INITIAL_LOCAL, consent: true } }))).not.toContain(hint);
+    expect(text(panel({ resume: on(false) }))).not.toContain(hint);
+    expect(RESUME_CONSENT_HINT).toBe(hint);
+  });
+
+  it('A14 review fix 4: the Resume button hands over the panel\'s own tick (off by default), never a saved one', async () => {
+    let local: PanelLocal = INITIAL_LOCAL;
+    const resume = vi.fn(async (_o: { codeConsent: boolean }) => ({ ok: true }));
+    const on = createPanelHandlers({
+      crew: { start: async () => ({ ok: true }), setMode: () => ({ ok: true }), applyRecipe: () => ({ ok: true }), rejectRecipe: () => ({ ok: true }), continueAfterQuota: () => ({ ok: true }) },
+      resume: { resume, dismiss: vi.fn(), dismissNotice: vi.fn() }, getLocal: () => local, setLocal: (n) => { local = n; }, getCrew: () => null, onStop: noop, onUndoRun: () => null,
+    });
+    await on.resume();
+    on.toggleConsent();
+    await on.resume();
+    expect(resume.mock.calls.map((c) => c[0])).toEqual([{ codeConsent: false }, { codeConsent: true }]);
   });
 
   it('a refused reason is shown with one Dismiss; the offer is hidden while a run is active', () => {

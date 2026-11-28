@@ -752,7 +752,7 @@ describe('gate 11: the run bookmark', () => {
     await tick();
     expect(w.st().crewRun).toBeNull();
     expect(w.st().work.proposal).toBeNull();
-    expect((await r.resume.resume()).ok).toBe(true);
+    expect((await r.resume.resume({ codeConsent: false })).ok).toBe(true);
     expect(w.st().crewRun!.runId).toBe(runId);
     expect(w.st().crewRun!.mode).toBe('review');
     await waitProposal(w);

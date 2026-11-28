@@ -37,6 +37,7 @@ export const RunBookmarkSchema = z
       afterHash: z.string().regex(HASH).nullable(),
     }),
     deepAudit: z.boolean(),
+    // A hint for the Run panel only (the offer says the tick is needed again). Resume run never starts a run from this flag (A14 review fix 4).
     codeConsent: z.boolean(),
   })
   .refine((b) => (b.tail.applied === 0) === (b.tail.afterHash === null), 'tail count and hash disagree');

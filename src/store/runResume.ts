@@ -2,7 +2,7 @@
 // Pure parts of "Resume run" (R17): should a saved bookmark be offered, refused, or ignored, and how the remaining ids map onto the
 // fresh scan. No store, no storage, no React, no timers. Notes are fixed phrases and numbers only.
 import { AI_FOUND_SKILL_ID } from '../skillbook';
-import { fillNote } from '../engine/crewQueue';
+import { fillNote, RUN_CONSENT_LABEL } from '../engine/crewQueue';
 import type { CrewItem, CrewQueue } from '../engine/crewQueue';
 import type { Finding } from '../engine/scanFindingTypes';
 import { RUN_REASONS, validateBookmark, type RunBookmark } from './runStorage';
@@ -43,6 +43,9 @@ export function evaluateResume(input: EvaluateInput): ResumeEvaluation {
 export function offerLine(left: number): string {
   return `A run was in progress: ${Math.max(0, Math.trunc(left))} items left.`;
 }
+
+/** Shown with the offer when the saved run had the code-lines tick on: the tick is never restored (A14 review fix 4). */
+export const RESUME_CONSENT_HINT = `AI fixes need the '${RUN_CONSENT_LABEL}' tick again after a refresh.`;
 
 /** Fixed notes a resumed run puts in its summary. `{n}` is a number. */
 export const RESUME_NOTES = {
