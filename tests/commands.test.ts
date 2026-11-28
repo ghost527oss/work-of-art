@@ -82,7 +82,7 @@ describe('workLimits', () => {
   it('holds the design values', () => {
     expect(WORK_LIMITS).toEqual({
       provisional: true, tickMs: 1200, maxSteps: 8, maxPracticeFiles: 2, maxPracticeFileBytes: 20480,
-      maxHistoryEntries: 50, maxChatReplies: 20, maxSavedLogEntries: 200, maxSavedBytes: 262144, maxDiffChars: 2000,
+      maxHistoryEntries: 120, maxChatReplies: 20, maxSavedLogEntries: 200, maxSavedBytes: 786432, maxDiffChars: 4000,
     });
   });
   it('both files import nothing', () => {

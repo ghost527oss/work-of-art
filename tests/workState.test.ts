@@ -191,16 +191,16 @@ describe('history', () => {
     expect(r.undone).toEqual([]);
     expect(undoChange(undoChange(u)).undone.map((e) => e.id)).toEqual(['h2', 'h1']);
   });
-  it('the 51st entry is refused and the proposal stays', () => {
-    const full: WorkState = { ...atProposal(), applied: Array.from({ length: 49 }, (_, n) => entry(n)), undone: [entry(99)] };
-    expect(full.applied.length + full.undone.length).toBe(50);
-    expect(decideProposal(full, 'approve', entry(100))).toBe(full);
+  it('the 121st entry is refused and the proposal stays', () => {
+    const full: WorkState = { ...atProposal(), applied: Array.from({ length: 119 }, (_, n) => entry(n)), undone: [entry(999)] };
+    expect(full.applied.length + full.undone.length).toBe(120);
+    expect(decideProposal(full, 'approve', entry(1000))).toBe(full);
     expect(decisionMsg(full)).toBe(MSG.historyFull);
     expect(decideProposal(full, 'reject').proposal).toBeNull();
   });
 });
 function decisionMsg(w: WorkState): string | null {
-  return w.applied.length + w.undone.length >= 50 ? MSG.historyFull : null;
+  return w.applied.length + w.undone.length >= 120 ? MSG.historyFull : null;
 }
 
 describe('chat', () => {

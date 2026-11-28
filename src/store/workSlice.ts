@@ -1,5 +1,6 @@
 // @node: F4.4
 // @node: F11.9 (Phase 3A: Proposal source `ai`)
+// @node: F14.1 (3B-3: optional runId on HistoryEntry)
 // Pure state for the practice run: the run, the one waiting proposal, the history, and the
 // command replies. Every transition returns the SAME object when it refuses, so nothing
 // re-renders and nothing is saved. The `*Refusal` helpers give the plain-English reason.
@@ -46,6 +47,8 @@ export interface HistoryEntry {
   area?: 'frontend' | 'backend' | 'security' | 'api_data';
   /** Set for your own Edit pad changes (2E-2): a burst of changes to the same elements merges into one entry. */
   editKey?: string;
+  /** Set when a crew run made the change (3B-3, @node: F14.1). Letters, digits, and dashes only. */
+  runId?: string;
 }
 
 export interface ChatLine {

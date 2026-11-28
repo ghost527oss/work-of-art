@@ -177,7 +177,7 @@ describe('recipe: refusals and guards', () => {
     complex.c.actions.start('tap1');
     expect(complex.store.getState().preview.recipe!.message).toBe("This element's style is too complex to rewrite safely.");
     const full = setup();
-    full.store.update((st) => ({ ...st, work: { ...st.work, applied: Array.from({ length: 50 }, (_, i) => ({ id: `h${i}`, path: 'other.txt', title: 't', at: 1, diff: '--- a/o\n+++ b/o\n@@ -1,1 +1,1 @@\n-a\n+b\n', beforeHash: 'aaaaaaaa', afterHash: 'bbbbbbbb' })) } }));
+    full.store.update((st) => ({ ...st, work: { ...st.work, applied: Array.from({ length: 120 }, (_, i) => ({ id: `h${i}`, path: 'other.txt', title: 't', at: 1, diff: '--- a/o\n+++ b/o\n@@ -1,1 +1,1 @@\n-a\n+b\n', beforeHash: 'aaaaaaaa', afterHash: 'bbbbbbbb' })) } }));
     full.c.actions.start('tap1');
     expect(full.store.getState().preview.recipe).toMatchObject({ status: 'refused' });
   });

@@ -62,7 +62,7 @@ describe('checkAIProposal: each refusal has a plain reason', () => {
   });
   it('history is full', async () => {
     const entry = { id: 'h', path: 'index.html', title: 't', at: 1, diff: 'd', beforeHash: 'a', afterHash: 'b' };
-    expect(await reason((c) => ({ state: { ...c.state, work: { ...c.state.work, applied: Array.from({ length: 50 }, () => entry) } } }))).toBe('History is full (50 changes). Reject this one or type reset.');
+    expect(await reason((c) => ({ state: { ...c.state, work: { ...c.state.work, applied: Array.from({ length: 120 }, () => entry) } } }))).toBe('History is full (120 changes). Reject this one or type reset.');
   });
   it('the attempts are used up', async () => {
     let s = (await ready()).state;

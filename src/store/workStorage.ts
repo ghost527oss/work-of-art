@@ -1,4 +1,5 @@
 // @node: F4.6
+// @node: F14.1 (3B-3: optional runId on saved history)
 // Saved work: one slot in browser storage. The record holds the run script, the waiting
 // proposal (zero-context diff), the history (diffs and fingerprints), and the log. It never
 // holds file contents, AI requests or results, chat replies, secrets, or the mode.
@@ -47,6 +48,7 @@ const HistorySchema = z.strictObject({
   afterHash: Hash,
   area: z.enum(['frontend', 'backend', 'security', 'api_data']).optional(),
   editKey: z.string().min(1).max(200).optional(),
+  runId: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
 });
 
 export const WorkRecordSchema = z
@@ -111,6 +113,7 @@ export function buildRecord(state: StudioState, now: number): WorkRecord | null 
     id: e.id, path: e.path, title: e.title, at: e.at, diff: e.diff, beforeHash: e.beforeHash, afterHash: e.afterHash,
     ...(e.area ? { area: e.area } : {}),
     ...(e.editKey ? { editKey: e.editKey } : {}),
+    ...(e.runId ? { runId: e.runId } : {}),
   });
   return {
     version: 1,

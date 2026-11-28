@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AI_LIMITS } from '../src/config/aiLimits';
 import { AI_LIVE } from '../src/config/aiLive';
 import { AI_LIVE as FROM_PROXY } from '../src/config/budgets-proxy';
+import { CHECK_LIMITS } from '../src/config/checkLimits';
 import { WORK_LIMITS } from '../src/config/workLimits';
 
 describe('AI_LIVE limits', () => {
@@ -20,6 +21,11 @@ describe('AI_LIVE limits', () => {
   });
   it('keeps the proposal diff limit equal to the History limit', () => {
     expect(AI_LIVE.maxProposalDiffChars).toBe(WORK_LIMITS.maxDiffChars);
+  });
+  it('3B-3: the proposal diff limit is 4000 and the free-fix diff caps stay 2000', () => {
+    expect(AI_LIVE.maxProposalDiffChars).toBe(4000);
+    expect(WORK_LIMITS.maxDiffChars).toBe(4000);
+    expect(CHECK_LIMITS.maxFixDiffChars).toBe(2000);
   });
   it('matches design 7.3', () => {
     expect(AI_LIVE).toMatchObject({
