@@ -1121,6 +1121,19 @@ export interface UseCrewRunOptions {
 
 const NOT_READY: ActionResult = { ok: false, reason: 'The run controller is not ready.' };
 
+/** The sentence a crew AI send reports when the assistant cannot send at all. */
+export const AI_UNAVAILABLE = 'The AI is not available.';
+
+/**
+ * Sends one queue-owned request through the assistant. `send` answers `null` when the request STARTED (or is held for the first
+ * notice) and a message when it was refused, so `null` is the success value: it must never be replaced with a fallback (`??` would).
+ * @node: F14.8
+ */
+export function sendThroughAssistant(assistant: { send?(input: SendInput): string | null } | undefined, input: SendInput): string | null {
+  const send = assistant?.send;
+  return typeof send === 'function' ? send.call(assistant, input) : AI_UNAVAILABLE;
+}
+
 export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunActions; crewRun: CrewRunState | null; stopReason: string | null; ui: Store<CrewRunUi> } {
   const ref = useRef<CrewRunController | null>(null);
   const optionsRef = useRef(options);
@@ -1150,11 +1163,11 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
       cancelAI: () => optionsRef.current.assistant?.cancel(),
       // The real recipe predicate needs the real Sandbox hooks; a test that passes its own `preview` keeps the plain default.
       ...(optionsRef.current.deps?.preview ? {} : { recipeAvailable: makeRecipeAvailable(() => st.getState(), () => previewHandle.recipeInfo?.() ?? null) }),
-      ...(canSend ? { aiEligible, sendAI: (input: SendInput) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' } : {}),
+      ...(canSend ? { aiEligible, sendAI: (input: SendInput) => sendThroughAssistant(optionsRef.current.assistant, input) } : {}),
       stageHandlers: {
         ...DEFAULT_STAGE_HANDLERS,
         recipe: createRecipeStageHandler({}),
-        ...(canSend ? { ai: createAiStageHandler({ assistant: { send: (input) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' }, eligible: aiEligible, onRateLimited: waitingRateLimitSeam }) } : {}),
+        ...(canSend ? { ai: createAiStageHandler({ assistant: { send: (input) => sendThroughAssistant(optionsRef.current.assistant, input) }, eligible: aiEligible, onRateLimited: waitingRateLimitSeam }) } : {}),
       },
       ...(optionsRef.current.deps ?? {}),
     });
