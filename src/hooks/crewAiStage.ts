@@ -10,15 +10,18 @@
 // is ever written by this module. (An AI-found bug's title reaches only the request's instruction, which is data and is never logged.)
 import { AI_LIVE } from '../config/aiLive';
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
+import { reverifyAiFinding } from '../engine/audit/auditVerify';
 import { checkAIProposal } from '../engine/aiProposal';
 import { GUIDED_REASONS, originOf, type AiEligibility, type CrewItem } from '../engine/crewQueue';
 import type { Finding } from '../engine/scanFindingTypes';
+import { practiceContent } from '../engine/practiceScript';
 import { visualMeasuredLine } from '../engine/visualMeasured';
 import { AI_FOUND_SKILL_ID, scanSkillById } from '../skillbook';
 import { queueAIProposal } from '../store/aiProposalActions';
 import { aiCountAttempt } from '../store/aiSlice';
 import { RECHECK_WIDTHS } from '../store/autoApply';
-import { addAiRequest, aiRequestRefusal, bumpItem, reopenUndone, type CrewNoteKey, type CrewRunState } from '../store/crewRunState';
+import { setAiFindings } from '../store/auditSlice';
+import { addAiRequest, aiRequestRefusal, bumpItem, reopenUndone, setItemLine, type CrewNoteKey, type CrewRunState } from '../store/crewRunState';
 import { withLog } from '../store/useStudioStore';
 import { findCrewFinding } from '../store/workActions';
 import type { Proposal } from '../store/workSlice';
@@ -192,8 +195,20 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
       const state = ctx.store.getState();
       const crew = crewNow(ctx);
       if (!crew) return skip('noCrewRun');
-      const f = findCrewFinding(state, item);
+      let f = findCrewFinding(state, item);
       if (!f) return skip('targetMissing');
+      // A14 review fix 2: an AI-found bug was verified once, when the audit ran. Check it again against the practice copy as it is now.
+      if (originOf(f) === 'ai') {
+        const content = state.snapshot ? practiceContent(state.snapshot, state.work.applied, f.path) : undefined;
+        const again = content === undefined ? ({ kind: 'gone' } as const) : reverifyAiFinding(f, content);
+        if (again.kind === 'gone') return skip('aiLineChanged');
+        if (again.kind === 'moved') {
+          const moved: Finding = { ...f, firstLine: again.line, lastLine: again.line };
+          ctx.store.update((s) => ({ ...s, audit: setAiFindings(s.audit, s.audit.aiFindings.map((x) => (x.id === moved.id ? moved : x))) }));
+          crewUpdate(ctx, (c) => setItemLine(c, item.id, again.line));
+          f = moved;
+        }
+      }
       if (attemptsOf(ctx, f.id) >= AI_LIVE.maxAttemptsPerFinding) return triedHere > 0 ? fail('failedAnswer') : skip('skippedAttempts');
       if (deps.eligible) {
         const e = deps.eligible(f);

@@ -142,6 +142,7 @@ export const CREW_NOTES = {
   runOver: 'The run is over.',
   aiRequestCap: 'The run reached its limit of AI fix requests.',
   auditRequestCap: 'The run reached its limit of Deep Audit requests.',
+  aiLineChanged: 'The line the AI pointed to has changed, so it was not tried.',
   keptStill: 'Kept by you. The re-scan still finds the problem.',
   keptByYouGone: 'Kept by you. Measured at 375, 768 and 1024 px: the layout problem is no longer found.',
   keptByYouStill: 'Kept by you. Measured at 375, 768 and 1024 px: the layout problem is still found.',
@@ -326,6 +327,12 @@ function replaceItem(s: CrewRunState, id: string, change: (i: CrewItem) => CrewI
   const items = s.items.slice();
   items[at] = Object.freeze(next);
   return { ...s, items: Object.freeze(items) as readonly CrewItem[] };
+}
+
+/** Moves an item to the line its finding has now (an AI-found bug whose line shifted). Nothing else about the item changes. */
+export function setItemLine(s: CrewRunState, id: string, line: number): CrewRunState {
+  if (!Number.isInteger(line) || line < 1) return s;
+  return replaceItem(s, id, (i) => (i.line === line ? null : { ...i, line }));
 }
 
 /** Moves an item along a legal path and sets its note (a CREW_NOTES key). Anything else changes nothing. */

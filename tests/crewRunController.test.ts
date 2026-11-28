@@ -10,7 +10,7 @@ import { runCommand, undoRun } from '../src/store/workActions';
 import { createProposal, dropLastEntry, startRun } from '../src/store/workSlice';
 import { aiFound, recipeVisual } from './helpers/runFixtures';
 import { countingStore, createFakeClock, drive, fakePreview, tick, type FakeClock } from './helpers/clockHarness';
-import { BAD_JS, FIXED_JS, FIXED_LINK_HTML, LINK_HTML, PKG, SENT, SQL_JS, logActions, manyLinkPages, practiceOf, scannedState } from './helpers/crewWorld';
+import { BAD_JS, FIXED_JS, FIXED_LINK_HTML, LINK_HTML, PKG, SENT, SQL_JS, logActions, manyLinkPages, practiceOf, reseedAiAtStart, scannedState } from './helpers/crewWorld';
 
 const FILES = { 'app.js': BAD_JS, 'index.html': LINK_HTML, 'server/db.js': SQL_JS, 'package.json': PKG };
 
@@ -30,6 +30,7 @@ interface World {
 
 async function world(files: Record<string, string> = FILES, over: Parameters<typeof scannedState>[1] = {}, deps: CrewRunDepsInput = {}, initial?: StudioState): Promise<World> {
   const raw = createStore(initial ?? (await scannedState(files, over)));
+  if (over.aiFindings) reseedAiAtStart(raw, over.aiFindings);
   const store = countingStore(raw);
   const clock = createFakeClock();
   const preview = fakePreview();
@@ -318,7 +319,7 @@ describe('Autopilot', () => {
 
   it('an AI-found bug is never applied by Autopilot: its proposal waits for your Approve', async () => {
     const files = { 'server/app.js': "const express = require('express');\nconst x = 1;\n", 'package.json': PKG };
-    const found = aiFound('ai-1', { path: 'server/app.js', firstLine: 2, lastLine: 2 });
+    const found = aiFound('ai-1', { path: 'server/app.js', firstLine: 2, lastLine: 2, snippet: ['const x = 1;'] });
     const w = await world(files, { aiFindings: [found] }, aiDeps(proposing((t) => t.replace('const x = 1;', 'const x = 2;'))));
     await w.ctl.start({ mode: 'autopilot', confirmed: true, codeConsent: true });
     await w.waitProposal('server/app.js');

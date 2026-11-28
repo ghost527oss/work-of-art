@@ -1,7 +1,7 @@
 // @node: F14.4
 import { describe, expect, it } from 'vitest';
 import { AUDIT_LIMITS } from '../src/config/auditLimits';
-import { cleanAiText, createAiFinding, mergeAiFindings, verifyAuditFindings, verifyAuditResponse, type VerifiedAuditFinding } from '../src/engine/audit/auditVerify';
+import { cleanAiText, createAiFinding, mergeAiFindings, reverifyAiFinding, verifyAuditFindings, verifyAuditResponse, type VerifiedAuditFinding } from '../src/engine/audit/auditVerify';
 import { scanSkillById } from '../src/skillbook';
 import { auditDroppedNote, type AIResponse } from '../src/types/contracts';
 import { auditAnswer } from './helpers/auditFixtures';
@@ -203,5 +203,34 @@ describe('mergeAiFindings', () => {
     expect(merged).toHaveLength(40);
     expect(merged.slice(0, 30).map((f) => f.id)).toEqual(existing.map((f) => f.id));
     expect(mergeAiFindings([], Array.from({ length: 100 }, (_, i) => mk(i)))).toHaveLength(40);
+  });
+});
+
+// A14 review fix 2: the finding is checked again against the practice copy as it is now.
+describe('reverifyAiFinding', () => {
+  const found = createAiFinding({ path: PATH, line: 3, quote: 'i <= items.length', title: 't', explanation: 'e', lineText: LINES[2]!, area: 'frontend' });
+  it('the line is still where it was (whitespace differences do not matter)', () => {
+    expect(reverifyAiFinding(found, COPY)).toEqual({ kind: 'same' });
+    expect(reverifyAiFinding(found, COPY.replace('  for (let', '\tfor  (let').replace('for  (let', 'for (let'))).toEqual({ kind: 'same' });
+    expect(reverifyAiFinding(found, COPY.replace(/\n/g, '\r\n'))).toEqual({ kind: 'same' });
+  });
+  it('the line moved: it is found on the one other line that holds it', () => {
+    expect(reverifyAiFinding(found, `// new\n// new\n${COPY}`)).toEqual({ kind: 'moved', line: 5 });
+    expect(reverifyAiFinding(found, LINES.slice(1).join('\n'))).toEqual({ kind: 'moved', line: 2 });
+  });
+  it('the line is gone or changed: nothing is guessed', () => {
+    expect(reverifyAiFinding(found, COPY.replace('i <= items.length', 'i < items.length'))).toEqual({ kind: 'gone' });
+    expect(reverifyAiFinding(found, '')).toEqual({ kind: 'gone' });
+    expect(reverifyAiFinding({ ...found, snippet: [''] }, COPY)).toEqual({ kind: 'gone' });
+  });
+  it('two other lines hold it: it is ambiguous, so it is gone', () => {
+    const twice = ['// a', LINES[2]!, '// b', LINES[2]!].join('\n');
+    expect(reverifyAiFinding(found, twice)).toEqual({ kind: 'gone' });
+  });
+  it('a secret outside the quote is redacted the same way as when the finding was made', () => {
+    const line = `const t = "${GH}"; if (a > b) go();`;
+    const f = createAiFinding({ path: PATH, line: 2, quote: 'if (a > b) go();', title: 't', explanation: 'e', lineText: line, area: 'frontend' });
+    expect(reverifyAiFinding(f, `x\n${line}\n`)).toEqual({ kind: 'same' });
+    expect(reverifyAiFinding(f, `${line}\nx\n`)).toEqual({ kind: 'moved', line: 1 });
   });
 });

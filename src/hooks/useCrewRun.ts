@@ -29,6 +29,7 @@ import { buildBookmark, browserRunPort, type RunBookmarkPort } from '../store/ru
 import { orderByRemaining, restrictToRemaining, resumeNotes, type ResumeFrom } from '../store/runResume';
 import { createStore, studioStore, useStudioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
 import { crewProposalFor, proposeQueueFix, runCommand } from '../store/workActions';
+import { clearAiFindings } from '../store/auditSlice';
 import { decideProposal, finishQueueRun, isActive, startQueueRun, type HistoryEntry } from '../store/workSlice';
 import { repoKeyOf } from '../store/workStorage';
 import { makeAiEligible } from '../engine/crewEligibility';
@@ -206,7 +207,6 @@ function realClock(): CrewClock {
   return { now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
 }
 
-/** No bookmark: nothing is saved or cleared (the default for a controller made without storage). */
 /** Review keeps a visual change you approved; only the words come from the keep decision (fixed phrases, no undo). */
 const KEPT_BY_YOU: Record<KeepReason, { note: CrewNoteKey; phrase: string }> = {
   no_longer_found: { note: 'keptByYouGone', phrase: 'no longer found' },
@@ -218,6 +218,7 @@ const KEPT_BY_YOU: Record<KeepReason, { note: CrewNoteKey; phrase: string }> = {
   review_required: { note: 'keptByYouTimeout', phrase: 'could not be re-measured in time' },
 };
 
+/** No bookmark: nothing is saved or cleared (the default for a controller made without storage). */
 const NO_BOOKMARK: RunBookmarkPort = { save: () => ({ ok: true }), clear: () => undefined, load: () => null, present: () => false };
 
 const noteKeyFor = (text: string, fallback: CrewNoteKey): CrewNoteKey => {
@@ -1040,7 +1041,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
         const work = startQueueRun(s.work, id, deps.selfEditing());
         if (work === s.work) return s;
         started = true;
-        const next: StudioState = { ...s, work, crewRun: startCrewRunState({ runId: id, mode, status: 'measuring' }) };
+        // AI-found bugs belong to one run: a new run starts with none (the audit runs again). A resumed run has none already (R17.2).
+        const next: StudioState = { ...s, work, audit: opts.resumeFrom ? s.audit : clearAiFindings(s.audit), crewRun: startCrewRunState({ runId: id, mode, status: 'measuring' }) };
         return { ...next, ...withLog(next, clock.now(), { action: 'crew_run_started', status: 'info', message: `Run ${id} started in ${mode === 'autopilot' ? 'Autopilot' : 'Review'} mode.` }) };
       });
       if (!started) return { ok: false, reason: 'A run is already active. Type stop first.' };

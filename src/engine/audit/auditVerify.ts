@@ -97,6 +97,36 @@ export function verifyAuditResponse(input: VerifyInput): { kept: VerifiedAuditFi
   return { kept: r.kept, browserDropped: r.dropped, serverDropped, dropped: r.dropped + serverDropped };
 }
 
+/** The file's own line as an AI-found finding keeps it: trailing space cut, secrets redacted, at most MAX_SNIPPET_CHARS. */
+function snippetLine(lineText: string): string {
+  const line = redact(lineText.replace(/\s+$/, '')).text;
+  return line.length > MAX_SNIPPET_CHARS ? line.slice(0, MAX_SNIPPET_CHARS) : line;
+}
+
+/** What the current practice copy says about an AI-found finding that was verified earlier (A14 review fix 2). */
+export type Reverified = { kind: 'same' } | { kind: 'moved'; line: number } | { kind: 'gone' };
+
+/**
+ * Checks an AI-found finding again against the CURRENT practice copy. The finding keeps the file's own verified line (`snippet[0]`),
+ * never the AI's words, so that line is the quote to look for (whitespace squashed). Line `firstLine` still holding it: `same`.
+ * Otherwise exactly one other line holding it: `moved` to that line. No line or several lines: `gone` (it is not guessed).
+ */
+export function reverifyAiFinding(f: Pick<Finding, 'firstLine' | 'snippet'>, practiceContent: string): Reverified {
+  const want = squash(f.snippet[0] ?? '');
+  if (want.length === 0) return { kind: 'gone' };
+  const lines = normalizeEol(practiceContent).split('\n');
+  const holds = (i: number): boolean => {
+    const raw = lines[i];
+    if (raw === undefined) return false;
+    const plain = squash(raw);
+    return plain === want || squash(snippetLine(raw)) === want;
+  };
+  if (holds(f.firstLine - 1)) return { kind: 'same' };
+  const others: number[] = [];
+  for (let i = 0; i < lines.length && others.length < 2; i++) if (i !== f.firstLine - 1 && holds(i)) others.push(i + 1);
+  return others.length === 1 ? { kind: 'moved', line: others[0]! } : { kind: 'gone' };
+}
+
 /**
  * The `Finding` for a verified AI-found bug. The id depends only on the path, the line, and the quote, so the same bug found twice is
  * one finding. `snippet` is the file's own line (redacted), never the AI's words. `_index` is accepted for call-shape compatibility
@@ -104,7 +134,7 @@ export function verifyAuditResponse(input: VerifyInput): { kept: VerifiedAuditFi
  */
 export function createAiFinding(v: VerifiedAuditFinding, _index = 0): Finding {
   void _index;
-  const line = redact(v.lineText.replace(/\s+$/, '')).text;
+  const line = snippetLine(v.lineText);
   return {
     id: `${AI_FOUND_SKILL_ID}|${v.path}|${hashText(`${v.line}:${squash(v.quote)}`)}|1`,
     skillId: AI_FOUND_SKILL_ID,
@@ -116,7 +146,7 @@ export function createAiFinding(v: VerifiedAuditFinding, _index = 0): Finding {
     path: v.path,
     firstLine: v.line,
     lastLine: v.line,
-    snippet: [line.length > MAX_SNIPPET_CHARS ? line.slice(0, MAX_SNIPPET_CHARS) : line],
+    snippet: [line],
     origin: 'ai',
     aiTitle: cleanAiText(v.title, AUDIT_LIMITS.titleMax),
     aiNote: cleanAiText(v.explanation, AUDIT_LIMITS.explanationMax),

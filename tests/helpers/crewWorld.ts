@@ -58,3 +58,17 @@ export function manyLinkPages(n: number): Record<string, string> {
   for (let i = 0; i < n; i++) files[`p${String(i).padStart(3, '0')}.html`] = LINK_HTML.replace('<h1>Shop</h1>', `<h1>Page ${i}</h1>`);
   return files;
 }
+
+/**
+ * A14 review fix 2: a new run clears AI-found bugs (they belong to one run). A test that needs a bug in the run puts it back the moment
+ * the run starts, as an audit that found it would. It is put back once.
+ */
+export function reseedAiAtStart(store: Store<StudioState>, findings: Finding[]): void {
+  let done = false;
+  store.subscribe(() => {
+    const s = store.getState();
+    if (done || !s.crewRun || s.audit.aiFindings.length > 0) return;
+    done = true;
+    store.update((x) => ({ ...x, audit: setAiFindings(x.audit, findings) }));
+  });
+}

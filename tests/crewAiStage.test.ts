@@ -20,7 +20,7 @@ import type { AIRequest, AIResult } from '../src/types/contracts';
 import { aiFound, recipeVisual } from './helpers/runFixtures';
 import { patchResult } from './helpers/aiHarness';
 import { createFakeClock, drive, fakePreview, tick } from './helpers/clockHarness';
-import { PKG, SENT, SQL_JS, practiceOf, scannedState, withLayout } from './helpers/crewWorld';
+import { PKG, SENT, SQL_JS, practiceOf, reseedAiAtStart, scannedState, withLayout } from './helpers/crewWorld';
 
 // ---- fixtures ---------------------------------------------------------------------------------------------------------
 
@@ -75,6 +75,7 @@ interface Opts {
 
 async function world(o: Opts) {
   const raw = createStore(await scannedState(o.files ?? SQL_FILES, o.over ?? {}));
+  if (o.over?.aiFindings) reseedAiAtStart(raw, o.over.aiFindings);
   o.prepare?.(raw);
   const clock = createFakeClock();
   const preview = fakePreview(o.preview ?? {});
@@ -725,7 +726,7 @@ describe('a visual finding', () => {
 // ---- AI-found bugs --------------------------------------------------------------------------------------------------------------
 
 describe('an AI-found bug', () => {
-  const FOUND = (over: Partial<Finding> = {}) => aiFound('ai-1', { path: 'app.js', firstLine: 2, lastLine: 2, aiTitle: 'Off by one <script>{x}', aiNote: AI_NOTE, snippet: [AI_QUOTE], ...over });
+  const FOUND = (over: Partial<Finding> = {}) => aiFound('ai-1', { path: 'app.js', firstLine: 2, lastLine: 2, aiTitle: 'Off by one <script>{x}', aiNote: AI_NOTE, snippet: ['foo(a);'], ...over });
   const EDIT = [{ start_line: 2, end_line: 2, new_text: 'foo(a + 1);' }];
   const files = { 'app.js': APP, 'package.json': PKG };
 
@@ -778,6 +779,56 @@ describe('an AI-found bug', () => {
     w.dispose();
   });
 
+  // A14 review fix 2: the bug is checked again against the practice copy as it is when its turn comes.
+  describe('checked again before its request', () => {
+    const SHIFTED = 'const a = 1;\n// inserted by an earlier change\nfoo(a);\n// plain\n';
+    /** Rewrites the file the way an earlier change in the run would have, after the queue was built and before this item's turn. */
+    const changeFileFirst = (raw: () => Store<StudioState>, text: string) => (inner: StageHandler): StageHandler => async (ctx) => {
+      raw().update((s) => ({ ...s, snapshot: { ...s.snapshot!, files: s.snapshot!.files.map((f) => (f.path === 'app.js' ? { ...f, content: text } : f)) } }));
+      return inner(ctx);
+    };
+    const setup = async (text: string) => {
+      let raw!: Store<StudioState>;
+      const w = await world({ files, over: { aiFindings: [FOUND()] }, script: (req) => good(req, [{ start_line: 3, end_line: 3, new_text: 'foo(a + 1);' }]), prepare: (s) => { raw = s; }, wrap: changeFileFirst(() => raw, text) });
+      return w;
+    };
+
+    it('a line that moved is found again: the request, the finding, and the item use the new line', async () => {
+      const w = await setup(SHIFTED);
+      await w.start();
+      await w.waitProposal();
+      expect(w.requests).toHaveLength(1);
+      expect(w.requests[0]!.instruction).toBe(`${AI_FIX_INSTRUCTION} A possible bug was reported on line 3: Off by one script x.`);
+      expect(w.requests[0]!.sourceContext![0]!.content).toContain('foo(a);');
+      expect(w.st().audit.aiFindings[0]).toMatchObject({ firstLine: 3, lastLine: 3, id: FOUND().id });
+      expect(w.item('app.js')).toMatchObject({ line: 3, status: 'waiting' });
+      w.approve();
+      await w.finished();
+      expect(practiceOf(w.st(), 'app.js')).toBe(SHIFTED.replace('foo(a);', 'foo(a + 1);'));
+      w.dispose();
+    });
+
+    it('a line that is gone is skipped with a fixed note and nothing is sent', async () => {
+      const w = await setup('const a = 1;\nfoo(b);\n// plain\n');
+      await w.start();
+      await w.finished();
+      expect(w.requests).toHaveLength(0);
+      expect(w.item('app.js')).toMatchObject({ status: 'skipped', note: CREW_NOTES.aiLineChanged });
+      expect(CREW_NOTES.aiLineChanged).toBe('The line the AI pointed to has changed, so it was not tried.');
+      expect(w.st().ai.attempts ?? {}).toEqual({});
+      w.dispose();
+    });
+
+    it('a line that now appears twice elsewhere is ambiguous and skipped', async () => {
+      const w = await setup('foo(a);\nconst a = 1;\n// x\nfoo(a);\n');
+      await w.start();
+      await w.finished();
+      expect(w.requests).toHaveLength(0);
+      expect(w.item('app.js')).toMatchObject({ status: 'skipped', note: CREW_NOTES.aiLineChanged });
+      w.dispose();
+    });
+  });
+
   it('a missing title still gives a valid instruction; a title of only symbols is dropped', async () => {
     for (const aiTitle of [undefined, '<<<>>>{}']) {
       const w = await world({ files, over: { aiFindings: [FOUND({ aiTitle })] }, script: (req) => good(req, EDIT) });
@@ -797,8 +848,9 @@ describe('no AI text is written anywhere', () => {
   it('answer text, title, explanation, quote, and diff text never reach the Log, the notes, the summary, or the saved record', async () => {
     const hostile = (req: AIRequest): AIResult => goodWithSummary(req, [{ start_line: 2, end_line: 2, new_text: `${GOOD_LINE} // ${AI_DIFF_TEXT}` }]);
     const w = await world({
-      files: { 'app.js': APP, 'package.json': PKG, 'server/db.js': SQL_JS },
-      over: { aiFindings: [aiFound('ai-1', { path: 'app.js', firstLine: 2, lastLine: 2, aiTitle: AI_TITLE, aiNote: AI_NOTE, snippet: [AI_QUOTE] })] },
+      // The verified line of an AI-found bug is the file's own line (it is checked again before a request), so the sentinel sits in the file's line.
+      files: { 'app.js': APP.replace('foo(a);', `foo(a); // ${AI_QUOTE}`), 'package.json': PKG, 'server/db.js': SQL_JS },
+      over: { aiFindings: [aiFound('ai-1', { path: 'app.js', firstLine: 2, lastLine: 2, aiTitle: AI_TITLE, aiNote: AI_NOTE, snippet: [`foo(a); // ${AI_QUOTE}`] })] },
       script: (req, n) => (req.selectedPaths[0] === 'app.js' ? (n % 2 === 0 ? notAPatch(req) : goodWithSummary(req, [{ start_line: 2, end_line: 2, new_text: `foo(a); // ${AI_DIFF_TEXT}` }])) : hostile(req)),
     });
     await w.start();

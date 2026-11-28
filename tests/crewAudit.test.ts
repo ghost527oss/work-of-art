@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AUDIT_LIMITS } from '../src/config/auditLimits';
 import { createAssistantController, type SendInput } from '../src/hooks/useAssistant';
 import { planAudit } from '../src/hooks/crewAuditStage';
+import { createAiFinding } from '../src/engine/audit/auditVerify';
 import { AI_FOUND_SKILL_ID } from '../src/skillbook';
 import { CREW_NOTES, summaryLines } from '../src/store/crewRunState';
 import { buildRecord } from '../src/store/workStorage';
@@ -247,6 +248,55 @@ describe('caps', () => {
     // 40 bugs need 7 windows of 6; the audit does not go on after that.
     expect(auditReqs(w)).toHaveLength(7);
     expect(w.st().crewRun!.audit!.note).toBe(CREW_NOTES.auditCapBugs);
+    w.dispose();
+  });
+});
+
+// ---- A14 review fix 2: AI-found bugs belong to one run ------------------------------------------------------------------------------
+
+describe('AI-found bugs belong to one run', () => {
+  const found: Found = { path: 'src/app.js', line: 2, quote: QUOTE };
+
+  it('a new run clears the AI-found bugs of the earlier one before anything is built', async () => {
+    const carried = createAiFinding({ path: 'src/app.js', line: 2, quote: QUOTE, title: 't', explanation: 'e', lineText: 'for (let i = 0; i <= items.length; i++) {', area: 'frontend' });
+    const w = await world({ script: provider({}), over: { aiFindings: [carried] } });
+    expect(w.st().audit.aiFindings).toHaveLength(1);
+    await w.start();
+    expect(w.st().audit.aiFindings).toHaveLength(0);
+    await reach(w, () => w.st().crewRun!.items.length > 0);
+    expect(w.st().crewRun!.items.some((i) => i.origin === 'ai')).toBe(false);
+    expect(w.st().audit.aiFindings).toHaveLength(0);
+    w.ctl.stop();
+    await w.ctl.idle();
+    w.dispose();
+  });
+
+  it('a second Deep Audit is not blocked by the 40-bug limit of the first', async () => {
+    const files: Record<string, string> = { 'package.json': PKG };
+    for (let i = 0; i < 10; i++) files[`src/part${i}.js`] = code(30, 'q');
+    const w = await aiWorld({
+      files,
+      script: (req) => auditResult(req, [1, 2, 3, 4, 5, 6].map((n) => ({ path: req.selectedPaths[0]!, line: n, quote: `const q${n} = ${n};` }))),
+    });
+    await auditOnly(w);
+    expect(w.st().audit.aiFindings).toHaveLength(AUDIT_LIMITS.maxAiBugs);
+    expect(auditReqs(w)).toHaveLength(7);
+    await auditOnly(w);
+    // The second run audited in full: seven more windows, forty bugs of ITS OWN.
+    expect(auditReqs(w)).toHaveLength(14);
+    expect(w.st().crewRun!.audit!.found).toBe(AUDIT_LIMITS.maxAiBugs);
+    expect(w.st().audit.aiFindings).toHaveLength(AUDIT_LIMITS.maxAiBugs);
+    w.dispose();
+  });
+
+  it('bugs found in one run are not queued again by the next run without a new audit', async () => {
+    const w = await world({ script: provider({ 'src/app.js': [found] }) });
+    await auditOnly(w);
+    expect(w.st().audit.aiFindings).toHaveLength(1);
+    await w.start();
+    expect(w.st().audit.aiFindings).toHaveLength(0);
+    w.ctl.stop();
+    await w.ctl.idle();
     w.dispose();
   });
 });
