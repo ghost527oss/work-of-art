@@ -1,8 +1,9 @@
 // @node: F9.7
+// @node: F14.4 (the summary counts offline findings only: AI-found bugs are never exported)
 // The Log exports (Markdown and JSON). Every string passes through redact(). No snippet, diff body, value, or content.
 import { redact } from '../engine/redact';
 import type { StudioState } from '../store/useStudioStore';
-import { mergedFindings, countsBy, areaCounts } from '../engine/scanView';
+import { offlineFindings, countsBy, areaCounts } from '../engine/scanView';
 
 function cleaner() {
   let hidden = 0;
@@ -14,7 +15,7 @@ const cell = (t: string) => t.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 function summaryOf(s: StudioState) {
   const cov = s.understanding.result?.coverage;
-  const findings = mergedFindings(s);
+  const findings = offlineFindings(s);
   const sev = countsBy(findings);
   const area = areaCounts(findings).byArea;
   return {
