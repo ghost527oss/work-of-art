@@ -766,7 +766,7 @@ describe('no answer field can set queueOwned or the mode', () => {
     const walk = (dir: string): void => { for (const e of readdirSync(dir, { withFileTypes: true })) { const p = `${dir}/${e.name}`; if (e.isDirectory()) walk(p); else if (/\.(ts|tsx)$/.test(e.name)) files.push(p); } };
     walk('src'); walk('api');
     const users = files.filter((f) => /queueOwned/.test(readFileSync(f, 'utf8'))).sort();
-    expect(users).toEqual(['src/engine/aiProposal.ts', 'src/hooks/crewAiStage.ts', 'src/hooks/useAssistant.ts']);
+    expect(users).toEqual(['src/engine/aiProposal.ts', 'src/hooks/crewAiStage.ts', 'src/hooks/crewAuditStage.ts', 'src/hooks/useAssistant.ts']);
     for (const f of ['src/types/contracts.ts', 'src/engine/aiValidate.ts', 'src/engine/live/answerParser.ts', 'src/engine/live/promptBuilder.ts', 'api/assistant.ts']) {
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/queueOwned|autopilot/i);
     }

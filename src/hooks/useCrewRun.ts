@@ -1,6 +1,7 @@
 // @node: F14.8
 // @node: F14.9 (StageContext.aiLive and codeConsent; the hook's default AI stage handler and eligibility)
 // @node: F14.9 (recipe stage seams: StageContext.awaitDecision, ownChanges, halt; applyRecipe and rejectRecipe; ui.recipeWaiting)
+// @node: F14.10 (Deep Audit stage, wait and resume on a rate limit, paused_quota and Continue, a bounded loop)
 // The crew run controller (3B-3, design 6): auto-measure at Start, the free-fix stage, Review, Autopilot, Stop, and dispose.
 // It owns the loop over the frozen queue and every timer, store subscription, and abort handle it makes. Everything outside
 // (the store, the clock, ids, the Sandbox hooks, the file text, the recipe and AI stages, live or mock AI) is injected, so tests
@@ -11,24 +12,29 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
 import { crewPreview, previewHandle, waitForStore, type CrewPreviewHooks, type StoreWait } from '../edit/previewHandle';
 import { buildCrewQueue, GUIDED_REASONS, type AiEligibility, type CrewItem } from '../engine/crewQueue';
+import type { AuditChunk } from '../engine/audit/auditRank';
+import { planWait } from '../engine/waitPlan';
 import { practiceContent } from '../engine/practiceScript';
 import { visualKeysOf } from '../engine/runVerify';
 import type { Finding } from '../engine/scanFindingTypes';
 import { crewStartState, mergedFindings } from '../engine/scanView';
 import { runAutoApply, type AutoApplyDeps, type AutoApplyResult, type MeasureOutcome } from '../store/autoApply';
 import {
-  advance, CREW_NOTES, currentItem, finishRun, markItem, modeRefusal, setMeasure, setMode as setCrewMode, setQueue, setRechecked, setStatus,
-  startCrewRunState, stopRunState, TERMINAL_ITEM, type CrewNoteKey, type CrewRunMode, type CrewRunState,
+  advance, bumpItem, clearWait, continueFromQuota, CREW_NOTES, currentItem, finishRun, markItem, modeRefusal, pauseForQuota, setAudit, setMeasure,
+  setMode as setCrewMode, setQueue, setRechecked, setStatus, setWait, startCrewRunState, stopRunState, TERMINAL_ITEM,
+  type CrewNoteKey, type CrewRunMode, type CrewRunState,
 } from '../store/crewRunState';
 import { createStore, studioStore, useStudioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
 import { crewProposalFor, proposeQueueFix, runCommand } from '../store/workActions';
 import { decideProposal, finishQueueRun, isActive, startQueueRun, type HistoryEntry } from '../store/workSlice';
 import { makeAiEligible } from '../engine/crewEligibility';
 import { makeRecipeAvailable } from '../engine/crewRecipes';
-import { createAiStageHandler } from './crewAiStage';
+import { createAiStageHandler, type OnRateLimited, type RateLimitedDecision } from './crewAiStage';
+import { planAudit, runAuditChunks, type AuditStageCtx } from './crewAuditStage';
 import { createRecipeStageHandler } from './crewRecipeStage';
 import type { AssistantUiState, SendInput } from './useAssistant';
 import { layoutStore } from './useLayout';
+import type { ApiError } from '../types/contracts';
 
 export interface CrewClock {
   now(): number;
@@ -80,6 +86,12 @@ export interface StageContext {
   ownChanges(on: boolean): void;
   /** Ends the run now with a fixed note (for a change that could not be undone). The caller must not touch the store after this. */
   halt(note: CrewNoteKey): void;
+  /**
+   * After a rate limit (429) for THIS item: plans the wait (`planWait`), shows the countdown, and waits on the controller's clock
+   * (a timer only checks the clock; `visibilitychange` checks at once). Returns `retry` once the wait is over (no try was used),
+   * `skip` (too many waits, or the run was stopped), or `quota` (the daily limit: the run will pause). Stop clears the timer and the listener.
+   */
+  waitForRateLimit(error: ApiError): Promise<RateLimitedDecision>;
 }
 
 /** A stage handler leaves the item finished (through `settleProposal`) or returns the outcome for the controller to apply. A throw marks the item failed. */
@@ -92,9 +104,22 @@ export const DEFAULT_STAGE_HANDLERS: StageHandlers = {
   ai: async () => ({ status: 'skipped', note: 'skippedNotBuilt' }),
 };
 
+/** The `visibilitychange` listener, injectable so tests can fire it. The default uses the real `document`. */
+export interface VisibilityHook {
+  add(listener: () => void): void;
+  remove(listener: () => void): void;
+}
+
+/** The AI stage's rate-limit seam, wired to the controller's wait: the item waits, then tries again, skips, or the run pauses. */
+export const waitingRateLimitSeam: OnRateLimited = (error, _item, ctx) => ctx.waitForRateLimit(error);
+
 export interface CrewRunDeps {
   store: Store<StudioState>;
   clock: CrewClock;
+  /** Wakes a wait up when the tab becomes visible. */
+  visibility: VisibilityHook;
+  /** Sends one queue-owned request for the Deep Audit (the assistant's `send`). Absent: the audit is skipped. */
+  sendAI?: (input: SendInput) => string | null;
   newId(): string;
   /** The Sandbox hooks (A8 item 1). Default: the ones the mounted panel publishes. */
   preview: CrewPreviewHooks;
@@ -119,7 +144,7 @@ export interface StartOptions {
   mode?: 'review' | 'autopilot';
   /** Needed with `mode: 'autopilot'`: the caller shows the confirmation sentence and passes `true` after the click. */
   confirmed?: boolean;
-  /** Recorded only in A8. A10 runs the audit. */
+  /** The Deep Audit tick. The audit runs only in live mode with `codeConsent` (R16.1); otherwise it is skipped with a plain reason. */
   deepAudit?: boolean;
   /** The code-lines consent tick of 3A, read by the caller. Without it every AI item is skipped with a plain reason. */
   codeConsent?: boolean;
@@ -144,6 +169,8 @@ export interface CrewRunController {
   applyRecipe(itemId: string): ActionResult;
   /** Review: the user pressed **Not now** on the recipe item that waits. The item becomes `rejected` and nothing changes. */
   rejectRecipe(itemId: string): ActionResult;
+  /** The **Continue** button after the daily limit (`crewRun.status === 'paused_quota'`): once per stop. Re-opens the AI items that were not tried. */
+  continueAfterQuota(): ActionResult;
   stop(): void;
   dispose(): void;
   getState(): { runId: string | null; active: boolean; stopReason: string | null; crew: CrewRunState | null };
@@ -155,6 +182,13 @@ export interface CrewRunController {
 const RUN_ID = /^[a-z0-9-]{1,40}$/;
 const FULL_WIDTHS = [375, 768, 1024];
 let idSeq = 0;
+
+function realVisibility(): VisibilityHook {
+  return {
+    add: (fn) => { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', fn); },
+    remove: (fn) => { if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', fn); },
+  };
+}
 
 function realClock(): CrewClock {
   return { now: () => Date.now(), setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
@@ -180,6 +214,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   const deps: CrewRunDeps = {
     store,
     clock,
+    visibility: input.visibility ?? realVisibility(),
+    ...(input.sendAI ? { sendAI: input.sendAI } : {}),
     newId: input.newId ?? (() => `${Date.now().toString(36)}${(++idSeq).toString(36)}`),
     preview: input.preview ?? crewPreview,
     contentOf: input.contentOf ?? ((path) => { const s = store.getState(); return s.snapshot ? practiceContent(s.snapshot, s.work.applied, path) : undefined; }),
@@ -196,6 +232,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   let phase: 'idle' | 'running' | 'ended' = 'idle';
   let runId: string | null = null;
   let loop: Promise<void> = Promise.resolve();
+  /** True while a loop (`drive` or `driveAfterContinue`) is working. A paused run (daily limit) has no loop. */
+  let loopRunning = false;
   let interrupt: Interrupt | null = null;
   let finalized = false;
   let inAuto = false;
@@ -203,6 +241,14 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   let decision: { itemId: string; settle(value: 'apply' | 'reject' | 'stop'): void } | null = null;
   let abort = new AbortController();
   let codeConsent = false;
+  /** A stage hit the daily limit while it worked on an item: the loop pauses the run after the item. */
+  let quotaRequested = false;
+  /** The Deep Audit hit the daily limit: the run goes on with the free items and pauses before the first AI item. */
+  let quotaPending = false;
+  /** The first-live-request notice was not accepted during the audit: every AI item is skipped. */
+  let noticeDeclined = false;
+  /** Audit windows that were not finished (the daily limit cut the audit). Continue runs them first. */
+  let pendingChunks: AuditChunk[] = [];
   let unsub: (() => void) | null = null;
   let seen: Seen = { applied: [], undone: [], proposalId: null };
   let waiting: { proposalId: string; path: string } | null = null;
@@ -239,6 +285,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     ui.update((u) => ({ ...u, stopReason: CREW_NOTES[note] }));
     abort.abort();
     cancelWaiters();
+    // A run that is paused for the daily limit has no loop to notice the interrupt, so the run is ended here (after the current update).
+    if (!loopRunning && phase === 'running') void Promise.resolve().then(() => { if (!loopRunning) checkpoint(); });
   }
 
   function trackWait(w: StoreWait): StoreWait {
@@ -556,6 +604,156 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     return reviewWait(item, proposalId, item.origin === 'ai' ? 'aiFound' : 'waitApprove');
   }
 
+  // ---- waiting after a rate limit (R9) ------------------------------------------------------------------------------------
+
+  type WaitTarget = { itemId: string } | { counters: { waits: number } };
+
+  /**
+   * Plans the wait for a 429 and, when it is a wait, holds until the CLOCK says the time has come. A timer only checks the clock
+   * (one timer per check, at most `countdownTickMs` long), so a sleeping tab or a clock jump resumes at the next check, and
+   * `visibilitychange` checks at once. Stop or dispose clears the timer and the listener and returns `skip` (the stage then ends).
+   * Waits happen before any change is applied, so nothing is half done. Shared by the AI stage (an item) and the audit (a window).
+   */
+  function rateLimitWait(err: ApiError, target: WaitTarget): Promise<RateLimitedDecision> {
+    if (interrupted()) return Promise.resolve('skip');
+    const crew = ours(store.getState());
+    if (!crew) return Promise.resolve('skip');
+    const forItem = 'itemId' in target;
+    const waitsUsed = 'itemId' in target ? (itemNow(target.itemId)?.waits ?? 0) : target.counters.waits;
+    const plan = planWait(
+      { retryAfterSeconds: err.retryAfterSeconds, limit: err.limit },
+      { waits: waitsUsed, runWaitSeconds: crew.waitSecondsUsed },
+      clock.now(),
+      CREW_RUN_LIMITS,
+    );
+    if (plan.kind === 'skip') return Promise.resolve('skip');
+    if (plan.kind === 'quota') {
+      if (forItem) quotaRequested = true;
+      return Promise.resolve('quota');
+    }
+    const { resumeAt, seconds } = plan;
+    let started = false;
+    updateCrew((c) => { const n = setWait(c, resumeAt, seconds); started = n !== c; return n; });
+    if (!started) return Promise.resolve('skip');
+    if ('itemId' in target) mark(target.itemId, 'waiting', 'waitBusy');
+    log('crew_run_waiting', 'info', `The free AI is busy; retrying in ${seconds} seconds.`);
+
+    return new Promise<RateLimitedDecision>((resolve) => {
+      let settled = false;
+      let handle: unknown = null;
+      const clearTick = (): void => {
+        if (handle !== null) { clock.clearTimer(handle); timers.delete(handle); handle = null; }
+      };
+      const cleanup = (): void => {
+        clearTick();
+        deps.visibility.remove(onVisible);
+        sleepers.delete(cancel);
+      };
+      const finish = (decision: RateLimitedDecision): void => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(decision);
+      };
+      function cancel(): void { finish('skip'); }
+      function schedule(ms: number): void {
+        clearTick();
+        const h = clock.setTimer(() => { timers.delete(h); if (handle === h) handle = null; check(); }, ms);
+        handle = h;
+        timers.add(h);
+      }
+      // The decision uses ONLY the clock: `now() >= resumeAt`.
+      function check(): void {
+        if (settled) return;
+        if (interrupted()) { finish('skip'); return; }
+        const remaining = resumeAt - clock.now();
+        if (remaining > 0) { schedule(Math.max(1, Math.min(CREW_RUN_LIMITS.countdownTickMs, remaining))); return; }
+        updateCrew(clearWait);
+        if ('itemId' in target) {
+          mark(target.itemId, 'working', 'working');
+          updateCrew((c) => bumpItem(c, target.itemId, 'waits'));
+        } else {
+          target.counters.waits++;
+        }
+        log('crew_run_resumed', 'info', 'The wait is over. Trying again.');
+        finish('retry');
+      }
+      function onVisible(): void { check(); }
+      sleepers.add(cancel);
+      deps.visibility.add(onVisible);
+      check();
+    });
+  }
+
+  // ---- the Deep Audit (R16) ---------------------------------------------------------------------------------------------------
+
+  function auditCtx(): AuditStageCtx {
+    return {
+      runId: runId as string,
+      store,
+      signal: abort.signal,
+      newId: deps.newId,
+      alive: () => !interrupted(),
+      contentOf: deps.contentOf,
+      send: (input) => (deps.sendAI ? deps.sendAI(input) : 'The AI is not available.'),
+      rateLimited: (err, counters) => rateLimitWait(err, { counters }),
+    };
+  }
+
+  /** One pass over `chunks`. Remembers what was cut (quota) and what the notice decision was. */
+  async function auditPass(chunks: readonly AuditChunk[]): Promise<void> {
+    const r = await runAuditChunks(auditCtx(), chunks);
+    if (interrupted()) return;
+    pendingChunks = r.remaining;
+    if (r.quotaHit) quotaPending = true;
+    if (r.declined) noticeDeclined = true;
+    if (r.note !== undefined) {
+      const note = CREW_NOTES[r.note];
+      updateCrew((c) => (c.audit ? setAudit(c, { ...c.audit, note }) : c));
+    }
+    const a = ours(store.getState())?.audit;
+    if (a) {
+      const tail = r.note !== undefined ? ` ${CREW_NOTES[r.note]}` : '';
+      log('crew_audit_finished', 'info', `Deep Audit finished: ${a.chunksDone} of ${a.chunksTotal} windows, ${a.found} possible bugs kept, ${a.dropped} dropped.${tail}`, [...a.files]);
+    }
+  }
+
+  /** Runs the audit stage at Start (R16.1): only with the tick, live AI, and the code-lines consent. Never throws. */
+  async function auditStage(opts: StartOptions): Promise<void> {
+    if (opts.deepAudit !== true) return;
+    const skip = (note: CrewNoteKey): void => {
+      updateCrew((c) => setAudit(c, { enabled: false, chunksTotal: 0, chunksDone: 0, found: 0, dropped: 0, files: [], note: CREW_NOTES[note] }));
+      log('crew_audit_skipped', 'info', CREW_NOTES[note]);
+    };
+    if (!deps.aiLive()) return skip('auditSkipMock');
+    if (!codeConsent) return skip('auditSkipConsent');
+    if (!deps.sendAI) return skip('auditSkipUnavailable');
+    const chunks = planAudit(store.getState(), deps.contentOf);
+    if (chunks.length === 0) return skip('auditSkipNoFiles');
+    updateCrew((c) => setStatus(c, 'auditing'));
+    updateCrew((c) => setAudit(c, { enabled: true, chunksTotal: chunks.length, chunksDone: 0, found: 0, dropped: 0, files: [] }));
+    log('crew_audit_started', 'info', `Deep Audit started: ${chunks.length} windows.`);
+    await auditPass(chunks);
+  }
+
+  // ---- the daily limit (R10) ----------------------------------------------------------------------------------------------------
+
+  /** The run stops for the free daily limit: AI items that were not tried stay queued, the queue Run is set to `paused`. */
+  function pauseQuota(): void {
+    quotaRequested = false;
+    quotaPending = false;
+    store.update((s) => {
+      const c = ours(s);
+      if (!c) return s;
+      const paused = pauseForQuota(c, mergedFindings(s).map((f) => f.id));
+      if (paused === c) return s;
+      const run = s.work.run;
+      const work = run && run.id === runId && isActive(run) && run.status === 'running' ? { ...s.work, run: { ...run, status: 'paused' as const } } : s.work;
+      const next: StudioState = { ...s, work, crewRun: paused };
+      return { ...next, ...withLog(next, clock.now(), { action: 'crew_run_quota', status: 'info', message: `Run ${runId} paused for the free daily AI limit. ${paused.summary?.notTriedQuota ?? 0} AI items were not tried.` }) };
+    });
+  }
+
   // ---- the stages -------------------------------------------------------------------------------------------------------
 
   async function doFix(item: CrewItem): Promise<StageOutcome> {
@@ -583,6 +781,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       awaitDecision,
       ownChanges: (on) => { recipeOwn = on && !interrupted(); },
       halt: (note) => raise('autostop', note),
+      waitForRateLimit: (error) => rateLimitWait(error, { itemId: item.id }),
     };
   }
 
@@ -591,6 +790,12 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     if (item.status !== 'queued') {
       // The queue already decided: a mock-mode or missing-consent AI item, or a recipe item without a measured page.
       logSkipped(item, item.note);
+      return;
+    }
+    if (item.stage === 'ai' && noticeDeclined) {
+      // The notice was declined during the audit: the AI items of this run are skipped (the same words the AI stage uses).
+      mark(item.id, 'skipped', 'skippedNotice');
+      logSkipped(item, CREW_NOTES.skippedNotice);
       return;
     }
     mark(item.id, 'working', 'working');
@@ -616,9 +821,36 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
 
   // ---- the loop ---------------------------------------------------------------------------------------------------------
 
+  /** Works through the frozen queue from the current item. Ends the run, or pauses it for the daily limit. */
+  async function runQueue(): Promise<void> {
+    for (;;) {
+      if (checkpoint()) return;
+      const crew = ours(store.getState());
+      const item = crew ? currentItem(crew) : undefined;
+      if (!item) break;
+      // The audit hit the daily limit: nothing more goes to the AI. The run pauses before the first AI item that would be sent.
+      if (item.stage === 'ai' && item.status === 'queued' && quotaPending && !noticeDeclined) { pauseQuota(); return; }
+      await runItem(item);
+      if (checkpoint()) return;
+      if (quotaRequested) { pauseQuota(); return; }
+      updateCrew(advance);
+      if (!(await sleep(CREW_RUN_LIMITS.stepGapMs))) { checkpoint(); return; }
+    }
+    if (checkpoint()) return;
+    finishNormally();
+  }
+
+  /** Runs one loop and keeps `loopRunning` true while it works. */
+  function tracked(run: () => Promise<void>): Promise<void> {
+    loopRunning = true;
+    return run().finally(() => { loopRunning = false; });
+  }
+
   async function drive(opts: StartOptions): Promise<void> {
     try {
       const measurable = await autoMeasure();
+      if (checkpoint()) return;
+      await auditStage(opts);
       if (checkpoint()) return;
       const state = store.getState();
       const findings = mergedFindings(state);
@@ -636,18 +868,24 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       updateCrew((c) => setStatus(setQueue(c, queue, findings.map((f) => f.id)), 'running'));
       const measure = ours(store.getState())?.measure.note ?? CREW_NOTES.measureNotRun;
       log('crew_run_measured', 'info', `${measure} Queue: ${queue.items.length} items, ${queue.guided.length} guided, ${queue.leftOut.total} left out.`);
-      for (;;) {
+      await runQueue();
+    } catch {
+      raise('error', 'stopUnexpected');
+      checkpoint();
+    }
+  }
+
+  /** After Continue: the audit windows that were cut run first (their findings are listed, not queued), then the AI items. */
+  async function driveAfterContinue(auditFirst: boolean): Promise<void> {
+    try {
+      if (auditFirst) {
+        const chunks = pendingChunks;
+        log('crew_audit_started', 'info', `Deep Audit continued: ${chunks.length} windows.`);
+        await auditPass(chunks);
         if (checkpoint()) return;
-        const crew = ours(store.getState());
-        const item = crew ? currentItem(crew) : undefined;
-        if (!item) break;
-        await runItem(item);
-        if (checkpoint()) return;
-        updateCrew(advance);
-        if (!(await sleep(CREW_RUN_LIMITS.stepGapMs))) { checkpoint(); return; }
+        updateCrew((c) => setStatus(c, 'running'));
       }
-      if (checkpoint()) return;
-      finishNormally();
+      await runQueue();
     } catch {
       raise('error', 'stopUnexpected');
       checkpoint();
@@ -692,13 +930,17 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       waiting = null;
       abort = new AbortController();
       codeConsent = opts.codeConsent === true;
+      quotaRequested = false;
+      quotaPending = false;
+      noticeDeclined = false;
+      pendingChunks = [];
       const w = store.getState().work;
       seen = { applied: w.applied, undone: w.undone, proposalId: null };
       ui.setState({ stopReason: null, deepAuditRequested: opts.deepAudit === true, recipeWaiting: null });
       releaseSubscription();
       unsub = store.subscribe(onStore);
       if (mode === 'autopilot') log('crew_autopilot_on', 'info', 'Autopilot is on for this run.');
-      loop = drive(opts);
+      loop = tracked(() => drive(opts));
       return { ok: true };
     },
 
@@ -719,6 +961,29 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
 
     applyRecipe: (itemId) => decide(itemId, 'apply'),
     rejectRecipe: (itemId) => decide(itemId, 'reject'),
+
+    continueAfterQuota() {
+      if (disposed || !active() || interrupted()) return { ok: false, reason: CREW_NOTES.noCrewRun };
+      const crew = ours(store.getState());
+      // Only a run that is paused for the daily limit: a second press finds the run already running and changes nothing.
+      if (!crew || crew.status !== 'paused_quota') return { ok: false, reason: CREW_NOTES.noQuotaPause };
+      const auditFirst = pendingChunks.length > 0 && deps.sendAI !== undefined && deps.aiLive();
+      if (!auditFirst) pendingChunks = [];
+      quotaRequested = false;
+      quotaPending = false;
+      store.update((s) => {
+        const c = ours(s);
+        if (!c) return s;
+        const next = continueFromQuota(c, auditFirst ? 'auditing' : 'running');
+        if (next === c) return s;
+        const run = s.work.run;
+        const work = run && run.id === runId && isActive(run) && run.status === 'paused' ? { ...s.work, run: { ...run, status: 'running' as const } } : s.work;
+        const moved: StudioState = { ...s, work, crewRun: next };
+        return { ...moved, ...withLog(moved, clock.now(), { action: 'crew_run_continued', status: 'info', message: `Run ${runId} continues after the free daily AI limit.` }) };
+      });
+      loop = tracked(() => driveAfterContinue(auditFirst));
+      return { ok: true };
+    },
 
     stop() {
       if (disposed || !active() || interrupted()) return;
@@ -761,6 +1026,8 @@ export interface CrewRunActions {
   applyRecipe(itemId: string): ActionResult;
   /** Review: Not now on the recipe item that waits. */
   rejectRecipe(itemId: string): ActionResult;
+  /** The Continue button after the daily limit (`crewRun.status === 'paused_quota'`). */
+  continueAfterQuota(): ActionResult;
   stop(): void;
 }
 
@@ -783,6 +1050,7 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
     setMode: (mode, opts) => ref.current?.setMode(mode, opts) ?? NOT_READY,
     applyRecipe: (itemId) => ref.current?.applyRecipe(itemId) ?? NOT_READY,
     rejectRecipe: (itemId) => ref.current?.rejectRecipe(itemId) ?? NOT_READY,
+    continueAfterQuota: () => ref.current?.continueAfterQuota() ?? NOT_READY,
     stop: () => ref.current?.stop(),
   }), []);
   useEffect(() => {
@@ -799,11 +1067,11 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
       cancelAI: () => optionsRef.current.assistant?.cancel(),
       // The real recipe predicate needs the real Sandbox hooks; a test that passes its own `preview` keeps the plain default.
       ...(optionsRef.current.deps?.preview ? {} : { recipeAvailable: makeRecipeAvailable(() => st.getState(), () => previewHandle.recipeInfo?.() ?? null) }),
-      ...(canSend ? { aiEligible } : {}),
+      ...(canSend ? { aiEligible, sendAI: (input: SendInput) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' } : {}),
       stageHandlers: {
         ...DEFAULT_STAGE_HANDLERS,
         recipe: createRecipeStageHandler({}),
-        ...(canSend ? { ai: createAiStageHandler({ assistant: { send: (input) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' }, eligible: aiEligible }) } : {}),
+        ...(canSend ? { ai: createAiStageHandler({ assistant: { send: (input) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' }, eligible: aiEligible, onRateLimited: waitingRateLimitSeam }) } : {}),
       },
       ...(optionsRef.current.deps ?? {}),
     });

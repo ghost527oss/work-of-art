@@ -2,6 +2,7 @@
 // @node: F14.7 (notes for Autopilot skips and stops)
 // @node: F14.8 (notes for the controller: Review keeps, stops, and the default stage handlers)
 // @node: F14.9 (notes for the AI stage; reopenUndone lets an undone AI try take its next try; notes for the recipe stage)
+// @node: F14.10 (audit notes, pauseForQuota and continueFromQuota for the daily-limit stop)
 // The in-memory state of one autonomous crew run (3B-3) and its pure transitions. Memory only: never saved, logged, or exported
 // (the small bookmark of A11 is built from a few numbers and ids elsewhere). No React, no store, no timers, no network.
 // Every transition returns the SAME object when it refuses, as workSlice does, and never changes the objects it was given
@@ -23,6 +24,8 @@ export interface CrewAuditInfo {
   readonly dropped: number;
   /** Paths that were audited (paths only). */
   readonly files: readonly string[];
+  /** A fixed phrase from CREW_NOTES about why the audit was skipped or cut short. Absent when it ran in full. */
+  readonly note?: string;
 }
 
 export interface CrewMeasure {
@@ -54,6 +57,8 @@ export interface SummaryCounts {
   readonly auditFiles: number;
   readonly auditFound: number;
   readonly auditDropped: number;
+  /** A fixed phrase about a skipped or shortened Deep Audit, or null. */
+  readonly auditNote: string | null;
   readonly autoApplied: number;
   readonly autopilotCapReached: boolean;
 }
@@ -147,6 +152,18 @@ export const CREW_NOTES = {
   skippedAiBusy: 'Skipped: another AI request was already running.',
   skippedAiCancelled: 'Skipped: the AI request was cancelled.',
   noRecipeWaiting: 'No visual fix is waiting for your Apply.',
+  auditSkipMock: 'AI is in practice (mock) mode, so the Deep Audit was skipped.',
+  auditSkipConsent: "Tick 'Include the contents of the selected files in the request' to allow the Deep Audit.",
+  auditSkipUnavailable: 'The AI is not available here, so the Deep Audit was skipped.',
+  auditSkipNoFiles: 'No file could be audited, so the Deep Audit was skipped.',
+  auditSkipNotice: 'The AI notice was not accepted, so the Deep Audit was skipped.',
+  auditSkipBusy: 'Another AI request was already running, so the Deep Audit was skipped.',
+  auditQuota: 'The free daily AI limit was reached, so the Deep Audit stopped early.',
+  auditBusy: 'The free AI stayed busy, so one audit window was skipped.',
+  auditChunkSkipped: 'One audit window could not be checked and was skipped.',
+  auditCapBugs: 'The Deep Audit kept its limit of possible bugs, so it stopped early.',
+  quotaPaused: 'The free daily AI limit looks used up. The free fixes above were applied. Try again later or ask again tomorrow.',
+  noQuotaPause: 'The run is not paused for the daily limit.',
 } as const;
 
 export type CrewNoteKey = keyof typeof CREW_NOTES;
@@ -235,6 +252,38 @@ export function setQueue(s: CrewRunState, queue: CrewQueue, knownIds?: readonly 
 export function setStatus(s: CrewRunState, status: CrewRunStatus): CrewRunState {
   if (s.status === status || !RUN_NEXT[s.status].includes(status)) return s;
   return { ...s, status, resumeAt: null, quotaHit: s.quotaHit || status === 'paused_quota' };
+}
+
+// ---- the daily-limit stop (R10) -------------------------------------------
+
+/**
+ * The run stops for the free daily limit. Only from `running` or `waiting`. Every AI item that has not started stays `queued` with
+ * the note "Not tried: daily free limit." (the item the AI stage just skipped for that reason goes back to `queued`). Items that
+ * are finished stay as they are. The summary is built now (with the not-tried counts) so the panel can show it.
+ */
+export function pauseForQuota(s: CrewRunState, laterIds: readonly string[] = []): CrewRunState {
+  if (isOver(s) || (s.status !== 'running' && s.status !== 'waiting')) return s;
+  const items = s.items.map((i, at) => {
+    if (i.stage !== 'ai') return i;
+    const justSkipped = at === s.index && i.status === 'skipped' && i.note === CREW_NOTES.notTriedQuota;
+    return i.status === 'queued' || justSkipped ? Object.freeze({ ...i, status: 'queued' as const, note: CREW_NOTES.notTriedQuota }) : i;
+  });
+  const next: CrewRunState = { ...s, status: 'paused_quota', quotaHit: true, resumeAt: null, items: Object.freeze(items) as readonly CrewItem[] };
+  return { ...next, summary: buildSummary(next, laterIds) };
+}
+
+/**
+ * The user pressed Continue. Only from `paused_quota`, so a second press changes nothing (the same object comes back). The AI items
+ * that were not tried become ready again, their waits and the run's wait total start from zero, and the run goes to `status`.
+ */
+export function continueFromQuota(s: CrewRunState, status: 'running' | 'auditing' = 'running'): CrewRunState {
+  if (s.status !== 'paused_quota') return s;
+  const items = s.items.map((i) => (
+    i.stage === 'ai' && i.status === 'queued' && i.note === CREW_NOTES.notTriedQuota
+      ? Object.freeze({ ...i, note: i.origin === 'ai' ? QUEUE_NOTES.aiFound : QUEUE_NOTES.ai, waits: 0 })
+      : i
+  ));
+  return { ...s, status, quotaHit: false, resumeAt: null, waitSecondsUsed: 0, summary: null, items: Object.freeze(items) as readonly CrewItem[] };
 }
 
 // ---- mode ----------------------------------------------------------------
@@ -354,6 +403,7 @@ export function setAudit(s: CrewRunState, audit: CrewAuditInfo | null): CrewRunS
       found: count(audit.found, AUDIT_LIMITS.maxAiBugs),
       dropped: count(audit.dropped),
       files: audit.files.slice(0, AUDIT_LIMITS.maxChunks),
+      ...(audit.note !== undefined && NOTE_VALUES.has(audit.note) ? { note: audit.note } : {}),
     },
   };
 }
@@ -384,6 +434,7 @@ export function buildSummary(s: CrewRunState, laterIds: readonly string[] = []):
     auditFiles: s.audit?.files.length ?? 0,
     auditFound: s.audit?.found ?? 0,
     auditDropped: s.audit?.dropped ?? 0,
+    auditNote: s.audit?.note ?? null,
     autoApplied: s.autoApplied,
     autopilotCapReached: s.autopilotCapReached,
   };
@@ -403,6 +454,7 @@ export function summaryLines(c: SummaryCounts): string[] {
   if (c.auditFiles > 0 || c.auditFound > 0 || c.auditDropped > 0) {
     lines.push(`Deep Audit: ${c.auditFiles} files read, ${c.auditFound} possible bugs found, ${c.auditDropped} dropped because the quote was not found.`);
   }
+  if (c.auditNote !== null) lines.push(c.auditNote);
   if (c.autopilotCapReached) lines.push(CREW_NOTES.autopilotCap);
   lines.push(CREW_NOTES.recheckWords);
   return lines;

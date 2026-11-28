@@ -1,4 +1,5 @@
 // @node: F14.8
+// @node: F14.10 (waitForRateLimit and the daily-limit pause, at the end of the file)
 import { describe, expect, it, vi } from 'vitest';
 import { createCrewRunController, DEFAULT_STAGE_HANDLERS, type CrewRunController, type CrewRunDepsInput, type StageHandler } from '../src/hooks/useCrewRun';
 import { CREW_RUN_LIMITS } from '../src/config/crewRunLimits';
@@ -683,12 +684,96 @@ describe('the end of a run', () => {
     w.ctl.dispose();
   });
 
-  it('records Deep audit as requested and runs nothing for it yet', async () => {
+  it('records Deep audit as requested; without live AI it is skipped with a fixed note and sends nothing', async () => {
     const w = await world({ 'a.txt': 'plain text\n' });
     await w.ctl.start({ deepAudit: true });
     expect(w.ctl.ui.getState().deepAuditRequested).toBe(true);
     await w.finished();
-    expect(w.st().crewRun!.audit).toBeNull();
+    expect(w.st().crewRun!.audit).toEqual({ enabled: false, chunksTotal: 0, chunksDone: 0, found: 0, dropped: 0, files: [], note: CREW_NOTES.auditSkipMock });
     w.ctl.dispose();
   });
 });
+
+// ---- 3B-3 A10: a stage handler waits for a rate limit through the controller (design 8) -----------------------------------------
+
+describe('StageContext.waitForRateLimit and the daily-limit pause (F14.10)', () => {
+  const limit = (seconds: number | undefined, kind: 'minute' | 'day' | 'unknown' = 'minute') => ({ code: 'rate_limited' as const, message: 'The free AI is busy.', ...(seconds !== undefined ? { retryAfterSeconds: seconds } : {}), limit: kind });
+  const AI_ONLY = { 'server/db.js': SQL_JS, 'package.json': PKG };
+
+  it('a wait of 9 s: the item waits, the clock moves 9 s, the handler gets "retry", and the wait is counted on the item and the run', async () => {
+    const vis = fakeVis();
+    const seen: string[] = [];
+    let at = 0;
+    const w = await world(AI_ONLY, {}, { visibility: vis, ...aiDeps(async (c) => {
+      at = c.clock.now();
+      const decision = await c.waitForRateLimit(limit(9));
+      seen.push(decision, String(c.clock.now() - at));
+      return { status: 'skipped', note: 'skippedBusy' };
+    }) });
+    await w.ctl.start({ codeConsent: true });
+    await w.finished();
+    expect(seen).toEqual(['retry', '9000']);
+    expect(itemOf(w, 'server/db.js')).toMatchObject({ status: 'skipped', waits: 1 });
+    expect(w.st().crewRun!.waitSecondsUsed).toBe(9);
+    expect(w.st().crewRun!.resumeAt).toBeNull();
+    expect(w.clock.pendingCount()).toBe(0);
+    expect(vis.count()).toBe(0);
+    expect(logActions(w.st())).toEqual(expect.arrayContaining(['crew_run_waiting', 'crew_run_resumed']));
+  });
+
+  it('the daily limit: the run pauses (queue Run "paused"), the AI items stay queued, no timer; Continue runs them again', async () => {
+    const vis = fakeVis();
+    let calls = 0;
+    const w = await world(AI_ONLY, {}, { visibility: vis, ...aiDeps(async (c) => {
+      calls++;
+      if (calls === 1) { expect(await c.waitForRateLimit(limit(30, 'day'))).toBe('quota'); return { status: 'skipped', note: 'notTriedQuota' }; }
+      return { status: 'skipped', note: 'skippedBusy' };
+    }) });
+    await w.ctl.start({ codeConsent: true });
+    await drive(w.clock, () => w.st().crewRun?.status === 'paused_quota');
+    await w.ctl.idle();
+    expect(itemOf(w, 'server/db.js')).toMatchObject({ status: 'queued', note: CREW_NOTES.notTriedQuota });
+    expect(w.st().work.run!.status).toBe('paused');
+    expect(w.st().crewRun!.summary).toMatchObject({ notTriedQuota: 1 });
+    expect(w.clock.pendingCount()).toBe(0);
+    expect(w.ctl.getState()).toMatchObject({ active: true });
+    expect(w.ctl.continueAfterQuota()).toEqual({ ok: true });
+    expect(w.ctl.continueAfterQuota()).toEqual({ ok: false, reason: CREW_NOTES.noQuotaPause });
+    await w.finished();
+    expect(calls).toBe(2);
+    expect(w.st().crewRun!.status).toBe('finished');
+    expect(w.st().work.run!.status).toBe('finished');
+    expect(itemOf(w, 'server/db.js')).toMatchObject({ status: 'skipped', note: CREW_NOTES.skippedBusy });
+  });
+
+  it('dispose during a wait clears the timer and the listener', async () => {
+    const vis = fakeVis();
+    const w = await world(AI_ONLY, {}, { visibility: vis, ...aiDeps(async (c) => { await c.waitForRateLimit(limit(60)); return { status: 'skipped', note: 'skippedBusy' }; }) });
+    await w.ctl.start({ codeConsent: true });
+    await drive(w.clock, () => w.st().crewRun?.status === 'waiting');
+    expect(vis.count()).toBe(1);
+    expect(w.clock.pendingCount()).toBe(1);
+    w.ctl.dispose();
+    await w.ctl.idle();
+    expect(vis.count()).toBe(0);
+    expect(w.clock.pendingCount()).toBe(0);
+  });
+
+  it('Continue is refused with no run, and with a run that is not paused', async () => {
+    const w = await world();
+    expect(w.ctl.continueAfterQuota()).toEqual({ ok: false, reason: CREW_NOTES.noCrewRun });
+    w.ctl.dispose();
+  });
+
+  it('the default visibility hook (no document in this test environment) does no harm', async () => {
+    const w = await world(AI_ONLY, {}, aiDeps(async (c) => { await c.waitForRateLimit(limit(5)); return { status: 'skipped', note: 'skippedBusy' }; }));
+    await w.ctl.start({ codeConsent: true });
+    await w.finished();
+    expect(w.st().crewRun!.status).toBe('finished');
+  });
+});
+
+function fakeVis() {
+  const set = new Set<() => void>();
+  return { add: (fn: () => void) => { set.add(fn); }, remove: (fn: () => void) => { set.delete(fn); }, count: () => set.size };
+}

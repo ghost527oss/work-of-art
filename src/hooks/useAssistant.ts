@@ -1,6 +1,7 @@
 // @node: F2.6
 // @node: F11.8 (Phase 3A: status, notice, held request, session cache, result hand-off)
 // @node: F14.9 (3B-3: queue-owned sends with per-send callbacks; the failed state keeps the two wait values)
+// @node: F14.10 (3B-3: a queue-owned send may carry a prebuilt, already validated request: the Deep Audit window)
 // Owns the AbortController for the current AI request and coordinates between the
 // client service, the store, and the UI. Same pattern as createIngestionController.
 //
@@ -16,6 +17,7 @@ import {
   type BuildLiveRequestOptions, type AIRequest, type AIResult, AssistantError,
 } from '../engine/aiAssistant';
 import { cacheKey, createAnswerCache, type AnswerCache } from '../engine/aiCache';
+import { validateAIRequest } from '../engine/aiValidate';
 import { practiceContent } from '../engine/practiceScript';
 import { fetchAIStatus, type AIStatusState } from '../engine/aiStatus';
 import { createStore, studioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
@@ -41,6 +43,12 @@ export type SendInput = BuildLiveRequestOptions & {
   onError?: (error: ApiError) => void;
   /** Queue-owned sends only. Called once if the request never ends in a result or error: `notice` (the first-live-request notice was declined, discarded, cancelled, or cleared) or `cancelled` (the request in flight was cancelled). */
   onDiscard?: (why: 'notice' | 'cancelled') => void;
+  /**
+   * 3B-3 (Deep Audit). A request the crew run built itself. It is honoured ONLY together with `queueOwned: true`; otherwise it is ignored
+   * and the request is built from the other fields as always. It goes through `validateAIRequest` again, then through the same notice,
+   * cancel, and timeout path as any request. It never reads or writes the saved-answer cache, and the global hand-off never sees it.
+   */
+  prebuilt?: AIRequest;
 };
 
 export interface ResultInfo {
@@ -286,12 +294,22 @@ export function createAssistantController(
       const id = input.requestId ?? services.newId();
       const current = store.getState();
       const contentOf = (p: string): string | undefined => practiceContent(input.snapshot, current.work.applied, p);
-      const built = mode === 'mock'
-        ? buildAIRequest(input.snapshot, input, id)
-        : buildLiveRequest(input.snapshot, { ...input, contentOf: input.contentOf ?? contentOf }, id);
-      if (!built.ok) return built.message;
-      const request = built.request;
-      const key = mode === 'live' ? cacheKey('live', request) : undefined;
+      let request: AIRequest;
+      let key: string | undefined;
+      if (input.queueOwned === true && input.prebuilt !== undefined) {
+        // A prebuilt request (Deep Audit): checked again here, and never saved to or read from the answer cache.
+        const checked = validateAIRequest(input.prebuilt);
+        if (!checked.ok) return checked.message;
+        request = checked.request;
+        key = undefined;
+      } else {
+        const built = mode === 'mock'
+          ? buildAIRequest(input.snapshot, input, id)
+          : buildLiveRequest(input.snapshot, { ...input, contentOf: input.contentOf ?? contentOf }, id);
+        if (!built.ok) return built.message;
+        request = built.request;
+        key = mode === 'live' ? cacheKey('live', request) : undefined;
+      }
 
       // A saved answer costs nothing: no notice and no request.
       if (key !== undefined && !input.bypassCache) {
