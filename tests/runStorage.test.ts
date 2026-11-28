@@ -70,11 +70,11 @@ describe('saveRun, loadRun, clearRun', () => {
     expect(s.data.get(RUN_KEY)).toBe(before);
     expect(s.writes).toHaveLength(1);
   });
-  it('refuses a record over 4 KiB and keeps the old value', () => {
+  it('refuses a record over 16 KiB and keeps the old value', () => {
     const s = recordingStorage();
     saveRun(s, GOOD);
     const before = s.data.get(RUN_KEY);
-    const big = { ...GOOD, remaining: Array.from({ length: 60 }, (_, i) => `scan.x|${'d'.repeat(90)}${i}|12345678|1`) };
+    const big = { ...GOOD, remaining: Array.from({ length: 60 }, (_, i) => `scan.x|${'d'.repeat(300)}${i}|12345678|1`) };
     expect(JSON.stringify(big).length).toBeGreaterThan(CREW_RUN_LIMITS.bookmarkBytes);
     expect(saveRun(s, big)).toEqual({ ok: false, reason: 'too_big' });
     expect(s.data.get(RUN_KEY)).toBe(before);

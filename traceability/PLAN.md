@@ -1196,7 +1196,7 @@ Contract: A Crew run measures the Sandbox, optionally runs an AI Deep Audit (liv
 
 ### F14.11 — Run bookmark and Resume run
 - Inputs: requirements R12, R17
-- Outputs: `patchbay.run.v1` bookmark (<= 4 KiB); `validateBookmark`; Resume run; sixth saved row; Reset removes it
+- Outputs: `patchbay.run.v1` bookmark (<= 16 KiB); `validateBookmark`; Resume run; sixth saved row; Reset removes it
 - Invariants: ids and numbers only: never file text, a quote, AI text, or Autopilot; refused when the repository, applied count, or newest hash differs; nothing starts by itself; the only new storage key
 - Files: `src/store/runStorage.ts`, `src/hooks/useRunResume.ts`, `src/hooks/useCrewRun.ts`, `src/store/sessionRecord.ts`, `src/hooks/useSessionRestore.ts`, `src/components/SavedDataPanel.tsx`, `tests/runStorage.test.ts`, `tests/runResume.test.ts`, `tests/storagePrivacy.test.ts`, `tests/savedData.test.ts`, `tests/sessionRecord.test.ts`, `tests/sessionReset.test.ts`, `tests/sessionUi.test.tsx`, `tests/aiStatic.test.ts`
 - Depends on: F14.8, F14.10, F10

@@ -29,7 +29,7 @@ Implements `requirements.md` in this folder. Names below are the as-built names 
 | Check | Result |
 |---|---|
 | New dependency | None. |
-| New browser storage key | **One**: `patchbay.run.v1`, at most 4 KiB, ids and numbers only. |
+| New browser storage key | **One**: `patchbay.run.v1`, at most 16 KiB, ids and numbers only. |
 | Bundle | About 12 small modules. Estimate under 45 kB minified. The live engine stays out of the browser bundle (existing static test). |
 | Background work | One `setTimeout` for the current wait or step, one `visibilitychange` listener, one `AbortController`. All disposed when the run ends. |
 | Memory | Queue at most 60 items; audit windows built one at a time; AI-found bugs at most 40. |
@@ -40,7 +40,7 @@ Implements `requirements.md` in this folder. Names below are the as-built names 
 ### 4.1 New
 | File | Node | Purpose |
 |---|---|---|
-| `src/config/crewRunLimits.ts` | F14.1 | Run limits (provisional): `maxItems` 60, `maxAiItems` 15, `maxAiRequests` 35, `maxAutoApplied` 20, `minWaitSeconds` 5, `longWaitSeconds` 300, `maxWaitsPerItem` 3, `maxWaitSecondsPerRun` 900, `defaultWaitSeconds` 60, `recheckTimeoutMs`, `measureTimeoutMs`, `stepGapMs`, `countdownTickMs` 1000, `bookmarkBytes` 4096. |
+| `src/config/crewRunLimits.ts` | F14.1 | Run limits (provisional): `maxItems` 60, `maxAiItems` 15, `maxAiRequests` 35, `maxAutoApplied` 20, `minWaitSeconds` 5, `longWaitSeconds` 300, `maxWaitsPerItem` 3, `maxWaitSecondsPerRun` 900, `defaultWaitSeconds` 60, `recheckTimeoutMs`, `measureTimeoutMs`, `stepGapMs`, `countdownTickMs` 1000, `bookmarkBytes` 16384. |
 | `src/config/auditLimits.ts` | F14.1 | Audit limits: `maxChunks` 12, `perArea` 3, `maxWindowLines` 100, `maxWindowBytes` 6144, `maxFindingsPerChunk` 6, `maxAiBugs` 40, `quoteMin` 8, `quoteMax` 200, `titleMax`, `explanationMax`. |
 | `src/engine/audit/auditRank.ts` | F14.4 | Pure. Ranks loaded files and picks up to 12 chunks (area quotas). |
 | `src/engine/audit/auditRequest.ts` | F14.4 | Builds one audit request (one file, one window, redacted, numbered) with the existing `validateAIRequest`. |
@@ -107,7 +107,7 @@ CrewRunState (memory only)
   summary: SummaryCounts
 
 Item: id, stage, skillId, path, line, area, origin, status, note, waits, tries, rechecked
-Bookmark (saved, <= 4 KiB, ids and numbers only):
+Bookmark (saved, <= 16 KiB, ids and numbers only):
   { version:1, runId, repoKey, savedAt, index, remaining:[findingId...<=60], resumeAt|null,
     status, tail:{ applied:number, afterHash:string }, deepAudit:boolean, codeConsent:boolean }
 ```

@@ -26,5 +26,5 @@ export const CREW_RUN_LIMITS = {
   /** The countdown text refreshes this often. */
   countdownTickMs: 1000,
   /** The run bookmark (patchbay.run.v1) is at most this many bytes. */
-  bookmarkBytes: 4096,
+  bookmarkBytes: 16384,
 } as const;

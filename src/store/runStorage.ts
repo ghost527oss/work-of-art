@@ -97,7 +97,7 @@ export function buildBookmark(input: BuildBookmarkInput): RunBookmark {
 
 /**
  * Writes the bookmark. Refuses (the OLD stored value stays as it was) when the record is not valid, a string in it looks like a
- * secret, it is over 4 KiB, or storage is missing or blocked. Never throws.
+ * secret, it is over 16 KiB, or storage is missing or blocked. Never throws.
  */
 export function saveRun(storage: KeyValueStorage | undefined, bookmark: RunBookmark): SaveRunResult {
   if (!storage) return { ok: false, reason: 'unavailable' };

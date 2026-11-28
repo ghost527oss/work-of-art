@@ -172,7 +172,7 @@ Deep Audit (R16); queue, order, caps (R1); free fixes (R2); recipes (R3); Review
 9. In `mock` mode the audit is skipped with a plain reason. The mock adapter still answers an `audit` task with a valid empty `audit_findings` so the contract is exercised.
 
 ### R17. Run bookmark and Resume run
-1. While a run is active (including `waiting` and `paused_quota`), PatchBay saves one tiny record under the key `patchbay.run.v1`: `version`, `runId`, `repoKey` (the same key as the saved work record), `savedAt`, `index` (items finished), `remaining` (finding ids still to do, at most 60, ids only), `resumeAt` (epoch ms or null), `status`, `tail` (the `afterHash` of the newest History entry and the count of applied entries, so the bookmark only fits exactly the History it was saved with), and the mode flags `deepAudit` and `codeConsent` as booleans. **Autopilot is never saved.** The record is at most **4 KiB**.
+1. While a run is active (including `waiting` and `paused_quota`), PatchBay saves one tiny record under the key `patchbay.run.v1`: `version`, `runId`, `repoKey` (the same key as the saved work record), `savedAt`, `index` (items finished), `remaining` (finding ids still to do, at most 60, ids only), `resumeAt` (epoch ms or null), `status`, `tail` (the `afterHash` of the newest History entry and the count of applied entries, so the bookmark only fits exactly the History it was saved with), and the mode flags `deepAudit` and `codeConsent` as booleans. **Autopilot is never saved.** The record is at most **16 KiB**.
 2. **Never saved:** file text, AI text, quotes, titles, explanations, diffs, question text, keys, the queue's notes. AI-found bugs and measured findings are not saved (they are rebuilt by a new audit or Full check).
 3. It is written after each finished item and at each wait, and removed when the run finishes, on Stop, on **Reset session**, and when it fails validation.
 4. **After a refresh:** once the repository is loaded again and the saved work is restored (2G), PatchBay validates the bookmark: same `repoKey`, the restored History has exactly the saved applied count and newest `afterHash`, and a scan exists. If valid, the Run panel shows **Resume run** with a plain line ("A run was in progress: N items left."). If not, the bookmark is removed and the panel says why in plain words.
@@ -194,7 +194,7 @@ Deep Audit (R16); queue, order, caps (R1); free fixes (R2); recipes (R3); Review
 5. New request field `measured` (optional, at most 200 characters, checked for secrets) in the AI request schema, used only for visual findings.
 
 ## 5. Non-functional requirements
-- **Memory (4 GB laptops):** the queue holds at most 60 small items; no file contents are copied into it; audit windows are built one at a time and released; timers are single and disposed; the bookmark is at most 4 KiB.
+- **Memory (4 GB laptops):** the queue holds at most 60 small items; no file contents are copied into it; audit windows are built one at a time and released; timers are single and disposed; the bookmark is at most 16 KiB.
 - **Responsiveness:** the run advances one item per step with `await` points; it never blocks the main thread for a whole queue.
 - **Determinism:** queue order, the free stages, and the audit file ranking are deterministic for the same input. A test builds them twice.
 - **Clock use** goes through an injectable `now()` so tests can run a sleeping tab and a wait without real time.

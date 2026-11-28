@@ -11,7 +11,7 @@ describe('CREW_RUN_LIMITS (3B-3)', () => {
   it('holds the documented values', () => {
     expect(L).toMatchObject({
       maxItems: 60, maxAiItems: 15, maxAiRequests: 35, maxAutoApplied: 20, minWaitSeconds: 5, longWaitSeconds: 300,
-      maxWaitsPerItem: 3, maxWaitSecondsPerRun: 900, defaultWaitSeconds: 60, countdownTickMs: 1000, bookmarkBytes: 4096,
+      maxWaitsPerItem: 3, maxWaitSecondsPerRun: 900, defaultWaitSeconds: 60, countdownTickMs: 1000, bookmarkBytes: 16384,
       recheckTimeoutMs: 12000, measureTimeoutMs: 15000, stepGapMs: 20,
     });
   });
@@ -39,7 +39,7 @@ describe('CREW_RUN_LIMITS (3B-3)', () => {
     expect(L.maxAiRequests).toBeGreaterThanOrEqual(L.maxAiItems);
   });
   it('the bookmark fits the one new storage key and is far below the saved-work cap', () => {
-    expect(L.bookmarkBytes).toBe(4 * 1024);
+    expect(L.bookmarkBytes).toBe(16 * 1024);
     expect(L.bookmarkBytes).toBeLessThan(WORK_LIMITS.maxSavedBytes);
   });
   it('the saved-work limits for 3B-3 (history 120, diffs 4000, cap 768 KiB); free fixes keep 2000', () => {
