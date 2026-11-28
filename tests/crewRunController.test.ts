@@ -248,6 +248,18 @@ describe('Autopilot', () => {
     w.ctl.dispose();
   });
 
+  it('A14 review fix 3: links on consecutive lines are each kept (the finding on the next line is not the target)', async () => {
+    const page = '<!doctype html>\n<html>\n<body>\n<a href="https://a.example" target="_blank">a</a>\n<a href="https://b.example" target="_blank">b</a>\n<a href="https://c.example" target="_blank">c</a>\n</body>\n</html>\n';
+    const w = await world({ 'index.html': page });
+    await w.ctl.start({ mode: 'autopilot', confirmed: true });
+    await w.finished();
+    expect(items(w).map((i) => i.status)).toEqual(['kept', 'kept', 'kept']);
+    expect(w.st().crewRun!.autoApplied).toBe(3);
+    expect(practiceOf(w.st(), 'index.html')).toBe(page.replace(/target="_blank">/g, 'target="_blank" rel="noopener noreferrer">'));
+    expect(w.st().work.undone).toHaveLength(0);
+    w.ctl.dispose();
+  });
+
   it('a change that fails its re-check is undone at once (target still found) and the run goes on', async () => {
     const w = await world(FILES, {}, { ...aiDeps(proposing((t) => t.replace("'SELECT", "'select"))), aiLive: () => true }, undefined);
     await w.ctl.start({ mode: 'autopilot', confirmed: true, codeConsent: true });

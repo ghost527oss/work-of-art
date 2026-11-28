@@ -142,11 +142,22 @@ function raisedSkill(before: readonly FileFinding[], after: readonly FileFinding
   return [...a.keys()].sort().find((id) => (a.get(id) ?? 0) > (b.get(id) ?? 0));
 }
 
-/** Is the target of a scan finding still reported? One-at-a-time skills: a LATER finding of the same skill is progress. */
-function targetStillFound(item: KeepItem, shifted: number, after: readonly FileFinding[]): boolean {
-  const later = ONE_AT_A_TIME_SKILLS.includes(item.skillId) ? 0 : 1;
-  return after.some((f) => f.skillId === item.skillId && f.firstLine >= shifted - 1 && f.firstLine <= shifted + later);
-}
+/**
+ * Is a finding of the target's skill at the target's (shifted) line? (A14 review fix 3.) The line is compared EXACTLY, with no
+ * neighbour window, so the finding on the next line (two links in a row) is never taken for the target.
+ */
+const findingAtTarget = (item: KeepItem, shifted: number, after: readonly FileFinding[]): boolean =>
+  after.some((f) => f.skillId === item.skillId && f.firstLine === shifted);
+
+/**
+ * For any skill that is not one-at-a-time, the target is gone only when the file has fewer findings of the skill than before. A
+ * one-at-a-time skill is judged by the line alone: a LATER finding of the same skill is progress, not the target.
+ */
+const countDidNotFall = (item: KeepItem, before: readonly FileFinding[], after: readonly FileFinding[]): boolean => {
+  if (ONE_AT_A_TIME_SKILLS.includes(item.skillId)) return false;
+  const n = (list: readonly FileFinding[]): number => list.filter((f) => f.skillId === item.skillId).length;
+  return n(after) >= n(before);
+};
 
 const withSkill = (skillId: string): string => {
   const title = scanSkillById(skillId)?.title;
@@ -191,8 +202,8 @@ function firstNewKey(before: ReadonlySet<string>, after: ReadonlySet<string>): {
  * Keep the change or undo it (R8). Deterministic. Never changes its input.
  * - An AI-found bug is never kept by the app (`review_required`).
  * - A re-check that did not finish in time is never kept.
- * - A scan finding is kept when its target is gone (a later finding of a one-at-a-time skill does not count against it) and no
- *   skill has more findings in the file than before. When both sides were measured, no new layout problem may appear either.
+ * - A scan finding is kept when its target is gone (see `targetStillFound`: exact line; a later finding of a one-at-a-time skill does not
+ *   count against it; for other skills the skill's count must also have gone down) and no skill has more findings in the file than before. When both sides were measured, no new layout problem may appear either.
  * - A visual finding is kept when its problem key is gone at every width and no new key appears at any width (the 3B-1 rule).
  *   Without measured keys on both sides it is never kept.
  */
@@ -219,9 +230,10 @@ export function decideKeep(input: KeepInput): KeepDecision {
   }
 
   const shifted = item.line + (item.path === changedPath ? lineShift(diff, item.line) : 0);
-  if (targetStillFound(item, shifted, after.findingsInFile)) return decision(false, 'still_found', KEEP_TEXT.still);
+  if (findingAtTarget(item, shifted, after.findingsInFile)) return decision(false, 'still_found', KEEP_TEXT.still);
   const raised = raisedSkill(before.findingsInFile, after.findingsInFile);
   if (raised !== undefined) return decision(false, 'new_problem', withSkill(raised));
+  if (countDidNotFall(item, before.findingsInFile, after.findingsInFile)) return decision(false, 'still_found', KEEP_TEXT.still);
   if (bothMeasured && shiftedBefore !== null) {
     const fresh = firstNewKey(shiftedBefore, after.visualKeys!);
     if (fresh) return decision(false, fresh.worse ? 'worse_width' : 'new_layout', withWidth(fresh.width));

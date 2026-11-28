@@ -75,7 +75,7 @@ describe('decideKeep: scan findings', () => {
     expect(decideKeep(scan({ diff, before: [f(BLANK, 10), f(BLANK, 30)], after: [f(BLANK, 27)] })).keep).toBe(true);
   });
 
-  it('allows one line of tolerance on both sides for an ordinary skill', () => {
+  it('an ordinary skill whose count did not fall is still found, whichever line the finding is on', () => {
     for (const line of [9, 10, 11]) expect(decideKeep(scan({ after: [f(BLANK, line)] })).reason, `line ${line}`).toBe('still_found');
     for (const line of [8, 12]) expect(decideKeep(scan({ before: [f(BLANK, 10), f(BLANK, 30)], after: [f(BLANK, line)] })).keep, `line ${line}`).toBe(true);
   });
@@ -90,9 +90,10 @@ describe('decideKeep: scan findings', () => {
         // The first mistake moved later (line 3 is next to it, line 9 is further): equal count, kept.
         expect(decideKeep(scan({ item, after: [f(skill, 3)] }))).toMatchObject({ keep: true, reason: 'no_longer_found' });
         expect(decideKeep(scan({ item, after: [f(skill, 9)] })).keep).toBe(true);
-        // At the same line it is still found, and one line earlier it is too.
+        // At the same line it is still found. A14 review fix 3: the line is compared exactly, so a finding one line EARLIER is another
+        // mistake (it was a "still found" while the window was one line wide).
         expect(decideKeep(scan({ item, after: [f(skill, 2)] })).reason).toBe('still_found');
-        expect(decideKeep(scan({ item, after: [f(skill, 1)] })).reason).toBe('still_found');
+        expect(decideKeep(scan({ item, after: [f(skill, 1)] }))).toMatchObject({ keep: true, reason: 'no_longer_found' });
       });
       it(`${skill}: the count still may not go up`, () => {
         const item = scanItem(skill, 2);
@@ -101,6 +102,37 @@ describe('decideKeep: scan findings', () => {
     }
     it('an ordinary skill does count the next line against the change', () => {
       expect(decideKeep(scan({ item: scanItem(BLANK, 2), after: [f(BLANK, 3)] })).reason).toBe('still_found');
+    });
+  });
+
+  // A14 review fix 3: exact line, and the count of an ordinary skill must fall.
+  describe('three links in a row (the next line is not the target)', () => {
+    const three = [f(BLANK, 5), f(BLANK, 6), f(BLANK, 7)];
+    it('fixing the middle link is kept: the finding on the next line is not the target', () => {
+      const item = scanItem(BLANK, 6);
+      expect(decideKeep(scan({ item, before: three, after: [f(BLANK, 5), f(BLANK, 7)] }))).toEqual({ keep: true, reason: 'no_longer_found', text: 'no longer found' });
+    });
+    it('fixing the first and the last link is kept too', () => {
+      expect(decideKeep(scan({ item: scanItem(BLANK, 5), before: three, after: [f(BLANK, 6), f(BLANK, 7)] })).keep).toBe(true);
+      expect(decideKeep(scan({ item: scanItem(BLANK, 7), before: three, after: [f(BLANK, 5), f(BLANK, 6)] })).keep).toBe(true);
+    });
+    it('fixing the middle one while another target-blank is introduced is not kept', () => {
+      const item = scanItem(BLANK, 6);
+      // The count did not fall (one gone, one new, further away), so nothing was fixed. One more than before is a new problem.
+      expect(decideKeep(scan({ item, before: three, after: [f(BLANK, 5), f(BLANK, 7), f(BLANK, 20)] }))).toMatchObject({ keep: false, reason: 'still_found' });
+      expect(decideKeep(scan({ item, before: three, after: [f(BLANK, 5), f(BLANK, 7), f(BLANK, 20), f(BLANK, 21)] }))).toMatchObject({ keep: false, reason: 'new_problem' });
+      // A new one at the target line itself: the target is still there.
+      expect(decideKeep(scan({ item, before: three, after: [f(BLANK, 5), f(BLANK, 6), f(BLANK, 7)] }))).toMatchObject({ keep: false, reason: 'still_found' });
+    });
+    it('a change that replaced the target with a finding elsewhere (count the same) is not kept', () => {
+      expect(decideKeep(scan({ item: scanItem(BLANK, 6), before: three, after: [f(BLANK, 5), f(BLANK, 7), f(BLANK, 30)] })).keep).toBe(false);
+      expect(decideKeep(scan({ item: scanItem(BLANK, 6), before: three, after: [f(BLANK, 5), f(BLANK, 7), f(BLANK, 9)] })).keep).toBe(false);
+    });
+    it('the target is followed by the diff: lines added above move it, and only the exact shifted line counts', () => {
+      const diff = insertAfter('app.js', 2, 2); // two lines added above line 6: the target is now line 8
+      const item = scanItem(BLANK, 6);
+      expect(decideKeep(scan({ item, diff, before: three, after: [f(BLANK, 7), f(BLANK, 9)] })).keep).toBe(true);
+      expect(decideKeep(scan({ item, diff, before: three, after: [f(BLANK, 7), f(BLANK, 8)] })).reason).toBe('still_found');
     });
   });
 
