@@ -371,6 +371,38 @@ describe('the audit is skipped, with a fixed note, when it may not run', () => {
   });
 });
 
+describe('A14 review fix 9: a file with a likely secret is never sent to the Deep Audit', () => {
+  const KEY = `ghp_${'Q1w2E3r4T5y6U7i8O9p0A1s2D3f4G5h6J7k8'}`;
+  const KEYED = `${APP}const token = "${KEY}";\n`;
+
+  it('no request names or carries it; the count (a number only) is in the audit info and the summary', async () => {
+    const w = await world({ files: { ...FILES, 'src/keyed.js': KEYED }, script: provider({}) });
+    await auditOnly(w);
+    expect(auditReqs(w).length).toBeGreaterThan(0);
+    for (const r of auditReqs(w)) {
+      expect(r.selectedPaths).not.toContain('src/keyed.js');
+      expect(JSON.stringify(r)).not.toContain(KEY);
+      expect(JSON.stringify(r)).not.toContain('token');
+    }
+    expect(w.st().crewRun!.audit!.files).not.toContain('src/keyed.js');
+    expect(w.st().crewRun!.audit!.withheld).toBe(1);
+    expect(summaryLines(w.st().crewRun!.summary!)).toContain('Deep Audit: 1 files were not sent because they hold a likely secret.');
+    expect(everything(w)).not.toContain(KEY);
+    w.dispose();
+  });
+
+  it('when every file holds a secret there is nothing to audit: skipped with the fixed note, and the count is still reported', async () => {
+    const w = await world({ files: { 'src/a.js': KEYED, 'src/b.js': KEYED, 'package.json': PKG }, script: provider({}) });
+    await w.start({ deepAudit: true });
+    await drive(w.clock, () => w.st().crewRun?.audit !== null && w.st().crewRun?.audit !== undefined);
+    expect(auditReqs(w)).toHaveLength(0);
+    expect(w.st().crewRun!.audit).toMatchObject({ enabled: false, note: CREW_NOTES.auditSkipNoFiles, withheld: 2 });
+    w.ctl.stop();
+    await w.ctl.idle();
+    w.dispose();
+  });
+});
+
 describe('A14 review fix 7: a chat question that replaces the held audit request', () => {
   it('is not a decline: the audit ends with the busy note, and the AI items of the run are NOT skipped as "notice not accepted"', async () => {
     const w = await world({

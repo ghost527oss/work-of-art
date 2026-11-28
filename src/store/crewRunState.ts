@@ -27,6 +27,8 @@ export interface CrewAuditInfo {
   readonly files: readonly string[];
   /** A fixed phrase from CREW_NOTES about why the audit was skipped or cut short. Absent when it ran in full. */
   readonly note?: string;
+  /** Files that were not sent because they hold a likely secret. A number only; absent when none. */
+  readonly withheld?: number;
 }
 
 export interface CrewMeasure {
@@ -60,6 +62,8 @@ export interface SummaryCounts {
   readonly auditDropped: number;
   /** A fixed phrase about a skipped or shortened Deep Audit, or null. */
   readonly auditNote: string | null;
+  /** Files the Deep Audit did not send because they hold a likely secret. */
+  readonly auditWithheld: number;
   readonly autoApplied: number;
   readonly autopilotCapReached: boolean;
 }
@@ -419,6 +423,7 @@ export function setAudit(s: CrewRunState, audit: CrewAuditInfo | null): CrewRunS
       dropped: count(audit.dropped),
       files: audit.files.slice(0, AUDIT_LIMITS.maxChunks),
       ...(audit.note !== undefined && NOTE_VALUES.has(audit.note) ? { note: audit.note } : {}),
+      ...(audit.withheld !== undefined && count(audit.withheld) > 0 ? { withheld: count(audit.withheld) } : {}),
     },
   };
 }
@@ -450,6 +455,7 @@ export function buildSummary(s: CrewRunState, laterIds: readonly string[] = []):
     auditFound: s.audit?.found ?? 0,
     auditDropped: s.audit?.dropped ?? 0,
     auditNote: s.audit?.note ?? null,
+    auditWithheld: s.audit?.withheld ?? 0,
     autoApplied: s.autoApplied,
     autopilotCapReached: s.autopilotCapReached,
   };
@@ -469,6 +475,7 @@ export function summaryLines(c: SummaryCounts): string[] {
   if (c.auditFiles > 0 || c.auditFound > 0 || c.auditDropped > 0) {
     lines.push(`Deep Audit: ${c.auditFiles} files read, ${c.auditFound} possible bugs found, ${c.auditDropped} dropped because the quote was not found.`);
   }
+  if (c.auditWithheld > 0) lines.push(`Deep Audit: ${c.auditWithheld} files were not sent because they hold a likely secret.`);
   if (c.auditNote !== null) lines.push(c.auditNote);
   if (c.autopilotCapReached) lines.push(CREW_NOTES.autopilotCap);
   lines.push(CREW_NOTES.recheckWords);

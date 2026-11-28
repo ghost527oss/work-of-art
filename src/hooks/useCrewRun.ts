@@ -35,7 +35,7 @@ import { repoKeyOf } from '../store/workStorage';
 import { makeAiEligible } from '../engine/crewEligibility';
 import { makeRecipeAvailable } from '../engine/crewRecipes';
 import { createAiStageHandler, type OnRateLimited, type RateLimitedDecision } from './crewAiStage';
-import { planAudit, runAuditChunks, type AuditStageCtx } from './crewAuditStage';
+import { auditWithheldCount, planAudit, runAuditChunks, type AuditStageCtx } from './crewAuditStage';
 import { createRecipeStageHandler } from './crewRecipeStage';
 import type { AssistantUiState, SendInput } from './useAssistant';
 import { layoutStore } from './useLayout';
@@ -864,9 +864,14 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     if (!codeConsent) return skip('auditSkipConsent');
     if (!deps.sendAI) return skip('auditSkipUnavailable');
     const chunks = planAudit(store.getState(), deps.contentOf);
-    if (chunks.length === 0) return skip('auditSkipNoFiles');
+    const withheld = auditWithheldCount(store.getState(), deps.contentOf);
+    if (chunks.length === 0) {
+      skip('auditSkipNoFiles');
+      if (withheld > 0) updateCrew((c) => (c.audit ? setAudit(c, { ...c.audit, withheld }) : c));
+      return;
+    }
     updateCrew((c) => setStatus(c, 'auditing'));
-    updateCrew((c) => setAudit(c, { enabled: true, chunksTotal: chunks.length, chunksDone: 0, found: 0, dropped: 0, files: [] }));
+    updateCrew((c) => setAudit(c, { enabled: true, chunksTotal: chunks.length, chunksDone: 0, found: 0, dropped: 0, files: [], withheld }));
     log('crew_audit_started', 'info', `Deep Audit started: ${chunks.length} windows.`);
     await auditPass(chunks);
   }

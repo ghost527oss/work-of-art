@@ -6,9 +6,10 @@
 // (title, explanation, quote, limitations) are kept only inside the findings in memory; this module logs nothing and writes no note
 // from them. Only counts and paths go to `crewRun.audit`.
 import { AUDIT_LIMITS } from '../config/auditLimits';
-import { rankAuditChunks, type AuditChunk } from '../engine/audit/auditRank';
+import { auditSkipCounts, rankAuditChunks, type AuditChunk, type AuditInput } from '../engine/audit/auditRank';
 import { buildAuditRequest } from '../engine/audit/auditRequest';
 import { createAiFinding, mergeAiFindings, verifyAuditResponse } from '../engine/audit/auditVerify';
+import { containsSecret } from '../engine/redact';
 import { applyCorrections } from '../engine/understandingView';
 import { offlineFindings } from '../engine/scanView';
 import { setAiFindings } from '../store/auditSlice';
@@ -18,21 +19,32 @@ import type { AIRequest, AIResult, ApiError } from '../types/contracts';
 import type { RateLimitedDecision } from './crewAiStage';
 import type { SendInput } from './useAssistant';
 
-/** The audit chunks for the current project: the ranked windows of key files (paths and line numbers only). */
-export function planAudit(state: StudioState, contentOf: (path: string) => string | undefined): AuditChunk[] {
+function auditInputOf(state: StudioState, contentOf: (path: string) => string | undefined): AuditInput | null {
   const snap = state.snapshot;
-  if (!snap) return [];
+  if (!snap) return null;
   const u = state.understanding;
   const effective = u.result ? applyCorrections(u.result, u.corrections) : [];
   const byPath = new Map(effective.map((f) => [f.path, f]));
-  return rankAuditChunks({
+  return {
     files: snap.files,
     contentOf,
     findings: offlineFindings(state),
     edges: u.result?.edges,
     labelsOf: (p) => byPath.get(p)?.labels,
     ignored: (p) => byPath.get(p)?.ignored === true,
-  });
+  };
+}
+
+/** The audit chunks for the current project: the ranked windows of key files (paths and line numbers only). */
+export function planAudit(state: StudioState, contentOf: (path: string) => string | undefined): AuditChunk[] {
+  const input = auditInputOf(state, contentOf);
+  return input ? rankAuditChunks(input) : [];
+}
+
+/** How many files the audit would not send because the practice copy holds a likely secret. A number only. */
+export function auditWithheldCount(state: StudioState, contentOf: (path: string) => string | undefined): number {
+  const input = auditInputOf(state, contentOf);
+  return input ? auditSkipCounts(input).secret_content : 0;
 }
 
 /** What the stage needs from the controller. Everything else (timers, waiting, the end of the run) stays in the controller. */
@@ -149,7 +161,8 @@ async function auditOne(ctx: AuditStageCtx, chunk: AuditChunk): Promise<ChunkEnd
     if (state.audit.aiFindings.length >= AUDIT_LIMITS.maxAiBugs) return 'full';
     if (state.ai.status === 'pending') return 'busy';
     const content = ctx.contentOf(chunk.path);
-    const built = content === undefined ? null : buildAuditRequest({ chunk, content, requestId: requestIdOf(ctx.newId()) });
+    // Windows cut by the daily limit run later, on the practice copy as it is then: a file that now holds a likely secret is still never sent.
+    const built = content === undefined || containsSecret(content) ? null : buildAuditRequest({ chunk, content, requestId: requestIdOf(ctx.newId()) });
     if (!built || !built.ok) { addDone(ctx, {}); return 'done'; }
 
     crewUpdate(ctx, (c) => addAiRequest(c, 'audit'));

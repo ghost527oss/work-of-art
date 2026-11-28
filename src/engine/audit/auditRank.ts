@@ -28,7 +28,7 @@ export const AUDIT_MAX_FILE_BYTES = 5 * AI_LIMITS.maxContextFileBytes;
 /** A line longer than this marks a file as minified (or generated) and it is not audited. */
 export const AUDIT_MAX_LINE_CHARS = 500;
 
-export type AuditSkip = 'not_loaded' | 'truncated' | 'ignored' | 'unsafe_path' | 'secret_path' | 'asset' | 'not_code' | 'binary' | 'minified' | 'too_large' | 'no_content';
+export type AuditSkip = 'not_loaded' | 'truncated' | 'ignored' | 'unsafe_path' | 'secret_path' | 'asset' | 'not_code' | 'binary' | 'minified' | 'too_large' | 'secret_content' | 'no_content';
 
 const AUDIT_EXT = new Set('js jsx ts tsx mjs cjs py html htm vue'.split(' '));
 const ASSET_EXT = new Set('png jpg jpeg gif webp svg ico bmp avif woff woff2 ttf otf eot mp3 mp4 webm ogg wav pdf zip gz'.split(' '));
@@ -96,6 +96,8 @@ export function auditSkipReason(file: RepoFile, content: string | undefined, ign
   if (/\.min\.[a-z0-9]+$/i.test(file.path)) return 'minified';
   if (bytesOf(content) > AUDIT_MAX_FILE_BYTES) return 'too_large';
   for (const line of content.split('\n')) if (line.length > AUDIT_MAX_LINE_CHARS) return 'minified';
+  // The same rule as AI-fix eligibility (A14 review fix 9): a file whose practice copy holds a likely secret is never sent, not even redacted.
+  if (containsSecret(content)) return 'secret_content';
   return null;
 }
 
@@ -117,7 +119,7 @@ interface Candidate {
 }
 
 function candidates(input: AuditInput): { list: Candidate[]; skipped: Record<AuditSkip, number> } {
-  const skipped: Record<AuditSkip, number> = { not_loaded: 0, truncated: 0, ignored: 0, unsafe_path: 0, secret_path: 0, asset: 0, not_code: 0, binary: 0, minified: 0, too_large: 0, no_content: 0 };
+  const skipped: Record<AuditSkip, number> = { not_loaded: 0, truncated: 0, ignored: 0, unsafe_path: 0, secret_path: 0, asset: 0, not_code: 0, binary: 0, minified: 0, too_large: 0, secret_content: 0, no_content: 0 };
   const byPath = new Map<string, Finding[]>();
   for (const f of offline(input.findings)) {
     const a = byPath.get(f.path);

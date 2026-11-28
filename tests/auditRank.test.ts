@@ -101,7 +101,7 @@ describe('rankAuditChunks: files that are never audited', () => {
   });
   it('counts each reason and names no path', () => {
     expect(auditSkipCounts(input)).toEqual({
-      not_loaded: 2, truncated: 2, ignored: 1, unsafe_path: 0, secret_path: 1, asset: 1, not_code: 1, binary: 1, minified: 2, too_large: 1, no_content: 1,
+      not_loaded: 2, truncated: 2, ignored: 1, unsafe_path: 0, secret_path: 1, asset: 1, not_code: 1, binary: 1, minified: 2, too_large: 1, secret_content: 0, no_content: 1,
     });
   });
   it('reports a reason per file', () => {
@@ -117,6 +117,21 @@ describe('rankAuditChunks: files that are never audited', () => {
     const ok = makeFile('src/ok.js', code(10));
     expect(auditSkipReason(ok, big)).toBe('too_large');
     expect(auditSkipReason(ok, code(10))).toBeNull();
+  });
+  // A14 review fix 9: one rule for secrets. AI fixes refuse a file whose practice copy holds a likely secret; the audit does the same.
+  it('a file whose practice copy holds a likely secret is not audited (secret_content), counted, and in no window', () => {
+    const keyed = `${code(4)}const token = "${GH}";\n${code(20)}`;
+    const ok = makeFile('src/keyed.js', code(10));
+    expect(auditSkipReason(ok, keyed)).toBe('secret_content');
+    expect(auditSkipReason(ok, code(10))).toBeNull();
+    const contents = new Map([['src/keyed.js', keyed], ['src/clean.js', code(30)]]);
+    const input = inputFor(contents);
+    expect(rankAuditChunks(input).map((c) => c.path)).toEqual(['src/clean.js']);
+    expect(auditSkipCounts(input).secret_content).toBe(1);
+    expect(JSON.stringify(rankAuditChunks(input))).not.toContain(GH);
+    // a key on a line far outside any window still withholds the whole file
+    const farKey = `${code(150)}const token = "${GH}";\n`;
+    expect(auditSkipReason(makeFile('src/far.js', farKey), farKey)).toBe('secret_content');
   });
   it('a file that is not loaded is skipped even when the practice copy has text', () => {
     expect(auditSkipReason(makeFile('src/x.js', code(5), { loadStatus: 'indexed_not_loaded' }), code(5))).toBe('not_loaded');

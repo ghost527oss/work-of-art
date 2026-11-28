@@ -187,11 +187,17 @@ describe('gate 3: Deep Audit', () => {
     w.dispose();
   });
 
-  it('request caps: at most 12 audit requests; each carries one file window of at most 100 lines and 6 KiB, redacted', async () => {
+  // A14 review fix 9 changed this test on purpose: a file whose practice copy holds a likely secret is NOT sent at all any more (before, its
+  // window was sent with the secret redacted). Half the files below carry the key; they are withheld and counted, the others fill the 12 windows.
+  it('request caps: at most 12 audit requests; each carries one file window of at most 100 lines and 6 KiB; files with a secret are never sent', async () => {
     const GHP = 'ghp_' + 'Z1y2X3w4V5u6T7s8R9q0P1o2N3m4L5k6J7i8';
     const files: Record<string, string> = { 'package.json': PKG };
-    for (let i = 0; i < 20; i++) {
-      files[`src/mod${String(i).padStart(2, '0')}.js`] = Array.from({ length: 300 }, (_, n) => (n === 9 ? `const token = "${GHP}";` : `const value${n} = compute(${n}, "some text to make the line longer");`)).join('\n') + '\n';
+    const secretPaths = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const path = `src/mod${String(i).padStart(2, '0')}.js`;
+      const withKey = i % 2 === 1;
+      if (withKey) secretPaths.add(path);
+      files[path] = Array.from({ length: 300 }, (_, n) => (withKey && n === 9 ? `const token = "${GHP}";` : `const value${n} = compute(${n}, "some text to make the line longer");`)).join('\n') + '\n';
     }
     const p = createProviderServer();
     const w = await e2eWorld({ files, provider: p });
@@ -204,6 +210,7 @@ describe('gate 3: Deep Audit', () => {
     expect(w.st().crewRun!.auditRequests).toBe(12);
     for (const r of reqs) {
       expect(r.selectedPaths).toHaveLength(1);
+      expect(secretPaths.has(r.selectedPaths[0]!)).toBe(false);
       expect(r.sourceContext).toHaveLength(1);
       const content = r.sourceContext![0]!.content;
       expect(content.split('\n').length).toBeLessThanOrEqual(AUDIT_LIMITS.maxWindowLines + 1);
@@ -211,7 +218,7 @@ describe('gate 3: Deep Audit', () => {
     }
     expect(JSON.stringify(w.bridge.requests)).not.toContain(GHP);
     expect(p.sentText()).not.toContain(GHP);
-    expect(w.bridge.requests.some((r) => r.sourceContext![0]!.content.includes('[REDACTED'))).toBe(true);
+    expect(w.st().crewRun!.audit!.withheld).toBe(15);
     w.dispose();
   });
 });
