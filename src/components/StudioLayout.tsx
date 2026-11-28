@@ -10,7 +10,7 @@
 // always rendered (hidden when another panel is open) so its form and request survive switching.
 import { layoutStore, useLayout } from '../hooks/useLayout';
 import { shellActions, useShellView } from '../hooks/useShell';
-import type { AssistantActions } from '../hooks/useAssistant';
+import { useAssistantUi, type AssistantActions } from '../hooks/useAssistant';
 import type { HarnessActions } from '../hooks/useHarness';
 import type { UnderstandingActions } from '../hooks/useUnderstanding';
 import type { ScanActions } from '../hooks/useScan';
@@ -20,6 +20,7 @@ import { SandboxPanel } from './SandboxPanel';
 import { closePanel, setCollapsed, toggleWidth, togglePanel, type PanelId } from '../store/layoutSlice';
 import { useStudioStore } from '../store/useStudioStore';
 import { AIAssistantPanel } from './AIAssistantPanel';
+import { AINotice } from './AINotice';
 import { DomainScreen } from './DomainScreen';
 import { EditPanel } from './EditPanel';
 import { HistoryPanel } from './HistoryPanel';
@@ -117,6 +118,11 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
   const work = useStudioStore((s) => s.work);
   const view = useShellView();
   const layout = useLayout((l) => l);
+  // @node: F14.8 (A14 gate fix) The first-live-request notice also shows on the Skeleton Crew screen, where a crew run's first AI request waits for it.
+  const aiUi = useAssistantUi(assistant);
+  const notice = aiUi.noticeOpen
+    ? <AINotice status={aiUi.status} onOk={() => assistant.acceptNotice?.()} onCancel={() => assistant.discardHeld?.()} />
+    : null;
   // A question held for the first-request notice is dropped when the AI panel is closed, collapsed, or replaced by another panel.
   // (The panel stays mounted while hidden, so its own unmount cleanup does not run.)
   const aiHidden = layout.openPanel !== 'ai' || layout.collapsed;
@@ -130,7 +136,7 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
         <div className="shell-left">
           {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
         </div>
-        <SkeletonCrewScreen onOpenArea={shellActions.openDomain} onBack={shellActions.backToStudio} live={harness && scan ? { harness, scan, onOpened: shellActions.backToStudio, crew } : undefined} />
+        <SkeletonCrewScreen onOpenArea={shellActions.openDomain} onBack={shellActions.backToStudio} live={harness && scan ? { harness, scan, onOpened: shellActions.backToStudio, crew, notice } : undefined} />
       </main>
     );
   }

@@ -2,7 +2,7 @@
 // @node: F6.11 (live Screen 4 when `live` is given; otherwise the 2A empty page)
 // @node: F14.12 (the Run panel, when the crew run controller is passed as `live.crew`)
 // Screen 4 (Skeleton Crew). The right-hand content only; the Studio shell supplies the left Sandbox.
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { CHECK_COUNT } from '../engine/scanProject';
 import { areaCounts, mergedFindings } from '../engine/scanView';
 import { crewStartState, linksBetweenAreas, workerSlots } from '../engine/scanView';
@@ -26,6 +26,8 @@ export interface LiveCrew {
   onOpened(): void;
   /** 3B-3: the crew run controller and Resume run, mounted once in App. When absent the Run panel is not shown. */
   crew?: CrewRunLive;
+  /** The first-live-request notice (A14 gate fix), shown above the Run panel while a crew AI request waits for it. */
+  notice?: ReactNode;
 }
 
 /** Runs the `undo run` command and returns what it said (the plain refusal reason, or the result), so the Run panel can show it inline. */
@@ -82,6 +84,7 @@ function LiveScreen4({ live, onOpenArea, onBack }: { live: LiveCrew } & Pick<Ske
         onOpen={onOpenArea}
       />
       <WorkerSlots slots={workerSlots(state)} start={start} onStart={() => live.harness.run('start', 'crew')} />
+      {live.notice}
       {live.crew && (
         <CrewRunPanel
           crew={live.crew}

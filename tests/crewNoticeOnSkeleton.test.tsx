@@ -1,0 +1,50 @@
+// @node: F14.8
+// Regression for the A14 browser gate: the first-live-request notice lives in the AI panel, which the Skeleton Crew screen does not
+// mount. A crew run's first AI request (Deep Audit or AI fix) is held for that notice, so without it on this screen the run showed
+// "Auditing..." and waited for a button nobody could see. The notice must show on the Skeleton Crew screen while a request is held.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it } from 'vitest';
+import { StudioLayout } from '../src/components/StudioLayout';
+import type { AssistantUiState } from '../src/hooks/useAssistant';
+import { shellStore } from '../src/hooks/useShell';
+import { INITIAL_VIEW } from '../src/store/shellView';
+import { createStore, initialState, studioStore } from '../src/store/useStudioStore';
+import { BAD_JS, scannedState } from './helpers/crewWorld';
+
+const noop = () => undefined;
+const liveUi = (noticeOpen: boolean) => createStore<AssistantUiState>({
+  status: { kind: 'live', ready: true, providers: [{ id: 'gemini', configured: true }] },
+  noticeOpen,
+});
+const crew = {
+  run: {
+    actions: { start: async () => ({ ok: true }), setMode: () => ({ ok: true }), applyRecipe: () => ({ ok: true }), rejectRecipe: () => ({ ok: true }), continueAfterQuota: () => ({ ok: true }), stop: noop },
+    crewRun: null, stopReason: null, ui: createStore({ stopReason: null, deepAuditRequested: false, recipeWaiting: null }),
+  },
+  resume: { state: { kind: 'none' } as const, actions: { resume: async () => ({ ok: true }), dismiss: noop, dismissNotice: noop } },
+};
+const screen = (noticeOpen: boolean, calls: string[] = []) => renderToStaticMarkup(createElement(StudioLayout, {
+  onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop,
+  assistant: { send: () => null, cancel: noop, clear: noop, ui: liveUi(noticeOpen), acceptNotice: () => { calls.push('ok'); }, discardHeld: () => { calls.push('cancel'); } },
+  harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew,
+} as never));
+
+describe('first-live-request notice on the Skeleton Crew screen (A14 gate fix)', () => {
+  afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
+
+  it('shows the notice with OK and Cancel above the Run panel while a request is held', async () => {
+    studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
+    shellStore.setState({ screen: 'skeleton' });
+    const m = screen(true);
+    expect(m).toContain('Before the first live request');
+    expect(m).toContain('Your question is on hold. It is sent only when you press OK.');
+    expect(m.indexOf('Before the first live request')).toBeLessThan(m.indexOf('id="run-panel-heading"'));
+  });
+
+  it('shows no notice when none is open', async () => {
+    studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
+    shellStore.setState({ screen: 'skeleton' });
+    expect(screen(false)).not.toContain('Before the first live request');
+  });
+});
