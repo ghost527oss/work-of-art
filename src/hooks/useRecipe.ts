@@ -1,4 +1,5 @@
 // @node: F12.12
+// @node: F14.9 (the crew run makes its own controller: optional `undoEntry` service, and the plain reasons are exported)
 // The recipe controller: applies a recipe to the practice copy, waits for the three-width check of the rebuilt page, and
 // keeps the change only when the problem is gone and nothing new appeared. Otherwise it undoes it with the existing Undo.
 // The panel's own effect runs the check; this controller only watches the store.
@@ -17,6 +18,11 @@ export interface RecipeServices {
   newId(): string;
   setTimer(fn: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
+  /**
+   * Optional (3B-3). Undoes the history entry `entryId` and returns the new state, or the same state when it could not. The crew run
+   * passes one, because a run in progress refuses the plain Undo command. Without it (the Edit panel) the plain Undo command is used.
+   */
+  undoEntry?(state: StudioState, entryId: string, ctx: { now: number; mode: 'self_editing'; newId: () => string }): StudioState;
 }
 
 export interface RecipeActions {
@@ -29,7 +35,8 @@ export interface RecipeController { actions: RecipeActions; dispose(): void }
 export const FULL_WIDTHS = [375, 768, 1024];
 export const NEED_FULL_CHECK = 'Run "Check at all widths" first, so PatchBay can compare before and after.';
 
-const WHY = {
+/** The plain reasons a recipe is undone (the crew run maps them to its own fixed phrases). */
+export const WHY = {
   still: 'the problem was still there', newer: 'a new problem appeared', unfinished: 'the check did not finish', slow: 'the check ran out of time',
   changed: 'the page changed', closed: 'the Edit panel was closed', widths: 'the check did not cover all three widths',
 } as const;
@@ -64,7 +71,7 @@ export function createRecipeController(studio: Store<StudioState> = studioStore,
       studio.update((s) => setRecipeState(s, { status: 'refused', message: `It was not undone because another change was made after it (${why}).` }));
       return;
     }
-    studio.update((s) => runCommand(s, { name: 'undo' }, ctx()).state);
+    studio.update((s) => (services.undoEntry ? services.undoEntry(s, a.id, ctx()) : runCommand(s, { name: 'undo' }, ctx()).state));
     const still = studio.getState().work.applied.some((e) => e.id === a.id);
     if (still) { studio.update((s) => setRecipeState(s, { status: 'refused', message: `The change could not be undone (${why}).` })); return; }
     log('recipe_undone', 'undone', 'Recipe undone.', a.path);

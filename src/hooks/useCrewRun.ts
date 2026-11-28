@@ -1,5 +1,6 @@
 // @node: F14.8
 // @node: F14.9 (StageContext.aiLive and codeConsent; the hook's default AI stage handler and eligibility)
+// @node: F14.9 (recipe stage seams: StageContext.awaitDecision, ownChanges, halt; applyRecipe and rejectRecipe; ui.recipeWaiting)
 // The crew run controller (3B-3, design 6): auto-measure at Start, the free-fix stage, Review, Autopilot, Stop, and dispose.
 // It owns the loop over the frozen queue and every timer, store subscription, and abort handle it makes. Everything outside
 // (the store, the clock, ids, the Sandbox hooks, the file text, the recipe and AI stages, live or mock AI) is injected, so tests
@@ -8,7 +9,7 @@
 // Only this controller applies a change. The AI has no way to approve, reject, undo, stop, or switch the mode.
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
-import { crewPreview, waitForStore, type CrewPreviewHooks, type StoreWait } from '../edit/previewHandle';
+import { crewPreview, previewHandle, waitForStore, type CrewPreviewHooks, type StoreWait } from '../edit/previewHandle';
 import { buildCrewQueue, GUIDED_REASONS, type AiEligibility, type CrewItem } from '../engine/crewQueue';
 import { practiceContent } from '../engine/practiceScript';
 import { visualKeysOf } from '../engine/runVerify';
@@ -23,7 +24,9 @@ import { createStore, studioStore, useStudioStore, withLog, type Store, type Stu
 import { crewProposalFor, proposeQueueFix, runCommand } from '../store/workActions';
 import { decideProposal, finishQueueRun, isActive, startQueueRun, type HistoryEntry } from '../store/workSlice';
 import { makeAiEligible } from '../engine/crewEligibility';
+import { makeRecipeAvailable } from '../engine/crewRecipes';
 import { createAiStageHandler } from './crewAiStage';
+import { createRecipeStageHandler } from './crewRecipeStage';
 import type { AssistantUiState, SendInput } from './useAssistant';
 import { layoutStore } from './useLayout';
 
@@ -65,6 +68,18 @@ export interface StageContext {
    * the keep-or-undo check (never for an AI-found bug, which always waits for Approve). Marks the item and logs it.
    */
   settleProposal(proposalId: string): Promise<StageOutcome>;
+  /**
+   * Review's "Apply / Not now" wait for a recipe item: resolves `apply` (the user pressed Apply), `reject` (Not now), or `stop` (the run
+   * was stopped or disposed). While it waits, `ui.recipeWaiting` holds the item id. Only one item can wait at a time.
+   */
+  awaitDecision(itemId: string): Promise<'apply' | 'reject' | 'stop'>;
+  /**
+   * While `true`, the run accepts exactly the History moves a recipe makes (one new entry stamped with this run, or the undo of the newest
+   * one) as its own, instead of stopping for "your practice copy was changed outside the run". Set `false` when the recipe is finished.
+   */
+  ownChanges(on: boolean): void;
+  /** Ends the run now with a fixed note (for a change that could not be undone). The caller must not touch the store after this. */
+  halt(note: CrewNoteKey): void;
 }
 
 /** A stage handler leaves the item finished (through `settleProposal`) or returns the outcome for the controller to apply. A throw marks the item failed. */
@@ -118,11 +133,17 @@ export interface CrewRunUi {
   /** A plain sentence about why the last run stopped, or null. */
   stopReason: string | null;
   deepAuditRequested: boolean;
+  /** The id of the recipe item that waits for your Apply (Review), or null. */
+  recipeWaiting: string | null;
 }
 
 export interface CrewRunController {
   start(opts?: StartOptions): Promise<ActionResult>;
   setMode(mode: CrewRunMode, opts?: { confirmed?: boolean }): ActionResult;
+  /** Review: the user pressed **Apply** on the recipe item that waits (`ui.recipeWaiting`). */
+  applyRecipe(itemId: string): ActionResult;
+  /** Review: the user pressed **Not now** on the recipe item that waits. The item becomes `rejected` and nothing changes. */
+  rejectRecipe(itemId: string): ActionResult;
   stop(): void;
   dispose(): void;
   getState(): { runId: string | null; active: boolean; stopReason: string | null; crew: CrewRunState | null };
@@ -169,7 +190,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     cancelAI: input.cancelAI ?? (() => undefined),
     stageHandlers: input.stageHandlers ?? DEFAULT_STAGE_HANDLERS,
   };
-  const ui = input.ui ?? createStore<CrewRunUi>({ stopReason: null, deepAuditRequested: false });
+  const ui = input.ui ?? createStore<CrewRunUi>({ stopReason: null, deepAuditRequested: false, recipeWaiting: null });
 
   let disposed = false;
   let phase: 'idle' | 'running' | 'ended' = 'idle';
@@ -178,6 +199,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   let interrupt: Interrupt | null = null;
   let finalized = false;
   let inAuto = false;
+  let recipeOwn = false;
+  let decision: { itemId: string; settle(value: 'apply' | 'reject' | 'stop'): void } | null = null;
   let abort = new AbortController();
   let codeConsent = false;
   let unsub: (() => void) | null = null;
@@ -245,6 +268,34 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     });
   }
 
+  /** Review's Apply or Not now: waits until `applyRecipe`, `rejectRecipe`, or the end of the run. */
+  function awaitDecision(itemId: string): Promise<'apply' | 'reject' | 'stop'> {
+    if (interrupted()) return Promise.resolve('stop');
+    return new Promise((resolve) => {
+      let settled = false;
+      function cancel(): void { settle('stop'); }
+      function settle(value: 'apply' | 'reject' | 'stop'): void {
+        if (settled) return;
+        settled = true;
+        sleepers.delete(cancel);
+        if (decision?.settle === settle) decision = null;
+        ui.update((u) => (u.recipeWaiting === null ? u : { ...u, recipeWaiting: null }));
+        resolve(value);
+      }
+      sleepers.add(cancel);
+      decision = { itemId, settle };
+      ui.update((u) => ({ ...u, recipeWaiting: itemId }));
+    });
+  }
+
+  function decide(itemId: string, value: 'apply' | 'reject'): ActionResult {
+    if (disposed || !active() || interrupted()) return { ok: false, reason: CREW_NOTES.noCrewRun };
+    const d = decision;
+    if (!d || d.itemId !== itemId) return { ok: false, reason: CREW_NOTES.noRecipeWaiting };
+    d.settle(value);
+    return { ok: true };
+  }
+
   function releaseSubscription(): void {
     unsub?.();
     unsub = null;
@@ -268,6 +319,20 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       && !!last && last.runId === runId && last.path === waiting.path;
   }
 
+  /** While a recipe is active: one new entry stamped with this run, or the undo of the newest entry. Anything else is not the recipe's. */
+  function recipeOwnChange(prev: Seen, w: StudioState['work']): boolean {
+    const a = w.applied;
+    const p = prev.applied;
+    if (a.length === p.length + 1) {
+      const last = a[a.length - 1];
+      return p.every((e, i) => a[i] === e) && !!last && last.runId === runId;
+    }
+    if (a.length === p.length - 1) {
+      return a.every((e, i) => p[i] === e) && w.undone.length === prev.undone.length + 1 && w.undone[w.undone.length - 1]?.id === p[p.length - 1]?.id;
+    }
+    return false;
+  }
+
   function onStore(): void {
     if (runId === null || finalized || interrupt) return;
     const s = store.getState();
@@ -281,7 +346,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     if (w.applied !== seen.applied || w.undone !== seen.undone) {
       const prev = seen;
       seen = { applied: w.applied, undone: w.undone, proposalId: w.proposal?.id ?? null };
-      if (!inAuto && !expectedChange(prev, s)) { raise('manual', 'stopManual'); return; }
+      if (!inAuto && !(recipeOwn && recipeOwnChange(prev, w)) && !expectedChange(prev, s)) { raise('manual', 'stopManual'); return; }
     }
     seen = { ...seen, proposalId: w.proposal?.id ?? null };
   }
@@ -515,6 +580,9 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       alive: () => !interrupted(),
       sleep,
       settleProposal: (proposalId) => settle(itemNow(item.id) ?? item, proposalId),
+      awaitDecision,
+      ownChanges: (on) => { recipeOwn = on && !interrupted(); },
+      halt: (note) => raise('autostop', note),
     };
   }
 
@@ -619,12 +687,14 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       interrupt = null;
       finalized = false;
       inAuto = false;
+      recipeOwn = false;
+      decision = null;
       waiting = null;
       abort = new AbortController();
       codeConsent = opts.codeConsent === true;
       const w = store.getState().work;
       seen = { applied: w.applied, undone: w.undone, proposalId: null };
-      ui.setState({ stopReason: null, deepAuditRequested: opts.deepAudit === true });
+      ui.setState({ stopReason: null, deepAuditRequested: opts.deepAudit === true, recipeWaiting: null });
       releaseSubscription();
       unsub = store.subscribe(onStore);
       if (mode === 'autopilot') log('crew_autopilot_on', 'info', 'Autopilot is on for this run.');
@@ -646,6 +716,9 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       log(mode === 'autopilot' ? 'crew_autopilot_on' : 'crew_autopilot_off', 'info', mode === 'autopilot' ? 'Autopilot is on for this run.' : 'Autopilot is off. The run continues in Review.');
       return { ok: true };
     },
+
+    applyRecipe: (itemId) => decide(itemId, 'apply'),
+    rejectRecipe: (itemId) => decide(itemId, 'reject'),
 
     stop() {
       if (disposed || !active() || interrupted()) return;
@@ -684,6 +757,10 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
 export interface CrewRunActions {
   start(opts?: StartOptions): Promise<ActionResult>;
   setMode(mode: CrewRunMode, opts?: { confirmed?: boolean }): ActionResult;
+  /** Review: Apply on the recipe item that waits (`ui.getState().recipeWaiting`). */
+  applyRecipe(itemId: string): ActionResult;
+  /** Review: Not now on the recipe item that waits. */
+  rejectRecipe(itemId: string): ActionResult;
   stop(): void;
 }
 
@@ -700,10 +777,12 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
   const ref = useRef<CrewRunController | null>(null);
   const optionsRef = useRef(options);
   optionsRef.current = options;
-  const ui = useMemo(() => createStore<CrewRunUi>({ stopReason: null, deepAuditRequested: false }), []);
+  const ui = useMemo(() => createStore<CrewRunUi>({ stopReason: null, deepAuditRequested: false, recipeWaiting: null }), []);
   const actions = useMemo<CrewRunActions>(() => ({
     start: (opts) => ref.current?.start(opts) ?? Promise.resolve(NOT_READY),
     setMode: (mode, opts) => ref.current?.setMode(mode, opts) ?? NOT_READY,
+    applyRecipe: (itemId) => ref.current?.applyRecipe(itemId) ?? NOT_READY,
+    rejectRecipe: (itemId) => ref.current?.rejectRecipe(itemId) ?? NOT_READY,
     stop: () => ref.current?.stop(),
   }), []);
   useEffect(() => {
@@ -718,13 +797,14 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
         return status?.kind === 'live' && status.ready;
       },
       cancelAI: () => optionsRef.current.assistant?.cancel(),
-      ...(canSend ? {
-        aiEligible,
-        stageHandlers: {
-          ...DEFAULT_STAGE_HANDLERS,
-          ai: createAiStageHandler({ assistant: { send: (input) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' }, eligible: aiEligible }),
-        },
-      } : {}),
+      // The real recipe predicate needs the real Sandbox hooks; a test that passes its own `preview` keeps the plain default.
+      ...(optionsRef.current.deps?.preview ? {} : { recipeAvailable: makeRecipeAvailable(() => st.getState(), () => previewHandle.recipeInfo?.() ?? null) }),
+      ...(canSend ? { aiEligible } : {}),
+      stageHandlers: {
+        ...DEFAULT_STAGE_HANDLERS,
+        recipe: createRecipeStageHandler({}),
+        ...(canSend ? { ai: createAiStageHandler({ assistant: { send: (input) => optionsRef.current.assistant?.send?.(input) ?? 'The AI is not available.' }, eligible: aiEligible }) } : {}),
+      },
       ...(optionsRef.current.deps ?? {}),
     });
     ref.current = c;

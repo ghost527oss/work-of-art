@@ -1,4 +1,5 @@
 // @node: F14.7
+// @node: F14.9 (undoRecipeEntry: the recipe stage's own undo of its newest entry)
 // Autopilot's one change (3B-3, design 7): apply the waiting proposal through the Approve code, re-scan, re-measure when it
 // applies, then keep the change or undo it. Every outside thing (the Sandbox measure, the clock, ids, timers) is injected, so the
 // run controller (A8) and the tests pass fakes. It never throws, never leaves a half-done change, and the AI has no way in:
@@ -75,6 +76,15 @@ export const AUTO_APPLY_LOG = {
   stopped: 'crew_item_stopped',
 } as const;
 export const AUTOPILOT_OFF_LINE = 'Autopilot reached its change limit; the run continues in Review.';
+
+/**
+ * The recipe stage's undo of ITS OWN newest entry (the recipe controller's `undoEntry` service). It is `undoEntryForRun`: only the
+ * newest entry with this id, with the single Undo's checks; a refusal returns the same state and changes nothing.
+ */
+export function undoRecipeEntry(state: StudioState, entryId: string, ctx: { now: number; mode: 'self_editing' | 'automation'; newId: () => string }): StudioState {
+  const r = undoEntryForRun(state, entryId, ctx);
+  return r.ok ? r.state : state;
+}
 
 const isHtmlOrCss = (path: string): boolean => /\.(?:html?|css)$/i.test(path);
 

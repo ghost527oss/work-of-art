@@ -1,7 +1,7 @@
 // @node: F14.5
 // @node: F14.7 (notes for Autopilot skips and stops)
 // @node: F14.8 (notes for the controller: Review keeps, stops, and the default stage handlers)
-// @node: F14.9 (notes for the AI stage; reopenUndone lets an undone AI try take its next try)
+// @node: F14.9 (notes for the AI stage; reopenUndone lets an undone AI try take its next try; notes for the recipe stage)
 // The in-memory state of one autonomous crew run (3B-3) and its pure transitions. Memory only: never saved, logged, or exported
 // (the small bookmark of A11 is built from a few numbers and ids elsewhere). No React, no store, no timers, no network.
 // Every transition returns the SAME object when it refuses, as workSlice does, and never changes the objects it was given
@@ -146,6 +146,7 @@ export const CREW_NOTES = {
   skippedNotice: 'The AI notice was not accepted.',
   skippedAiBusy: 'Skipped: another AI request was already running.',
   skippedAiCancelled: 'Skipped: the AI request was cancelled.',
+  noRecipeWaiting: 'No visual fix is waiting for your Apply.',
 } as const;
 
 export type CrewNoteKey = keyof typeof CREW_NOTES;

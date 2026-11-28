@@ -5,6 +5,7 @@
 // @node: F8.8 (edit overlay, Preview Only styles, Page selector, scroll restore)
 // @node: F9.10 (Open in viewer target)
 // @node: F14.8 (publishes canMeasureNow, ensureMeasurable, and checkAll for the crew run; clears them on unmount)
+// @node: F14.9 (publishes recipeInfo for the crew run's recipe stage; cleared on unmount with the others)
 // The Sandbox panel: the locked preview iframe and its controls. The iframe is built from `srcdoc` only.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { applyCorrections } from '../engine/understandingView';
@@ -148,6 +149,7 @@ export function SandboxPanel({ preview, pad }: { preview: PreviewActions; pad?: 
   previewHandle.canMeasureNow = crewHooks.canMeasureNow;
   previewHandle.ensureMeasurable = crewHooks.ensureMeasurable;
   previewHandle.checkAll = crewHooks.checkAll;
+  previewHandle.recipeInfo = () => previewInfoStore.getState();
   previewHandle.recheck = async () => {
     const r = runner();
     if (!r || !canMeasure) return null;

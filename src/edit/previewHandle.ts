@@ -1,5 +1,6 @@
 // @node: F8.6
 // @node: F14.8 (hooks the crew run uses: canMeasureNow, ensureMeasurable, checkAll; waitForStore)
+// @node: F14.9 (recipeInfo getter and onSandboxGone, so the crew run can use recipes without the Edit panel)
 // The link between the Sandbox panel (which owns the iframe) and the Edit pad (which edits through it).
 // Plain data goes in a small store; the iframe element itself is kept outside any store.
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
@@ -55,14 +56,39 @@ export const previewHandle: {
   canMeasureNow: CrewPreviewHooks['canMeasureNow'] | null;
   ensureMeasurable: CrewPreviewHooks['ensureMeasurable'] | null;
   checkAll: CrewPreviewHooks['checkAll'] | null;
-} = { frame: null, recheck: null, pendingScroll: null, canMeasureNow: null, ensureMeasurable: null, checkAll: null };
+  /** 3B-3: the page info a recipe needs (element table, hash). Published while the Sandbox panel is mounted; cleared on unmount. */
+  recipeInfo: (() => PreviewInfo | null) | null;
+} = { frame: null, recheck: null, pendingScroll: null, canMeasureNow: null, ensureMeasurable: null, checkAll: null, recipeInfo: null };
 
-/** Removes the three crew hooks (the panel calls this when it unmounts). */
+const goneListeners = new Set<() => void>();
+
+/** Calls `fn` once whenever the Sandbox panel unmounts (the hooks are cleared). Returns the function that removes it. */
+export function onSandboxGone(fn: () => void): () => void {
+  goneListeners.add(fn);
+  return () => { goneListeners.delete(fn); };
+}
+
+/** Removes the crew hooks (the panel calls this when it unmounts) and tells whoever waits for the panel to go. */
 export function clearCrewHooks(): void {
   previewHandle.canMeasureNow = null;
   previewHandle.ensureMeasurable = null;
   previewHandle.checkAll = null;
+  previewHandle.recipeInfo = null;
+  for (const fn of [...goneListeners]) fn();
 }
+
+const NO_INFO: PreviewInfo = { buildId: 0, editable: false, mode: 'source', scope: '', elements: [], tableHash: '', ready: false };
+
+/**
+ * The page info as the crew run sees it: the Sandbox panel's own info while it is mounted, otherwise an empty, not-editable one.
+ * Read-only: `setState` and `update` do nothing, so only the panel ever writes the info.
+ */
+export const crewInfoStore: Store<PreviewInfo> = {
+  getState: () => previewHandle.recipeInfo?.() ?? NO_INFO,
+  setState: () => undefined,
+  update: () => undefined,
+  subscribe: (listener) => previewInfoStore.subscribe(listener),
+};
 
 /** The hooks as the crew run sees them: each call reads the panel's current hook, and answers "not possible" when no panel is mounted. */
 export const crewPreview: CrewPreviewHooks = {
