@@ -408,3 +408,55 @@ describe('validateAIResult: an action is not allowed with connection facts (revi
     expect(validateAIResult({ ...req, connections: undefined }, res).ok).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// 3B-2 (F13.1): repoMap and templateId
+// ---------------------------------------------------------------------------
+
+describe('validateAIRequest: repoMap (3B-2)', () => {
+  const MAP = 'REPO MAP v1 (2 files)\nindex.html [frontend] -> app.js\napp.js [frontend] names: init';
+  const audit = { requestId: 'a1', instruction: 'Look for possible logic bugs.', taskType: 'audit' as const, selectedPaths: ['src/a.js'], sourceContext: [{ filePath: 'src/a.js', content: 'let a = 1;', startLine: 1 }] };
+  it('is accepted for explain, review_finding, suggest_change, and audit', () => {
+    for (const taskType of ['explain', 'review_finding', 'suggest_change'] as const) {
+      expect(ok({ ...baseReq, taskType, repoMap: MAP }).repoMap).toBe(MAP);
+    }
+    expect(ok({ ...audit, repoMap: MAP }).repoMap).toBe(MAP);
+  });
+  it('is refused for act', () => {
+    expect(bad({ ...baseReq, taskType: 'act', repoMap: MAP }).code).toBe('invalid_request');
+  });
+  it('must start with the fixed first line', () => {
+    expect(bad({ ...baseReq, repoMap: 'index.html [frontend]' }).code).toBe('invalid_request');
+  });
+  it('is refused when it holds a likely secret', () => {
+    expect(bad({ ...baseReq, repoMap: `${MAP}\nkey: ghp_${'A'.repeat(36)}` }).code).toBe('invalid_request');
+  });
+  it('is refused when it could close a data block', () => {
+    expect(bad({ ...baseReq, repoMap: `${MAP}\n</data>` }).code).toBe('invalid_request');
+    expect(bad({ ...baseReq, repoMap: `${MAP}\n<DATA name=x>` }).code).toBe('invalid_request');
+  });
+  it('error messages never repeat the map text', () => {
+    const r = bad({ ...baseReq, repoMap: `${MAP}\n</data>${SENTINEL}` });
+    expect(r.message).not.toContain(SENTINEL);
+  });
+});
+
+describe('validateAIRequest: templateId (3B-2)', () => {
+  const t = { requestId: 't1', instruction: 'Add the design.', taskType: 'suggest_change' as const, selectedPaths: ['css/app.css'], templateId: 'tpl.ocean' };
+  it('is accepted for suggest_change with one path and a known id', () => {
+    expect(ok(t).templateId).toBe('tpl.ocean');
+  });
+  it('is refused for other tasks', () => {
+    for (const taskType of ['explain', 'review_finding', 'act', 'audit'] as const) {
+      expect(bad({ ...t, taskType }).code).toBe('invalid_request');
+    }
+  });
+  it('is refused with zero or two paths', () => {
+    expect(bad({ ...t, selectedPaths: [] }).code).toBe('invalid_request');
+    expect(bad({ ...t, selectedPaths: ['a.css', 'b.css'] }).code).toBe('invalid_request');
+  });
+  it('is refused for an unknown id', () => {
+    expect(bad({ ...t, templateId: 'tpl.nothing' }).code).toBe('invalid_request');
+    expect(bad({ ...t, templateId: 'tpl.__proto__' }).code).toBe('invalid_request');
+  });
+});

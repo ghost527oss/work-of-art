@@ -1,10 +1,12 @@
 // @node: F1.1
 // @node: F14.2 (ApiError gains retryAfterSeconds and limit)
+// @node: F13.1 (optional `repoMap` and `templateId` on the request)
 // @node: F14.3 (audit task, audit_findings response, measured request field)
 // Shared contracts for repository ingestion. Zod schemas are the single source of
 // truth; types are inferred from them. Pure data: no network, no React.
 import { z } from 'zod';
 import { AUDIT_LIMITS } from '../config/auditLimits';
+import { KNOWLEDGE_LIMITS } from '../config/knowledgeLimits';
 
 // ---------------------------------------------------------------------------
 // Enumerations
@@ -458,6 +460,10 @@ export const AIRequestSchema = z.strictObject({
   connections: z.array(z.string().min(1).max(200)).max(3).optional(),
   /** Phase 3B-3: one short fixed-phrase line of measured numbers for a visual finding (suggest_change only; secret-checked in `validateAIRequest`). */
   measured: z.string().min(1).max(200).optional(),
+  /** Phase 3B-2: the Repo Map text ("REPO MAP v1 ..."), at most 3,200 characters. Checked in `validateAIRequest`. */
+  repoMap: z.string().min(1).max(KNOWLEDGE_LIMITS.repoMap.maxField).optional(),
+  /** Phase 3B-2: a fixed template id (the server adds the template's text; the browser never sends it). */
+  templateId: z.string().min(1).max(30).regex(/^tpl\.[a-z][a-z-]{1,24}$/, 'templateId must look like tpl.name').optional(),
 });
 export type AIRequest = z.infer<typeof AIRequestSchema>;
 

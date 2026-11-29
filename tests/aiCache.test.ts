@@ -147,3 +147,24 @@ describe('limits', () => {
     }
   });
 });
+
+describe('cacheKey: repoMap and templateId (3B-2)', () => {
+  const base = cacheKey('live', req());
+  it('is unchanged when neither field is present', () => {
+    expect(cacheKey('live', req())).toBe(base);
+    expect(base).not.toContain('repoMap=');
+    expect(base).not.toContain('templateId=');
+  });
+  it('changes with the map text, so a renamed function gives a new key', () => {
+    const a = cacheKey('live', req({ repoMap: 'REPO MAP v1 (1 files)\na.js names: one' }));
+    const b = cacheKey('live', req({ repoMap: 'REPO MAP v1 (1 files)\na.js names: two' }));
+    expect(a).not.toBe(base);
+    expect(a).not.toBe(b);
+    expect(cacheKey('live', req({ repoMap: 'REPO MAP v1 (1 files)\na.js names: one' }))).toBe(a);
+  });
+  it('changes with the template id', () => {
+    const a = cacheKey('live', req({ templateId: 'tpl.ocean' }));
+    expect(a).not.toBe(base);
+    expect(a).not.toBe(cacheKey('live', req({ templateId: 'tpl.mono' })));
+  });
+});

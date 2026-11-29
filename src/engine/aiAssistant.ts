@@ -1,5 +1,6 @@
 // @node: F2.5
 // @node: F11.8 (Phase 3A: buildLiveRequest uses the Context Engine)
+// @node: F13.1 (buildLiveRequest carries an optional `templateId`)
 // @node: F14.3 (buildLiveRequest carries an optional `measured` line)
 // @node: F14.2 (AssistantError carries retryAfterSeconds and limit)
 // Client-side AI assistant service. All calls to /api/assistant come from here.
@@ -150,6 +151,8 @@ export interface BuildLiveRequestOptions extends BuildAIRequestOptions {
   contentOf?: ((path: string) => string | undefined) | undefined;
   /** 3B-3: a short measured-numbers line for a visual finding (suggest_change only). Redacted; checked again by `validateAIRequest`. */
   measured?: string | undefined;
+  /** 3B-2: a fixed template id for a Design upgrade request (suggest_change, one path). */
+  templateId?: string | undefined;
 }
 
 export type LiveBuildResult = { ok: true; request: AIRequest; notes: string[] } | { ok: false; message: string };
@@ -189,6 +192,7 @@ export function buildLiveRequest(
     ...(c.skillId !== undefined ? { skillId: c.skillId } : {}),
     ...(c.connections !== undefined ? { connections: c.connections } : {}),
     ...(c.measured !== undefined ? { measured: c.measured } : {}),
+    ...(options.templateId !== undefined ? { templateId: options.templateId } : {}),
   };
   const v = validateAIRequest(req);
   if (!v.ok) return { ok: false, message: v.message };
