@@ -11,6 +11,10 @@ Implements `requirements.md` in this folder. Plan id `P3B2-LIBRARY-MAP`. Active 
 | 10 templates as plain data, applied by the AI, verified by the 3B-1 Visual Linter, undone automatically if anything gets worse | Your request |
 | PatchBay's own screens stay black and white; no animation | `build-phases.md` |
 | After a refresh the "Let the AI read code lines" tick stays off | Your note, 2026-11-29 |
+| Deep Audit gets the Repo Map and up to 2 recipes (tick required); `act` gets neither | Your update, 2026-11-29 |
+| Library as language-split JSON packs (`html`, `css`, `javascript`, `servers`, `python`), lazy-loaded in the browser, language lock and trigger rules, automatic validation test, 40 to 50 starter recipes, Python included | Your update, 2026-11-29 |
+| Python names in the map (top-level `def` and `class`, line patterns, no parser) | Your answer Q5 |
+| Answers Q1 to Q8 | `requirements.md` section 6 |
 | Spec folder `13-knowledge-library-repo-map-templates`, task ids `W1` to `W8`, nodes `F13.1` to `F13.8` | This spec |
 
 ## 2. Phase 3 compliance and lightweight-architecture audit
@@ -20,8 +24,8 @@ Implements `requirements.md` in this folder. Plan id `P3B2-LIBRARY-MAP`. Active 
 | Phase boundary | Only 3B-2 is built. No redesign of PatchBay, no Phase 4 styling. |
 | `AI_MODE=mock` works | Library lookup, the offline recipe fold, the Repo Map, and the template data all work in mock. The mock assistant ignores them and stays deterministic. A design upgrade item is skipped in mock (the same fixed reason as every AI item). |
 | 3-attempt cap | Unchanged. A design item uses the same AI stage. |
-| Free tier | No new service. Prompts get smaller per useful fact, not bigger: at most 2 recipes (600 characters each) and a map of at most 3,000 characters, inside the existing 12,000-character prompt cap. |
-| 4 GB RAM | Library and templates are about 60 KB of source text. The map reads at most 40 KB of each of at most 200 files, one file at a time, and keeps only short names. Nothing is cached beyond one call. |
+| Free tier | No new service. At most 2 recipes (600 characters each) and a map of at most 3,000 characters per request, inside the existing 12,000-character prompt cap. A Deep Audit window (at most 6 KiB) plus the map plus two recipes stays under the cap, so audit timeouts do not grow. |
+| 4 GB RAM | The browser loads only the packs for languages present in the opened project (about 6 to 20 KB of text per pack for the starter set); a larger library later stays lazy and capped (2 MiB in all). Templates are about 12 KB. The map reads at most 40 KB of each of at most 200 files, one file at a time, and keeps only short names. Nothing is cached beyond one call. |
 | No new dependency | Runtime dependencies stay `acorn`, `react`, `react-dom`, `zod`. |
 | No new storage key | Proved by the existing static test and a new one. |
 | Procedural: no code until "Go" | This is the spec only. |
@@ -30,96 +34,152 @@ Lightweight check (plain words): the library and the templates are **data**, not
 
 ## 3. The Knowledge Library
 
-### 3.1 Shape
+### 3.1 Shape: JSON packs, language lock, triggers
 
 ```
+src/skillbook/library/packs/
+  html.json  css.json  javascript.json  servers.json  python.json     (starter files; more can be dropped in)
+  index.ts                                                            (the pack list: name -> loader)
+```
+A pack file:
+```
+{ "pack": "python", "version": 1, "entries": [ LibraryEntry, ... ] }
+
 LibraryEntry
-  id         lib.<projectType>.<pattern>.<bug>
-  projectType 'static-page' | 'interactive-page' | 'small-server'
-  pattern    'layout' | 'text-and-colour' | 'page-structure' | 'startup-order' | 'code-mistakes'
-             | 'events' | 'data-and-storage' | 'safety' | 'secrets-and-input'
+  id         lib.<projectType>.<pattern>.<bug>        unique across all packs
+  projectType 'static-page' | 'interactive-page' | 'small-server' | 'python-app'
+  pattern    'layout' | 'text-and-colour' | 'page-structure' | 'startup-order' | 'code-mistakes' | 'events'
+             | 'data-and-storage' | 'safety' | 'secrets-and-input' | 'syntax-and-indentation'
+             | 'imports-and-types' | 'web-framework'
   bug        short plain name
   level      'basic' | 'intermediate'
   title      3..80 chars
-  signs      how to recognise it           (<= 200 chars)
-  fix        the recipe + tiny before/after (<= 420 chars)
-  check      how to test it worked          (<= 160 chars)
-  skillIds   scan skill ids (each must exist)   [] allowed
-  keywords   1..10
-  related    <= 3 library ids
-Library = { version: 1, entries: LibraryEntry[] }
+  signs      <= 200      how to recognise it
+  fix        <= 420      the recipe, at most one tiny before and after example
+  check      <= 160      how to test that it worked
+  languages  1..2 of 'html' | 'css' | 'javascript' | 'python'          <- the language lock
+  triggers   { skillIds: string[], keywords: string[], patterns: string[] }   at least one list non-empty
+  keywords   1..10       ranking and offline search
+  related    <= 3 ids
 ```
+The schema is a strict `zod` object (the same style as the playbook), kept in `librarySchema.ts`. `renderEntry(e)` gives the one text the AI and the screen use (`Title (project type, pattern). Signs: ... Fix: ... Check: ...`), at most 600 characters, cut on a sentence edge.
 
-`renderEntry(e)` gives the one text the AI and the screen use: `Title (project type, pattern). Signs: ... Fix: ... Check: ...`, at most 600 characters, cut on a sentence edge. Files: `src/skillbook/library/librarySchema.ts`, `library.ts` (data), `libraryLookup.ts`, `renderEntry.ts`, `index.ts`.
+**Pack and lock consistency** (checked by the validation test): each pack may only hold entries whose `languages` are inside its allowed set.
 
-### 3.2 The 28 entries (titles; the texts are written in W2)
+| Pack | Allowed `languages` in its entries |
+|---|---|
+| `html` | `html` |
+| `css` | `css`, `html` (layout findings point at the page) |
+| `javascript` | `javascript`, `html` (inline scripts) |
+| `servers` | `javascript`, `python` |
+| `python` | `python` |
 
-**Project type `static-page`** (plain HTML and CSS), 14 entries, 12 tied to scan skills
+A new pack file needs a row in `PACK_RULES` (in `libraryPacks.ts`, the one small code table: name, allowed languages, and the file languages that make the browser load it). Entries added to an existing pack need no code change.
 
-| # | Pattern | Id ending | Level | Tied skill |
-|---|---|---|---|---|
-| 1 | layout | `fixed-width-overflow` (a fixed pixel width makes the page scroll sideways) | basic | `scan.frontend.layout-overflow` |
-| 2 | layout | `missing-viewport-meta` (the phone shows a tiny desktop page) | basic | none |
-| 3 | layout | `image-too-wide` (a picture with no size limit pushes the page wider) | basic | `scan.frontend.media-unsized` |
-| 4 | layout | `overlapping-elements` (absolute positioning stacks things on each other) | intermediate | `scan.frontend.layout-overlap` |
-| 5 | layout | `fixed-height-clips-text` (a set height cuts the text off) | basic | none |
-| 6 | text-and-colour | `low-contrast-text` | basic | `scan.frontend.contrast` |
-| 7 | text-and-colour | `text-too-small` | basic | `scan.frontend.text-small` |
-| 8 | text-and-colour | `tap-target-too-small` | basic | `scan.frontend.tap-target` |
-| 9 | page-structure | `unclosed-tag` | basic | `scan.frontend.html-structure` |
-| 10 | page-structure | `duplicate-id` | basic | `scan.frontend.html-id-duplicate` |
-| 11 | page-structure | `image-missing-alt` | basic | `scan.frontend.img-alt` |
-| 12 | page-structure | `button-without-name` | basic | `scan.frontend.button-name` |
-| 13 | page-structure | `css-missing-brace` | basic | `scan.frontend.css-braces` |
-| 14 | page-structure | `link-new-tab-no-noopener` | basic | `scan.security.target-blank` |
+**Loading.** `packs/index.ts` has one loader per file: `html: () => import('./html.json')`, and so on. The browser calls `loadPacks(packsForPaths(paths))`, which fetches only the needed chunks (Vite splits each JSON into its own file) and keeps them in a module-level map. `packsForPaths`: `html` if any `.html/.htm`; `css` if any `.css` or any `.html`; `javascript` if any `.js .mjs .cjs .jsx .ts .tsx` or any `.html` with a script; `servers` if any `.js` family or `.py`; `python` if any `.py`. (`.html` alone loads `html`, `css`, and `javascript`, because pages hold styles and scripts; a project of only `.py` files loads `python` and `servers`.) The server (`liveAssistant`) loads every pack once, using static imports in `libraryServer.ts`, so the live engine can pick synchronously; this module is imported only by the live engine.
 
-**Project type `interactive-page`** (a page with JavaScript), 10 entries, 5 tied
+### 3.2 The 47 starter entries (titles; the texts are written in W2)
 
-| # | Pattern | Id ending | Level | Tied skill |
-|---|---|---|---|---|
-| 15 | startup-order | `script-runs-before-page` (the script looks for an element that is not there yet) | intermediate | none |
-| 16 | startup-order | `query-selector-returns-null` | basic | none |
-| 17 | code-mistakes | `syntax-mistake` (a missing bracket or quote) | basic | `scan.frontend.js-syntax`, `scan.frontend.balance` |
-| 18 | code-mistakes | `loose-equality-comparison` (`==` against `===`) | basic | none |
-| 19 | code-mistakes | `forgot-await` (a promise used as if it were the value) | intermediate | none |
-| 20 | events | `listener-never-removed` | intermediate | `scan.frontend.listener-cleanup` |
-| 21 | data-and-storage | `fetch-without-ok-check` | intermediate | `scan.api.fetch-no-ok-check` |
-| 22 | data-and-storage | `json-parse-crash` (reading saved text that is missing or broken) | intermediate | none |
-| 23 | safety | `innerhtml-with-user-text` | intermediate | `scan.security.dangerous-html` |
-| 24 | safety | `eval-on-text` | basic | `scan.security.eval` |
+**`html.json` (7)** `static-page`, language `html`
 
-**Project type `small-server`** (a basic Node server), 4 entries, 4 tied
+| Id ending | Level | Triggers |
+|---|---|---|
+| `page-structure.unclosed-tag` | basic | skill `scan.frontend.html-structure` |
+| `page-structure.duplicate-id` | basic | skill `scan.frontend.html-id-duplicate` |
+| `page-structure.image-missing-alt` | basic | skill `scan.frontend.img-alt` |
+| `page-structure.button-without-name` | basic | skill `scan.frontend.button-name` |
+| `page-structure.link-new-tab-no-noopener` | basic | skill `scan.security.target-blank` |
+| `layout.missing-viewport-meta` (the phone shows a tiny desktop page) | basic | keywords `viewport`, `mobile`, `tiny` |
+| `page-structure.input-without-label` (a form field with no label) | basic | keywords `label`, `form`, `input`; pattern `<input` |
 
-| # | Pattern | Id ending | Level | Tied skill |
-|---|---|---|---|---|
-| 25 | secrets-and-input | `hardcoded-secret` | basic | `scan.security.hardcoded-secret`, `scan.security.env-file` |
-| 26 | secrets-and-input | `input-not-validated` | intermediate | `scan.backend.input-validation` |
-| 27 | secrets-and-input | `sql-built-from-text` | intermediate | `scan.backend.sql-concat` |
-| 28 | secrets-and-input | `error-leaks-details` | basic | `scan.backend.error-leak` |
+**`css.json` (8)** `static-page`, languages `css` and `html`
 
-Totals: 28 entries; 21 tied to a skill, 7 found by words only (entries 2, 5, 15, 16, 18, 19, 22). Every visual skill of 3B-1 that has an objective recipe is tied (entries 1, 3, 4, 6, 7, 8). Skills left without an entry on purpose (they stay served by the playbook lesson cards): `html-attr-missing`, `css-possible-invalid`, `cors-wildcard`, `no-auth-limit`, `insecure-url`, `route-mismatch`, `text` of the AI-found bug.
+| Id ending | Level | Triggers |
+|---|---|---|
+| `layout.fixed-width-overflow` | basic | skill `scan.frontend.layout-overflow` |
+| `layout.image-too-wide` | basic | skill `scan.frontend.media-unsized` |
+| `layout.overlapping-elements` | intermediate | skill `scan.frontend.layout-overlap` |
+| `layout.fixed-height-clips-text` | basic | keywords `clipped`, `cut`, `height`; pattern `overflow:hidden` |
+| `text-and-colour.low-contrast-text` | basic | skill `scan.frontend.contrast` |
+| `text-and-colour.text-too-small` | basic | skill `scan.frontend.text-small` |
+| `text-and-colour.tap-target-too-small` | basic | skill `scan.frontend.tap-target` |
+| `page-structure.css-missing-brace` | basic | skill `scan.frontend.css-braces`, `scan.frontend.css-possible-invalid` |
 
-### 3.3 Writing rules (checked by tests)
-Plain English. `signs` starts with what you can see. `fix` has at most one before and one after line, in a short code example that contains none of `<data`, `</data`, a quote of 3 or more identical characters in a row, `[REDACTED`, or anything that `containsSecret` flags. A fix never starts with "always". The word "fixed" is not used as a promise. The entry says "usually" or "often" where the fix depends on the project.
+**`javascript.json` (12)** `interactive-page`, languages `javascript` (and `html` where scripts live in pages)
 
-### 3.4 Retrieval, offline and for the AI (`libraryLookup.ts`)
+| Id ending | Level | Triggers |
+|---|---|---|
+| `code-mistakes.syntax-mistake` | basic | skills `scan.frontend.js-syntax`, `scan.frontend.balance`; keywords `unexpected`, `syntaxerror` |
+| `startup-order.script-runs-before-page` | intermediate | keywords `null`, `loaded`; pattern `<script` |
+| `startup-order.query-selector-returns-null` | basic | patterns `querySelector(`, `getElementById(`; keywords `null` |
+| `code-mistakes.loose-equality-comparison` | basic | patterns ` == `, ` != ` |
+| `code-mistakes.forgot-await` | intermediate | patterns `fetch(`, `async `; keywords `promise` |
+| `events.listener-never-removed` | intermediate | skill `scan.frontend.listener-cleanup` |
+| `data-and-storage.fetch-without-ok-check` | intermediate | skill `scan.api.fetch-no-ok-check` |
+| `data-and-storage.json-parse-crash` | intermediate | patterns `JSON.parse(`, `localStorage`; keyword `json` |
+| `safety.innerhtml-with-user-text` | intermediate | skill `scan.security.dangerous-html`; pattern `innerHTML` |
+| `safety.eval-on-text` | basic | skill `scan.security.eval`; pattern `eval(` |
+| `code-mistakes.undefined-property-read` ("cannot read properties of undefined") | basic | keywords `undefined`, `cannot`, `properties` |
+| `code-mistakes.off-by-one-loop` | basic | patterns `<= arr.length`, `<= items.length`, `<= list.length`; keyword `off-by-one` |
+
+**`servers.json` (6)** `small-server`, languages `javascript` and `python` where marked
+
+| Id ending | Level | Languages | Triggers |
+|---|---|---|---|
+| `secrets-and-input.hardcoded-secret` | basic | javascript, python | skills `scan.security.hardcoded-secret`, `scan.security.env-file` |
+| `secrets-and-input.input-not-validated` | intermediate | javascript, python | skill `scan.backend.input-validation` |
+| `secrets-and-input.sql-built-from-text` | intermediate | javascript, python | skill `scan.backend.sql-concat` |
+| `secrets-and-input.error-leaks-details` | basic | javascript, python | skill `scan.backend.error-leak` |
+| `safety.cors-wildcard` | basic | javascript, python | skill `scan.security.cors-wildcard` |
+| `code-mistakes.route-never-answers` (a handler that forgets to reply, so the request hangs) | intermediate | javascript | patterns `app.get(`, `router.post(`; keywords `hangs`, `timeout`, `pending` |
+
+**`python.json` (14)** `python-app`, language `python`
+
+| Id ending | Level | Triggers |
+|---|---|---|
+| `syntax-and-indentation.missing-colon` | basic | patterns `SyntaxError`, `expected ':'`; keywords `colon` |
+| `syntax-and-indentation.indentation-error` | basic | patterns `IndentationError`, `unexpected indent`, `expected an indented block` |
+| `syntax-and-indentation.tabs-and-spaces-mixed` | basic | patterns `TabError`, `inconsistent use of tabs` |
+| `imports-and-types.module-not-found` | basic | patterns `ModuleNotFoundError`, `No module named` |
+| `imports-and-types.circular-import` | intermediate | patterns `circular import`, `partially initialized module` |
+| `imports-and-types.str-int-concat` | basic | patterns `can only concatenate str`, `unsupported operand type` |
+| `imports-and-types.none-attribute` | basic | patterns `'NoneType' object`, `NoneType`; keyword `none` |
+| `imports-and-types.keyerror-on-dict` | basic | patterns `KeyError`; keyword `keyerror` |
+| `imports-and-types.mutable-default-argument` | intermediate | patterns `=[])`, `={})`, `=[],`, `={},` |
+| `web-framework.flask-debug-in-production` | basic | patterns `debug=True`, `app.run(` |
+| `web-framework.flask-view-returns-nothing` | basic | patterns `@app.route(`, `view function did not return a valid response` |
+| `web-framework.fastapi-body-needs-model` | intermediate | patterns `@app.post(`, `422`, `Unprocessable`; keyword `fastapi` |
+| `web-framework.fastapi-blocking-call-in-async` | intermediate | patterns `async def`, `time.sleep(`, `requests.get(` |
+| `secrets-and-input.python-sql-format-string` | intermediate | patterns `execute(f"`, `execute("%`, `.format(`; skill `scan.backend.sql-concat` |
+
+Totals: html 7, css 8, javascript 12, servers 6, python 14 = **47** (inside the 40 to 50 target). 17 are tied to a scan skill; the other 30 are found by keywords or literal patterns. Skills left without an entry on purpose (they stay served by the playbook lesson cards): `html-attr-missing`, `route-mismatch`, `no-auth-limit`, `insecure-url`, and the AI-found-bug skill.
+
+### 3.3 Writing rules (checked by the validation test)
+Plain English. `signs` starts with what you can see or the error text. `fix` has at most one before and one after line, in a short example that contains none of `<data`, `</data`, `[REDACTED`, or anything `containsSecret` flags. A fix never starts with "always". The word "fixed" is not used as a promise. The entry says "usually" or "often" where the fix depends on the project. Python examples use 4-space indentation and never contain a tab.
+
+### 3.4 Retrieval (`libraryLookup.ts`)
 
 ```
-pickEntries({ skillId?, instruction, paths }) -> LibraryEntry[]   // 0..2, deterministic
-  type = guessType(skillId, paths)                // may be undefined
-  A = entriesForSkill(skillId)                    // exact tie, sorted by id
-  B = entries of `type` ranked by number of question words in keywords/title, then id
-  C = any entries ranked the same way
-  result = unique(A ++ B ++ C)[0..2], dropping B and C entries that score 0
+pickEntries({ skillId?, instruction, paths, windowText? }) -> LibraryEntry[]    // 0..2, deterministic
+  langs = set of languageOfPath(p) for p in paths            // empty -> return []   (fail closed)
+  for each loaded entry e with e.languages ∩ langs != ∅:      // the language lock
+      score = 100 if skillId in e.triggers.skillIds
+            + 10 per e.triggers.patterns text found in (instruction + "\n" + windowText)
+            + 3  per e.triggers.keywords word among questionWords(instruction)
+      keep if score > 0
+  sort by score desc, then id asc; take 2
 ```
-`guessType` (pure): path extension `.html .htm .css` gives `static-page`; skill ids `scan.backend.*`, `scan.api.*` give `small-server`; `scan.security.*` gives `small-server` when the path is a server-style path (under `server/`, `api/`, `routes/`, or a file name containing `server`) and `interactive-page` otherwise; other `.js .mjs .jsx .ts .tsx` paths give `interactive-page`; else `undefined`. Question words come from the same `questionWords` function the card picker uses (imported, not copied).
+Pattern search is `String.prototype.includes` on text capped at 8 KiB (the question is at most 2,000 characters and the window at most 6 KiB). `questionWords` is imported from `cardPicker.ts`. The project-type guess of the first draft is dropped: the lock and triggers are stricter and simpler.
+
+For the **false-match matrix** test: for every entry and for each of the four file languages, a request with an on-topic question and a path of that language is built; the entry may match **only** when the language is in its lock. A second matrix feeds each entry's own patterns inside a file of every other language and expects no match.
 
 ### 3.5 Wiring
-- **Offline:** `FindingDetail.tsx` gains a `<Fold title="Known recipe (no AI)">` that renders `renderEntry` pieces as text. File: `src/components/LibraryRecipe.tsx`.
-- **Server (AI Chat and crew):** `liveAssistant.ts` calls `pickEntries` next to `pickCards` (not for `audit` and `act`) and passes the result to `buildPrompt`. `buildPrompt` renders `LIBRARY:\n<data name="library">\n[id] text\n</data>` after `CARDS`, applies `neutral()`, and adds the one extra rule sentence to `SYSTEM_TEXT` (a test pins the exact new `SYSTEM_TEXT`).
+- **Offline:** `FindingDetail.tsx` renders `LibraryRecipe`, which calls `useLibraryPacks(paths)` (a small hook with a module cache) and then `entriesForSkillAndPath(skillId, path)`.
+- **Server (AI Chat, crew, Deep Audit):** `liveAssistant.ts` calls `pickEntries({ skillId: request.skillId, instruction, paths: request.selectedPaths, windowText: join of sourceContext contents })` for `explain`, `review_finding`, `suggest_change`, and `audit` (not `act`), then passes the result to `buildPrompt`. `buildPrompt` renders `LIBRARY:\n<data name="library">\n[id] text\n</data>` after `CARDS`, applies `neutral()`, and adds the rule sentence to `SYSTEM_TEXT` (a test pins the new text).
+- **Consent for audit:** `buildAuditRequest` already needs the content, and the audit starts only with the tick; the pick uses the window text the request already carries. No new consent path is added, and a test proves that an audit request without sent code lines (no `sourceContext`) gets no recipe from a code pattern and no map.
 - Cut order (`buildPrompt`): snippets (largest first), second library entry, second card, repo map lines from the end, refuse.
 - **Mock:** `mockAssistant.ts` is not changed. A test compares mock output with and without the library module present.
-- The crew's AI stage (`crewAiStage.ts`) is not changed for recipes: it already sends `skillId`.
+- The crew's AI stage (`crewAiStage.ts`) is not changed for recipes: it already sends `skillId` and `selectedPaths`.
 
 ## 4. The Repo Map ("Capsule")
 
@@ -131,6 +191,7 @@ Aider's repo map lists, for each file, the most important names, so the model se
 - JavaScript family: `maskJs(src)` (existing, from `sourceScan.ts`) blanks comments and string contents. On the masked text, anchored patterns run once each with a global scan (linear time, no nested quantifiers; each pattern is tested on a 100 KB minified single-line fixture): `\bfunction\s*\*?\s*([A-Za-z_$][\w$]*)`, `\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|\(|[A-Za-z_$][\w$]*\s*=>)`, `\bclass\s+([A-Za-z_$][\w$]*)`. In `.jsx` and `.tsx` files names starting with a capital letter are listed first (components). First 8 distinct names in order of appearance; a name longer than 40 characters is dropped.
 - HTML: `<title>` text (letters, digits, spaces, `-:.,&'` only, at most 60), the first 6 `id="..."` values that match `[A-Za-z][\w-]{0,39}`, counts of `<script` and `<link ... stylesheet`. Reads from the text with simple anchored patterns on a comment-masked copy.
 - CSS: rule count (a count of `{` outside comments, capped at 999) and the first 6 `.class` names.
+- Python (`.py`): `maskPy` (existing, from `sourceScanPy.ts`) blanks comments and triple-quoted strings; then one line pattern runs on lines that start in column 0: `^(?:async[ \t]+)?def[ \t]+([A-Za-z_][A-Za-z0-9_]*)` and `^class[ \t]+([A-Za-z_][A-Za-z0-9_]*)`. Methods, nested functions, and decorators are not listed. A name starting with an underscore is listed after the others. First 8 distinct names.
 - Everything else: nothing.
 - A name is kept only if `[A-Za-z0-9_$.-]+` and not `containsSecret`.
 
@@ -150,7 +211,7 @@ README.md [documentation]
 - The label word is the first of the file's existing labels from the understanding result (`frontend`, `backend`, `shared`, `api_data`, `assets`, `configuration`, `tests`, `documentation`, `infrastructure`, `unknown`); a file with no result shows `unknown`.
 - Targets are edge `targetPath`s (imports, loads), at most 4 per line, then `+N`. Routes and calls come from `defines_route` and `calls_api` edges (`target` is already an address, never a value). `calls_external` shows only the host word, not the full address. `reads_config` shows the variable **name** only. Names use the reader.
 - Order: focus files, their one-hop neighbours, entry pages (`.html`), files by edge count (high to low), then path order. Lines are added until `maxChars` or `maxFiles` is reached; the remainder becomes `... and N more files`.
-- A file that is not loaded gets its line with `unread`. Python files get imports and routes from edges, no names.
+- A file that is not loaded gets its line with `unread`. Python files get imports and routes from edges and their top-level `def` and `class` names.
 - Pure; no clock, no randomness. Determinism test: shuffled input gives identical text.
 - Safety: the final text is checked with `containsSecret`; on a hit, nothing is built and `note` says "The outline was not made because it looked like it contained a secret."
 
@@ -158,7 +219,8 @@ README.md [documentation]
 - `contextEngine.ts` `ContextInput` gains `repoMap?: { build: () => RepoMapResult } | undefined`, a lazy builder supplied by the caller; `buildContext` calls it **only when `includeContent` is true and there is a snapshot file**, and puts the text in `BuiltContext.repoMap` and a note in `notes`. The caller (`useAssistant.ts`, the one place that already passes `edges`) supplies the builder from `understanding.result` and the practice-copy `contentOf`.
 - `aiAssistant.ts` `buildLiveRequest` copies `repoMap` into the request (never into `mock` requests? it copies in both; mock validation accepts it).
 - `contracts.ts`: `AIRequestSchema` + `repoMap: z.string().min(1).max(3200).optional()` and `templateId` (section 6). `aiValidate.ts`: task rule, prefix rule, `containsSecret`, and no `<data` text.
-- `promptBuilder.ts`: block `REPO MAP:\n<data name="repomap">\n...\n</data>` after `CONNECTIONS` (before `SNIPPETS`). Cut by whole lines from the end (never below the first line and the focus lines).
+- `promptBuilder.ts`: block `REPO MAP:\n<data name="repomap">\n...\n</data>` after `CONNECTIONS` (before `SNIPPETS`), for `explain`, `review_finding`, `suggest_change`, and `audit`.
+- **Deep Audit:** `crewAuditStage.ts` builds the prebuilt request with `buildAuditRequest`; the stage gets a `repoMapFor(path)` function from the controller (built from the same understanding result and practice copy, focus = the chunk's file) and passes it to `buildAuditRequest`, which adds it to the request before `validateAIRequest`. The stage adds a map only when the run's code-lines consent is on (it always is when an audit runs; a test proves it). The audit instruction sentences do not change. Cut by whole lines from the end (never below the first line and the focus lines).
 - `aiCache.ts`: `repoMap=<fingerprint>` added to the key only when present (same pattern as `measured`).
 - The crew's AI stage gets the map for free because it goes through the same `assistant.send` with `includeContent: true`.
 - The notes shown to the user: "A short outline of the project (N files, M characters) was included." or "No outline was included: <fixed reason>."
@@ -243,13 +305,15 @@ Rules appended to the answer kinds for a template request: add or replace **one*
 | File | Purpose |
 |---|---|
 | `src/config/knowledgeLimits.ts` | All 3B-2 numbers (R10). |
-| `src/skillbook/library/librarySchema.ts`, `library.ts`, `libraryLookup.ts`, `renderEntry.ts`, `index.ts` | Library data, schema, lookup, rendering. |
+| `src/skillbook/library/librarySchema.ts`, `libraryPacks.ts` (pack rules, `languageOfPath`, `packsForPaths`), `loadPacks.ts` (lazy client loader and cache), `libraryServer.ts` (static imports for the server), `libraryLookup.ts`, `renderEntry.ts`, `index.ts` | Schema, pack rules, lazy loading, lookup, rendering. |
+| `src/skillbook/library/packs/html.json`, `css.json`, `javascript.json`, `servers.json`, `python.json`, `index.ts` | The 47 starter recipes as JSON, and the loader list. |
+| `src/hooks/useLibraryPacks.ts` | Loads the packs that the opened project needs, for the offline fold. |
 | `src/skillbook/templates/templateSchema.ts`, `templates.ts`, `templateCss.ts`, `fonts.ts`, `index.ts` | Template data, schema, CSS builder, font table. |
 | `src/engine/repoMap/readNames.ts`, `buildRepoMap.ts`, `index.ts` | Name reader and map builder. |
 | `src/engine/designTarget.ts` | Target file rule for the design item (pure). |
 | `src/components/LibraryRecipe.tsx` | The offline "Known recipe (no AI)" fold. |
 | `src/components/DesignUpgradePick.tsx` | The select and the hex-text line in the Run panel. |
-| Tests | `tests/libraryData.test.ts`, `libraryLookup.test.ts`, `libraryPrompt.test.ts`, `libraryRecipeUi.test.tsx`, `readNames.test.ts`, `repoMap.test.ts`, `repoMapSamples.test.ts`, `repoMapPrompt.test.ts`, `templateData.test.ts`, `templateContrast.test.ts`, `templateCss.test.ts`, `designTarget.test.ts`, `designQueue.test.ts`, `designRun.test.ts`, `knowledgePrivacy.test.ts`, `knowledgeStatic.test.ts`, `knowledgeHostile.test.ts`, `phase3b2Gate.test.ts`, plus helpers `tests/helpers/knowledgeFixtures.ts`. |
+| Tests | `tests/libraryValidation.test.ts` (every pack, with bad-fixture proofs), `libraryStarter.test.ts` (starter counts), `libraryLock.test.ts` (language lock and false-match matrices), `libraryLoad.test.ts` (lazy loading), `libraryLookup.test.ts`, `libraryPrompt.test.ts`, `libraryRecipeUi.test.tsx`, `readNames.test.ts`, `repoMap.test.ts`, `repoMapSamples.test.ts`, `repoMapPrompt.test.ts`, `templateData.test.ts`, `templateContrast.test.ts`, `templateCss.test.ts`, `designTarget.test.ts`, `designQueue.test.ts`, `designRun.test.ts`, `knowledgePrivacy.test.ts`, `knowledgeStatic.test.ts`, `knowledgeHostile.test.ts`, `phase3b2Gate.test.ts`, plus helpers `tests/helpers/knowledgeFixtures.ts`. |
 | `PHASE_3B2_REPORT.md` | The report. |
 
 ### 7.2 Modified (listed so nothing is a surprise)
@@ -261,7 +325,9 @@ Rules appended to the answer kinds for a template request: add or replace **one*
 | `src/engine/aiAssistant.ts` | `buildLiveRequest` carries `repoMap` and `templateId`. |
 | `src/engine/aiCache.ts` | Key parts for `repoMap` and `templateId`, only when present. |
 | `src/hooks/useAssistant.ts` | Supplies the map builder (from the understanding result and the practice copy). `SendInput.templateId` for queue-owned sends. |
-| `src/engine/live/liveAssistant.ts` | Calls `pickEntries` and the template lookup. |
+| `src/engine/live/liveAssistant.ts` | Calls `pickEntries` (including for `audit`) and the template lookup. |
+| `src/engine/audit/auditRequest.ts`, `src/hooks/crewAuditStage.ts`, `src/hooks/useCrewRun.ts` | The audit request carries the Repo Map for its file (consent on). |
+| `src/engine/sourceScanPy.ts` | Only read (`maskPy`); exported already. |
 | `src/engine/live/promptBuilder.ts` | `LIBRARY`, `REPO MAP`, `TEMPLATE` blocks; rule sentences; new cut order. |
 | `src/engine/live/answerParser.ts` | No behaviour change expected; edit only if a `patch` window rule needs the template window (confirm in W7). |
 | `src/skillbook/scanSkills.ts`, `playbook.ts` | The `scan.frontend.design-upgrade` skill and one lesson card. |
@@ -310,7 +376,7 @@ Headless Chromium, real `api/assistant` and `api/repo` handlers, scripted fake p
 10. A refresh with a design item in the bookmark offers Resume run; a hand-edited bad design id is refused.
 
 ## 11. Mutation checks (each must be killed by a test)
-Library: M1 an entry count of 27 or 31 passes; M2 `entriesForSkill` returns another skill's entry; M3 `pickEntries` returns 3; M4 order of A, B, C swapped; M5 `renderEntry` skips the cut; M6 `<data` allowed in a fix. Prompt: M7 `LIBRARY` block sent for `audit`; M8 for `act`; M9 `neutral()` missing on library text; M10 cut order changed; M11 `SYSTEM_TEXT` rule sentence removed. Map: M12 comment names are read (mask removed); M13 string contents read as names; M14 more than 8 names; M15 `maxChars` ignored; M16 map built without consent; M17 a not-loaded file read; M18 `containsSecret` on the final text removed; M19 order not deterministic; M20 `reads_config` shows a value; M21 python names read; M22 cache key without `repoMap`. Templates: M23 contrast rule threshold lowered to 4; M24 gradient mid-point skipped; M25 button `minHeightPx` 40 allowed; M26 `templateCss` allows `url(`; M27 a template id not in the list accepted by the validator or the bookmark. Design item: M28 not last in the queue; M29 not counted in the 15 AI items; M30 kept when one width has more problems; M31 kept when it was not measured; M32 skipped-in-mock check removed; M33 not removed by Undo this run; M34 `templateId` accepted for `explain`. Target: at least 34 of 34 killed. As in 3B-1 and 3B-3, a surviving mutant gets a new test or the redundant code is removed.
+Library: M1 a starter count of 39 or 51 passes the count test; M2 the language lock is skipped (a Python entry matches an `.html` path); M3 `pickEntries` returns 3; M4 score order changed (keyword beats skill tie); M5 `renderEntry` skips the cut; M6 `<data` allowed in a fix; M1b a duplicate id across two packs passes validation; M1c a duplicate entry with a new id passes; M1d an unknown skill id passes; M1e a pack loaded for an absent language (lazy loading broken); M1f a pattern treated as a regular expression. Prompt: M7 `LIBRARY` block missing for `audit`; M8 `LIBRARY` or map sent for `act`; M9 `neutral()` missing on library text; M10 cut order changed; M11 `SYSTEM_TEXT` rule sentence removed. Map: M12 comment names are read (mask removed); M13 string contents read as names; M14 more than 8 names; M14b a Python method or nested function listed; M14c a Python name inside a triple-quoted string listed; M14d the map added to an audit request without consent; M15 `maxChars` ignored; M16 map built without consent; M17 a not-loaded file read; M18 `containsSecret` on the final text removed; M19 order not deterministic; M20 `reads_config` shows a value; M21 python names read; M22 cache key without `repoMap`. Templates: M23 contrast rule threshold lowered to 4; M24 gradient mid-point skipped; M25 button `minHeightPx` 40 allowed; M26 `templateCss` allows `url(`; M27 a template id not in the list accepted by the validator or the bookmark. Design item: M28 not last in the queue; M29 not counted in the 15 AI items; M30 kept when one width has more problems; M31 kept when it was not measured; M32 skipped-in-mock check removed; M33 not removed by Undo this run; M34 `templateId` accepted for `explain`. Target: every mutant killed (about 41 rows). As in 3B-1 and 3B-3, a surviving mutant gets a new test or the redundant code is removed.
 
 ## 12. Failure handling
 | Case | Result |

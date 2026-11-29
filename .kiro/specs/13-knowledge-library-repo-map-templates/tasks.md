@@ -2,7 +2,7 @@
 
 Implements `design.md` for `requirements.md`, both in this folder. All tasks use `plan_id: P3B2-LIBRARY-MAP` and the F13 nodes in `traceability/PLAN.md`. Active product phase: **Phase 3, Sub-phase 3B-2** (PatchBay's own screens stay black-and-white wireframe, no animation, `AI_MODE=mock` stays the default).
 
-**Status: waiting for your batch "Go" for all of 3B-2 (W1 to W8, in order).** Nothing is built before that. A "Go" covers only this plan and scope, not Phase 4.
+**Status: batch "Go" for all of 3B-2 (W1 to W8, in order) was given by you on 2026-11-29, after the spec update of the same day.** It covers only this plan and scope, not Phase 4. It also covers the full verification (tests, typecheck, build, `npm audit`, real-browser run, mutation checks, independent review), `PHASE_3B2_REPORT.md`, and opening one pull request for you to review and merge. I do not merge it.
 
 Task ids are **W1 to W8**. (The plan said "R1 to R7", but requirements are already numbered R1 to R13 in this spec, so the letter R would be confusing. W is not used by T, M, S, B, C, D, E, P, J, K, L, V, or A.)
 
@@ -36,17 +36,17 @@ Rules for every task:
 
 ## Branch and commits
 
-Spec on `spec/13-knowledge-library-repo-map-templates` (from `main` after pull request #8 merged). Code on `feat/3b-2-library-map` from the spec branch, **one commit per task**, a pull request after W8.
+Spec on `spec/13-knowledge-library-repo-map-templates` (from `main` after pull request #8 merged; updated and pushed before the first code commit). Code on `feat/3b-2-library-map` from the spec branch, **one commit per task**, a pull request after W8.
 
 ## Task index
 
 | # | Node | Goal | Depends on |
 |---|---|---|---|
 | W1 | F13.1 | Limits file; contract fields `repoMap` and `templateId`; validators; cache key; baseline counts | 3B-3 |
-| W2 | F13.2 | The 28-entry library: schema, data, rendering, offline lookup | W1 |
-| W3 | F13.3 | Library in AI requests (server) and the "Known recipe (no AI)" fold | W2 |
-| W4 | F13.4 | Name reader and Repo Map builder (pure) and the sample size test | W1 |
-| W5 | F13.5 | Repo Map in AI requests: context engine, prompt block, consent, notes | W1, W4 |
+| W2 | F13.2 | The library: JSON packs (47 starter recipes, Python included), schema, language lock, triggers, lazy loader, validation test, lookup | W1 |
+| W3 | F13.3 | Library in AI requests (server, including Deep Audit) and the "Known recipe (no AI)" fold | W2 |
+| W4 | F13.4 | Name reader (JavaScript, Python, HTML, CSS) and Repo Map builder (pure) and the sample size test | W1 |
+| W5 | F13.5 | Repo Map in AI requests (including Deep Audit): context engine, prompt block, consent, notes | W1, W4 |
 | W6 | F13.6 | The 10 templates: schema, data, CSS builder, contrast tests | W1 |
 | W7 | F13.7 | Design upgrade item in the crew run: target, queue, request, keep-or-undo, bookmark, Run panel | W3, W5, W6 |
 | W8 | F13.8 | Privacy, static, hostile, and exit-gate tests; mutation checks; browser run; review; README, PLAN, report | W1 to W7 |
@@ -58,28 +58,28 @@ Spec on `spec/13-knowledge-library-repo-map-templates` (from `main` after pull r
 - **verify:** `npm run typecheck && npx vitest run tests/knowledgeLimits.test.ts tests/contracts.test.ts tests/aiContracts.test.ts tests/aiValidate.test.ts tests/aiCache.test.ts tests/aiStatic.test.ts`
 
 ## W2: The Knowledge Library (F13.2)
-- **Scope:** `librarySchema.ts`, `library.ts` (28 entries, design 3.2), `renderEntry.ts`, `libraryLookup.ts`, `index.ts`; re-export from `src/skillbook/index.ts`. Write all texts in plain English under the rules of design 3.3. Keep the entry texts in the data file only.
-- **Files:** `src/skillbook/library/*`, `src/skillbook/index.ts`, `tests/libraryData.test.ts`, `tests/libraryLookup.test.ts`, `tests/helpers/knowledgeFixtures.ts`.
-- **Done when:** exactly 28 entries, 21 tied and 7 not; every `skillIds` entry exists in the skill-book; unique ids; `related` ids exist; no entry over 600 characters when rendered; no `<data` text; no secret-looking text; `pickEntries` is deterministic, returns at most 2, and ranks A before B before C.
-- **verify:** `npm run typecheck && npx vitest run tests/libraryData.test.ts tests/libraryLookup.test.ts tests/scanSkills.test.ts tests/lessons.test.ts`
+- **Scope:** `librarySchema.ts`, `libraryPacks.ts`, `loadPacks.ts`, `libraryServer.ts`, `renderEntry.ts`, `libraryLookup.ts`, `index.ts`; the five JSON packs with the **47 starter entries** of design 3.2 (written in plain English under design 3.3); `useLibraryPacks.ts`; re-export from `src/skillbook/index.ts`. Keep entry texts in the JSON files only.
+- **Files:** `src/skillbook/library/*` (including `packs/*.json` and `packs/index.ts`), `src/hooks/useLibraryPacks.ts`, `src/skillbook/index.ts`, `tests/libraryValidation.test.ts`, `tests/libraryStarter.test.ts`, `tests/libraryLock.test.ts`, `tests/libraryLoad.test.ts`, `tests/libraryLookup.test.ts`, `tests/helpers/knowledgeFixtures.ts`.
+- **Done when:** the validation test passes for every pack and fails on each bad fixture it is given; 40 to 50 starter entries (47) with a Python pack of at least 12 (14); unique ids across packs; no duplicates; every skill id exists; every entry renders in at most 600 characters; no `<data` text; no secret-looking text; the language lock holds in both false-match matrices; lazy loading requests only the packs a project needs; `pickEntries` is deterministic, returns at most 2, and fails closed with no path.
+- **verify:** `npm run typecheck && npx vitest run tests/libraryValidation.test.ts tests/libraryStarter.test.ts tests/libraryLock.test.ts tests/libraryLoad.test.ts tests/libraryLookup.test.ts tests/scanSkills.test.ts tests/lessons.test.ts`
 
 ## W3: Library in AI requests and the offline fold (F13.3)
-- **Scope:** `liveAssistant.ts` calls `pickEntries` for `explain`, `review_finding`, and `suggest_change` only. `promptBuilder.ts` gets the `LIBRARY` block, the rule sentence, and the new cut step. `LibraryRecipe.tsx` and its mount in `FindingDetail.tsx`. Mock assistant unchanged.
+- **Scope:** `liveAssistant.ts` calls `pickEntries` (language lock, triggers, window text) for `explain`, `review_finding`, `suggest_change`, **and `audit`**, never `act`. `promptBuilder.ts` gets the `LIBRARY` block, the rule sentence, and the new cut step. `LibraryRecipe.tsx` and its mount in `FindingDetail.tsx`. Mock assistant unchanged.
 - **Files:** `src/engine/live/liveAssistant.ts`, `src/engine/live/promptBuilder.ts`, `src/components/LibraryRecipe.tsx`, `src/components/FindingDetail.tsx`, `tests/libraryPrompt.test.ts`, `tests/libraryRecipeUi.test.tsx`, `tests/promptBuilder.test.ts`, `tests/liveAssistant.test.ts`, `tests/mockAssistant.test.ts`.
-- **Done when:** a tied finding's request has a `LIBRARY` block in the prompt; `audit` and `act` requests have none; the browser request holds no recipe text; the cut order works (a test with an oversized prompt drops the second entry before the second card); the mock answer is identical with and without the library; the fold shows for a tied finding, not for an untied one, and a request is never sent by it.
+- **Done when:** a tied finding's request has a `LIBRARY` block in the prompt; an `audit` request gets one when its code window matches a trigger pattern of an entry in the file's language; `act` requests have none; an audit request without code lines gets none; the browser request holds no recipe text; the cut order works (a test with an oversized prompt drops the second entry before the second card); the mock answer is identical with and without the library; the fold shows for a tied finding, not for an untied one, and a request is never sent by it.
 - **verify:** `npm run typecheck && npx vitest run tests/libraryPrompt.test.ts tests/libraryRecipeUi.test.tsx tests/promptBuilder.test.ts tests/liveAssistant.test.ts tests/mockAssistant.test.ts tests/aiInjection.test.ts tests/aiStatic.test.ts`
 
 ## W4: Name reader and Repo Map builder (F13.4)
 - **Scope:** `readNames.ts` and `buildRepoMap.ts` (design 4.2, 4.3), pure. Uses `maskJs` from `sourceScan.ts` (read only). The sample size test of design 4.5.
 - **Files:** `src/engine/repoMap/*`, `tests/readNames.test.ts`, `tests/repoMap.test.ts`, `tests/repoMapSamples.test.ts`, `tests/knowledgeHostile.test.ts` (map part), `tests/helpers/knowledgeFixtures.ts`.
-- **Done when:** names come only from masked code (a name in a comment or a string is not listed); at most 8 names; deterministic under shuffled input; both caps hold; a 100 KB minified one-line file is read in well under a second (a time guard, not a benchmark claim); a secret-looking name is dropped; not-loaded files say `unread`; python gets no names; the three bundled samples meet the size rule.
+- **Done when:** names come only from masked code (a name in a comment, a string, or a Python triple-quoted string is not listed); Python lists only top-level `def`, `async def`, and `class` names; at most 8 names; deterministic under shuffled input; both caps hold; a 100 KB minified one-line file is read in well under a second (a time guard, not a benchmark claim); a secret-looking name is dropped; not-loaded files say `unread`; python gets its top-level names; the three bundled samples meet the size rule.
 - **verify:** `npm run typecheck && npx vitest run tests/readNames.test.ts tests/repoMap.test.ts tests/repoMapSamples.test.ts tests/knowledgeHostile.test.ts tests/connectionMap.test.ts`
 
 ## W5: Repo Map in AI requests (F13.5)
 - **Scope:** lazy builder in `contextEngine.ts`; supplied by `useAssistant.ts`; `REPO MAP` block and line-wise cut in `promptBuilder.ts`; notes in the UI text. Only with the code-lines tick on.
-- **Files:** `src/engine/contextEngine.ts`, `src/hooks/useAssistant.ts`, `src/engine/live/promptBuilder.ts`, `src/engine/aiAssistant.ts`, `tests/repoMapPrompt.test.ts`, `tests/contextEngine.test.ts`, `tests/promptBuilder.test.ts`, `tests/useAssistant.test.ts`.
-- **Done when:** with the tick off, no map and the note says why; with the tick on and a scan, the request carries a map built from the **practice copy** (an approved change that renames a function changes the map); no scan gives no map and a fixed note; a prompt that is too large loses map lines from the end but keeps the first line and the focus lines; `neutral()` is applied; the crew AI stage requests carry the map too.
-- **verify:** `npm run typecheck && npx vitest run tests/repoMapPrompt.test.ts tests/contextEngine.test.ts tests/promptBuilder.test.ts tests/useAssistant.test.ts tests/crewAiStage.test.ts tests/aiPrivacy.test.ts`
+- **Files:** `src/engine/contextEngine.ts`, `src/hooks/useAssistant.ts`, `src/engine/live/promptBuilder.ts`, `src/engine/aiAssistant.ts`, `src/engine/audit/auditRequest.ts`, `src/hooks/crewAuditStage.ts`, `src/hooks/useCrewRun.ts`, `tests/auditRequest.test.ts`, `tests/crewAudit.test.ts`, `tests/repoMapPrompt.test.ts`, `tests/contextEngine.test.ts`, `tests/promptBuilder.test.ts`, `tests/useAssistant.test.ts`.
+- **Done when:** with the tick off, no map and the note says why (a Deep Audit never runs without the tick; a test proves no audit request carries a map without consent); with the tick on and a scan, the request carries a map built from the **practice copy** (an approved change that renames a function changes the map); no scan gives no map and a fixed note; a prompt that is too large loses map lines from the end but keeps the first line and the focus lines; `neutral()` is applied; the crew AI stage requests and each Deep Audit chunk request carry a map built with that chunk's file as the focus file.
+- **verify:** `npm run typecheck && npx vitest run tests/repoMapPrompt.test.ts tests/contextEngine.test.ts tests/promptBuilder.test.ts tests/useAssistant.test.ts tests/crewAiStage.test.ts tests/auditRequest.test.ts tests/crewAudit.test.ts tests/aiPrivacy.test.ts`
 
 ## W6: The 10 templates (F13.6)
 - **Scope:** `templateSchema.ts`, `templates.ts` (design 5.1), `fonts.ts`, `templateCss.ts`, `index.ts`. Fill `surface`, `muted`, `accent`, `border`, radius, spacing, layout, and `notes` for each template. Adjust a value only to make a rule pass.
@@ -94,10 +94,10 @@ Spec on `spec/13-knowledge-library-repo-map-templates` (from `main` after pull r
 - **verify:** `npm run typecheck && npx vitest run tests/designTarget.test.ts tests/designQueue.test.ts tests/designRun.test.ts tests/crewQueue.test.ts tests/runVerify.test.ts tests/runStorage.test.ts tests/crewRunUi.test.tsx tests/crewRun.test.ts tests/crewAiStage.test.ts tests/runUndo.test.ts tests/scanSkills.test.ts tests/lessons.test.ts`
 
 ## W8: Privacy, static, hostile, and gate tests; mutation checks; browser run; review; docs; report (F13.8)
-- **Scope:** `knowledgePrivacy.test.ts`, `knowledgeStatic.test.ts`, `knowledgeHostile.test.ts` (complete), `phase3b2Gate.test.ts`. Then the 34 mutation checks (design 11) with a throw-away script outside the repo (as in 3B-3), the real-browser run (design 10) with the scripted fake providers, and an independent review (`semantic_reviewer`). Fix what they find (each fix with a regression test). Then `README.md`, the "F13 as built" notes in `traceability/PLAN.md`, and `PHASE_3B2_REPORT.md` (plain English, real numbers, Unverified items, decisions for you).
+- **Scope:** `knowledgePrivacy.test.ts`, `knowledgeStatic.test.ts`, `knowledgeHostile.test.ts` (complete), `phase3b2Gate.test.ts`. Then the mutation checks (design 11, about 41 rows) with a throw-away script outside the repo (as in 3B-3), the real-browser run (design 10) with the scripted fake providers, and an independent review (`semantic_reviewer`). Fix what they find (each fix with a regression test). Then `README.md` (with a "How to add recipes" guide), the "F13 as built" notes in `traceability/PLAN.md`, and `PHASE_3B2_REPORT.md` (plain English, real numbers, Unverified items, decisions for you).
 - **Files:** the four test files above, `tests/helpers/knowledgeFixtures.ts`, `README.md`, `traceability/PLAN.md`, `PHASE_3B2_REPORT.md`. Review fixes may touch any file already in scope of W1 to W7.
 - **Done when:** the gate in requirements section 5 holds with real command output.
 - **verify:** `npm run typecheck && npx vitest run && npm run build && npm audit`
 
 ## Exit gate summary (copied from requirements section 5, for the report)
-1. Earlier tests pass again. 2. Schema and contrast tests pass. 3. Library reaches the right requests only; mock unchanged. 4. Map is capped, deterministic, follows the practice copy, needs consent, holds no source lines or values. 5. Design item is last, measured, kept only if nothing gets worse, undone otherwise, removed by Undo this run. 6. Privacy and static tests pass. 7. Browser run, mutation checks, and review are done. 8. `PHASE_3B2_REPORT.md` exists.
+1. Earlier tests pass again. 2. Schema and contrast tests pass. 3. Library reaches the right requests only (not `act`); the language lock holds; only needed packs load; mock unchanged. 4. Map is capped, deterministic, follows the practice copy, needs consent, holds no source lines or values. 5. Design item is last, measured, kept only if nothing gets worse, undone otherwise, removed by Undo this run. 6. Privacy and static tests pass. 7. Browser run, mutation checks, and review are done. 8. `PHASE_3B2_REPORT.md` exists.
