@@ -24,9 +24,9 @@ describe('pickEntries', () => {
     expect(SCORE.skill).toBeGreaterThan(SCORE.pattern);
     expect(SCORE.pattern).toBeGreaterThan(SCORE.keyword);
     const skill = entry({ id: 'lib.a.b.skill', triggers: { skillIds: ['scan.x.y'], keywords: [], patterns: [] } });
-    const pat = entry({ id: 'lib.a.b.pattern', triggers: { skillIds: [], keywords: [], patterns: ['abc'] } });
+    const pat = entry({ id: 'lib.a.b.pattern', triggers: { skillIds: [], keywords: [], patterns: ['abcdef'] } });
     const kw = entry({ id: 'lib.a.b.keyword', triggers: { skillIds: [], keywords: ['word'], patterns: [] } });
-    const got = pickEntries([kw, pat, skill], { skillId: 'scan.x.y', words: ['word'], text: 'abc', paths: ['a.html'] });
+    const got = pickEntries([kw, pat, skill], { skillId: 'scan.x.y', words: ['word'], text: 'abcdef', paths: ['a.html'] });
     expect(got.map((e) => e.id)).toEqual(['lib.a.b.skill', 'lib.a.b.pattern']);
   });
   it('breaks ties by id', () => {
@@ -39,7 +39,7 @@ describe('pickEntries', () => {
   });
   it('patterns are literal text, not regular expressions', () => {
     const e = entry({ id: 'lib.a.b.lit', triggers: { skillIds: [], keywords: [], patterns: ['a.c'] } });
-    expect(matchScore(e, { words: [], text: 'abc', paths: ['a.html'] })).toBe(0);
+    expect(matchScore(e, { words: [], text: 'abcdef', paths: ['a.html'] })).toBe(0);
     expect(matchScore(e, { words: [], text: 'a.c', paths: ['a.html'] })).toBe(SCORE.pattern);
     const star = entry({ id: 'lib.a.b.star', triggers: { skillIds: [], keywords: [], patterns: ['(a+)+$'] } });
     expect(matchScore(star, { words: [], text: 'a'.repeat(5000) + '!', paths: ['a.html'] })).toBe(0);
@@ -90,5 +90,17 @@ describe('renderEntry', () => {
     expect(renderFull(long).length).toBeGreaterThan(600);
     expect(cutText('short', 600)).toBe('short');
     expect(cutText('word '.repeat(300), 100).length).toBeLessThanOrEqual(100);
+  });
+
+  it('a short bare word or tag alone never brings a recipe, but short exact texts and longer texts do', () => {
+    const weak = entry({ id: 'lib.a.b.weak', triggers: { skillIds: [], keywords: [], patterns: ['let', 'const', '<p>', 'null'] } });
+    expect(matchScore(weak, { words: [], text: 'let x = null; const y; <p>', paths: ['a.html'] })).toBe(0);
+    const exact = entry({ id: 'lib.a.b.exact', triggers: { skillIds: [], keywords: [], patterns: ['=[])'] } });
+    expect(matchScore(exact, { words: [], text: 'x=[] and y=[]', paths: ['a.html'] })).toBe(0);
+    expect(matchScore(exact, { words: [], text: 'def f(a=[]): pass', paths: ['a.html'] })).toBe(SCORE.pattern);
+    const long = entry({ id: 'lib.a.b.long', triggers: { skillIds: [], keywords: [], patterns: ['ReferenceError', 'let'] } });
+    expect(matchScore(long, { words: [], text: 'ReferenceError: x let', paths: ['a.html'] })).toBe(SCORE.pattern * 2);
+    const withKeyword = entry({ id: 'lib.a.b.kw', triggers: { skillIds: [], keywords: ['scope'], patterns: ['let'] } });
+    expect(matchScore(withKeyword, { words: ['scope'], text: 'let a', paths: ['a.html'] })).toBe(SCORE.pattern + SCORE.keyword);
   });
 });

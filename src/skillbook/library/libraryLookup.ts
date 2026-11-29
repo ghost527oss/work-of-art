@@ -3,6 +3,8 @@
 // The language lock and the triggers decide a match, so a much bigger library cannot produce false matches:
 //   1. LOCK: an entry can match only if one of the request's paths has a language in the entry's `languages` (no path: nothing matches).
 //   2. TRIGGER: inside the lock the entry needs a skill tie, a keyword among the question's words, or a literal pattern in the text.
+//      A very short bare word or bare tag (under `strongPatternMin` characters, like `let`, `null` or `<p>`) counts toward the score but cannot qualify an entry alone.
+//      Short texts with symbols in them (like `=[])`) are exact enough to count.
 import { KNOWLEDGE_LIMITS as K } from '../../config/knowledgeLimits';
 import { languagesOfPaths, languageOfPath } from './libraryPacks';
 import type { LibraryEntry } from './librarySchema';
@@ -20,6 +22,9 @@ export interface PickInput {
    */
   windows?: ReadonlyArray<{ path: string; text: string }>;
 }
+
+/** A bare word or bare tag: letters, digits, `_`, `-`, and at most a `<`, `</` or `/` in front and a `>` behind. */
+const BARE = /^(?:<\/?|\/)?[A-Za-z0-9_-]+>?$/;
 
 export const SCORE = { skill: 100, pattern: 10, keyword: 3 } as const;
 
@@ -39,8 +44,21 @@ export function matchScore(entry: LibraryEntry, input: PickInput): number {
   }).map((w) => w.text).join('\n');
   const joined = own === '' ? input.text : `${input.text}\n${own}`;
   const text = joined.length > K.library.searchMaxChars ? joined.slice(0, K.library.searchMaxChars) : joined;
-  for (const p of entry.triggers.patterns) if (text.includes(p)) score += SCORE.pattern;
-  for (const k of entry.triggers.keywords) if (input.words.includes(k)) score += SCORE.keyword;
+  let strong = score > 0;
+  let weakPatterns = 0;
+  for (const p of entry.triggers.patterns) {
+    if (!text.includes(p)) continue;
+    score += SCORE.pattern;
+    if (p.length >= K.library.strongPatternMin || !BARE.test(p)) strong = true;
+    else weakPatterns += 1;
+  }
+  for (const k of entry.triggers.keywords) {
+    if (!input.words.includes(k)) continue;
+    score += SCORE.keyword;
+    strong = true;
+  }
+  // Only short patterns matched: too common to trust alone (the entry needs a skill tie, a keyword, or a longer pattern too).
+  if (!strong && weakPatterns > 0) return 0;
   return score;
 }
 

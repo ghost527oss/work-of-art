@@ -77,7 +77,7 @@ describe('triggers: no trigger, no match', () => {
     }
   });
   it('a keyword alone is enough inside the lock, a skill id alone too, a pattern alone too', () => {
-    expect(pickEntries(ENTRIES, { words: ['viewport'], text: '', paths: ['index.html'] })[0]?.id).toBe('lib.static-page.layout.missing-viewport-meta');
+    expect(pickEntries(ENTRIES, { words: ['viewport'], text: '', paths: ['index.html'] }).map((e) => e.id)).toContain('lib.static-page.layout.missing-viewport-meta');
     expect(pickEntries(ENTRIES, { skillId: 'scan.frontend.tap-target', words: [], text: '', paths: ['index.html'] })[0]?.id).toBe('lib.static-page.text-and-colour.tap-target-too-small');
     expect(pickEntries(ENTRIES, { words: [], text: 'el.innerHTML = x', paths: ['app.js'] })[0]?.id).toBe('lib.interactive-page.safety.innerhtml-with-user-text');
   });

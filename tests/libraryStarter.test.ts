@@ -1,5 +1,5 @@
 // @node: F13.2
-// The pinned starter counts. Adding or removing a starter entry changes these numbers on purpose.
+// The pinned library counts: the 47 starter recipes plus the 998 recipes from `jsonfiles/`. Adding or removing a recipe changes these numbers on purpose.
 import { describe, expect, it } from 'vitest';
 import { KNOWLEDGE_LIMITS as K } from '../src/config/knowledgeLimits';
 import { PackSchema } from '../src/skillbook/library/librarySchema';
@@ -10,13 +10,13 @@ const packs = Object.fromEntries(readPackFiles().map((f) => [f.file.replace(/\.j
 describe('starter library', () => {
   it('has the pinned count per pack', () => {
     const counts = Object.fromEntries(Object.entries(packs).map(([k, v]) => [k, v.length]));
-    expect(counts).toEqual({ css: 8, html: 7, javascript: 12, python: 14, servers: 6 });
+    expect(counts).toEqual({ css: 223, html: 181, javascript: 348, python: 172, servers: 121 });
   });
-  it('totals 40 to 50 entries, at least 5 per pack, Python at least 12', () => {
-    const total = Object.values(packs).reduce((n, v) => n + v.length, 0);
-    expect(total).toBeGreaterThanOrEqual(K.library.starterMin);
-    expect(total).toBeLessThanOrEqual(K.library.starterMax);
-    for (const v of Object.values(packs)) expect(v.length).toBeGreaterThanOrEqual(K.library.minPerStarterPack);
+  it('totals 1,045 entries, every pack under the per-pack limit, every id unique across all packs', () => {
+    const all = Object.values(packs).flat();
+    expect(all).toHaveLength(1045);
+    expect(new Set(all.map((e) => e.id)).size).toBe(1045);
+    for (const v of Object.values(packs)) expect(v.length).toBeLessThanOrEqual(K.library.maxEntriesPerPack);
     expect(packs.python!.length).toBeGreaterThanOrEqual(K.library.starterPythonMin);
   });
   it('Python pack is Python only and covers syntax, indentation, import, type, Flask, and FastAPI', () => {
@@ -28,12 +28,12 @@ describe('starter library', () => {
   it('has the hierarchy: project type, pattern, bug in every id', () => {
     for (const v of Object.values(packs)) for (const e of v) expect(e.id).toBe(`lib.${e.projectType}.${e.pattern}.${e.bug}`);
     const types = new Set(Object.values(packs).flat().map((e) => e.projectType));
-    expect([...types].sort()).toEqual(['interactive-page', 'python-app', 'small-server', 'static-page']);
+    for (const t of ['static-page', 'interactive-page', 'python-app', 'small-server', 'web-app', 'api-server']) expect(types.has(t), t).toBe(true);
   });
-  it('23 starter entries are tied to a scan skill and 24 are found by words or text patterns', () => {
+  it('23 entries are tied to a scan skill and the other 1,022 are found by words or text patterns', () => {
     const all = Object.values(packs).flat();
     expect(all.filter((e) => e.triggers.skillIds.length > 0)).toHaveLength(23);
-    expect(all.filter((e) => e.triggers.skillIds.length === 0)).toHaveLength(24);
+    expect(all.filter((e) => e.triggers.skillIds.length === 0)).toHaveLength(1022);
   });
   it('every visual 3B-1 skill with an objective recipe is tied', () => {
     const tied = new Set(Object.values(packs).flat().flatMap((e) => e.triggers.skillIds));

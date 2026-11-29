@@ -180,6 +180,4760 @@
         "express"
       ],
       "related": []
+    },
+    {
+      "id": "lib.api-server.express.middleware-registered-after-route",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "middleware-registered-after-route",
+      "level": "basic",
+      "title": "Middleware registered after route",
+      "signs": "Required middleware (app.use(express.json()), app.use(auth)) is registered below the app.get(...) or app.post(...) route that depends on it, leaving req.body or req.user undefined.",
+      "fix": "Register middleware before affected routes.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "middleware",
+          "registered",
+          "route",
+          "required",
+          "app"
+        ],
+        "patterns": [
+          "app.use(express.json()) after route",
+          "req.body undefined middleware order",
+          "middleware registered after app.post"
+        ]
+      },
+      "keywords": [
+        "express",
+        "middleware",
+        "registered",
+        "route",
+        "required",
+        "app",
+        "json",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.response-sent-more-than-once",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "response-sent-more-than-once",
+      "level": "basic",
+      "title": "Response sent more than once",
+      "signs": "ERR_HTTP_HEADERS_SENT.",
+      "fix": "Ensure each execution path sends only one response.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "response",
+          "sent",
+          "once",
+          "err",
+          "http"
+        ],
+        "patterns": [
+          "ERR_HTTP_HEADERS_SENT",
+          "Response sent more than once"
+        ]
+      },
+      "keywords": [
+        "express",
+        "response",
+        "sent",
+        "once",
+        "err",
+        "http",
+        "headers",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask-fastapi.wrong-application-startup-target",
+      "projectType": "api-server",
+      "pattern": "flask-fastapi",
+      "bug": "wrong-application-startup-target",
+      "level": "basic",
+      "title": "Wrong application startup target",
+      "signs": "Startup command (uvicorn app:app, gunicorn wsgi:app, flask --app main run) references a nonexistent module or WSGI/ASGI app variable, causing ModuleNotFoundError or AttributeError.",
+      "fix": "Correct the module and application object in the startup command.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "fastapi",
+          "application",
+          "startup",
+          "target",
+          "command"
+        ],
+        "patterns": [
+          "uvicorn Error loading ASGI app",
+          "Could not import module",
+          "gunicorn Failed to find attribute"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "fastapi",
+        "application",
+        "startup",
+        "target",
+        "command",
+        "uvicorn",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http-cors.preflight-options-request-rejected",
+      "projectType": "api-server",
+      "pattern": "http-cors",
+      "bug": "preflight-options-request-rejected",
+      "level": "basic",
+      "title": "Preflight OPTIONS request rejected",
+      "signs": "Browser OPTIONS request returns 404 or 405.",
+      "fix": "Handle preflight requests and return the necessary CORS headers.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "cors",
+          "preflight",
+          "options",
+          "request",
+          "rejected"
+        ],
+        "patterns": [
+          "Preflight OPTIONS request rejected"
+        ]
+      },
+      "keywords": [
+        "http",
+        "cors",
+        "preflight",
+        "options",
+        "request",
+        "rejected",
+        "browser",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.configuration.environment-variable-unavailable-a",
+      "projectType": "api-server",
+      "pattern": "configuration",
+      "bug": "environment-variable-unavailable-a",
+      "level": "basic",
+      "title": "Environment variable unavailable at startup",
+      "signs": "Required configuration value evaluates to undefined or None.",
+      "fix": "Load and validate environment configuration before starting the server.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "configuration",
+          "environment",
+          "variable",
+          "unavailable",
+          "at",
+          "startup"
+        ],
+        "patterns": [
+          "undefined",
+          "None"
+        ]
+      },
+      "keywords": [
+        "configuration",
+        "environment",
+        "variable",
+        "unavailable",
+        "at",
+        "startup",
+        "required",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.get-route-changes-server-state",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "get-route-changes-server-state",
+      "level": "basic",
+      "title": "GET route changes server state",
+      "signs": "A GET endpoint performs a durable business-state change (for example, deleting a record or charging a payment), violating safe HTTP method semantics;.",
+      "fix": "Use an appropriate state-changing method such as POST, PUT, PATCH, or DELETE and protect it according to the authentication model.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "get",
+          "route",
+          "changes",
+          "server",
+          "state"
+        ],
+        "patterns": [
+          "GET route mutates database",
+          "app.get DELETE or UPDATE",
+          "non-idempotent GET endpoint"
+        ]
+      },
+      "keywords": [
+        "http",
+        "get",
+        "route",
+        "changes",
+        "server",
+        "state",
+        "endpoint",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.creation-endpoint-violates-its-doc",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "creation-endpoint-violates-its-doc",
+      "level": "basic",
+      "title": "Creation endpoint violates its documented success-status contract",
+      "signs": "The API contract requires 201 Created for successful resource creation, but the endpoint returns another status without documenting that choice. HTTP does not require every POST to return 201.",
+      "fix": "Return 201 Created for resource creation when that is the API contract, optionally with a Location header.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "creation",
+          "endpoint",
+          "violates",
+          "documented",
+          "success-status"
+        ],
+        "patterns": [
+          "POST returns 200 instead of 201",
+          "res.status(201) missing",
+          "status_code=201 Created"
+        ]
+      },
+      "keywords": [
+        "http",
+        "creation",
+        "endpoint",
+        "violates",
+        "documented",
+        "success-status",
+        "contract",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.put-and-patch-behavior-confused",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "put-and-patch-behavior-confused",
+      "level": "basic",
+      "title": "PUT and PATCH behavior confused",
+      "signs": "A PATCH endpoint (app.patch(...), @app.patch(...)) replaces the entire resource like PUT instead of applying partial updates only to provided fields.",
+      "fix": "Implement partial-update semantics for PATCH.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "put",
+          "patch",
+          "behavior",
+          "confused",
+          "endpoint"
+        ],
+        "patterns": [
+          "PATCH replaces entire resource",
+          "PUT vs PATCH partial update",
+          "app.patch overwrites missing fields"
+        ]
+      },
+      "keywords": [
+        "http",
+        "put",
+        "patch",
+        "behavior",
+        "confused",
+        "endpoint",
+        "app",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.delete-endpoint-returns-inconsiste",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "delete-endpoint-returns-inconsiste",
+      "level": "basic",
+      "title": "DELETE endpoint returns inconsistent response",
+      "signs": "A DELETE endpoint returns 204 No Content with a response body or returns an inconsistent payload when the client expects an empty 204 or uniform 200 JSON response.",
+      "fix": "Define and consistently implement the deletion response.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "delete",
+          "endpoint",
+          "returns",
+          "inconsistent",
+          "response"
+        ],
+        "patterns": [
+          "204 No Content with response body",
+          "DELETE inconsistent response body",
+          "res.status(204).json("
+        ]
+      },
+      "keywords": [
+        "http",
+        "delete",
+        "endpoint",
+        "returns",
+        "inconsistent",
+        "response",
+        "no",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.route-parameter-treated-as-query-p",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "route-parameter-treated-as-query-p",
+      "level": "basic",
+      "title": "Route parameter treated as query parameter",
+      "signs": "Code reads req.query.id when the route uses /users/:id.",
+      "fix": "Read the value from the correct request parameter collection.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "route",
+          "parameter",
+          "treated",
+          "as",
+          "query"
+        ],
+        "patterns": [
+          "req.query.id",
+          "/users/:id"
+        ]
+      },
+      "keywords": [
+        "http",
+        "route",
+        "parameter",
+        "treated",
+        "as",
+        "query",
+        "code",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.query-parameters-not-validated",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "query-parameters-not-validated",
+      "level": "basic",
+      "title": "Query parameters not validated",
+      "signs": "Query parameters (req.query.page, req.query.limit, request.args.get(...)) are parsed without bounds or type validation, causing NaN, negative OFFSET, or unhandled 400/500 errors.",
+      "fix": "Validate and constrain query parameters before processing.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "query",
+          "parameters",
+          "validated",
+          "req",
+          "page"
+        ],
+        "patterns": [
+          "req.query.limit NaN or negative",
+          "unvalidated pagination query params",
+          "OFFSET negative SQL error"
+        ]
+      },
+      "keywords": [
+        "http",
+        "query",
+        "parameters",
+        "validated",
+        "req",
+        "page",
+        "limit",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.request-body-exceeds-server-limit",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "request-body-exceeds-server-limit",
+      "level": "basic",
+      "title": "Request body exceeds server limit",
+      "signs": "413 Payload Too Large.",
+      "fix": "Configure an appropriate request-size limit and validate payload size.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "request",
+          "body",
+          "exceeds",
+          "server",
+          "limit"
+        ],
+        "patterns": [
+          "413 Payload Too Large",
+          "Request body exceeds server limit"
+        ]
+      },
+      "keywords": [
+        "http",
+        "request",
+        "body",
+        "exceeds",
+        "server",
+        "limit",
+        "payload",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.malformed-json-is-reported-as-a-se",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "malformed-json-is-reported-as-a-se",
+      "level": "basic",
+      "title": "Malformed JSON is reported as a server failure",
+      "signs": "A client sends malformed JSON and the body parser raises a syntax/validation error, but the error middleware reports 500 rather than a client 400 Bad Request.",
+      "fix": "Recognize parser syntax errors and return a safe 400 response; log unexpected server failures separately.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "malformed",
+          "json",
+          "is",
+          "reported",
+          "as"
+        ],
+        "patterns": [
+          "Unexpected token in JSON",
+          "SyntaxError: Expected property name",
+          "400 Bad Request malformed JSON"
+        ]
+      },
+      "keywords": [
+        "http",
+        "malformed",
+        "json",
+        "is",
+        "reported",
+        "as",
+        "server",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.missing-content-negotiation-handli",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "missing-content-negotiation-handli",
+      "level": "basic",
+      "title": "Missing content negotiation handling",
+      "signs": "Client sends Accept: application/json, but the server ignores the Accept header and returns HTML or an unsupported Content-Type instead of JSON or 406 Not Acceptable.",
+      "fix": "Return the intended representation and handle Accept appropriately.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "content",
+          "negotiation",
+          "handling",
+          "client",
+          "sends"
+        ],
+        "patterns": [
+          "Accept: application/json ignored",
+          "406 Not Acceptable",
+          "wrong Content-Type for Accept header"
+        ]
+      },
+      "keywords": [
+        "http",
+        "content",
+        "negotiation",
+        "handling",
+        "client",
+        "sends",
+        "accept",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.incorrect-content-length-handling",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "incorrect-content-length-handling",
+      "level": "basic",
+      "title": "Incorrect content length handling",
+      "signs": "A manually set Content-Length header mismatches the actual byte length of the request or response body, causing truncated payloads, hanging connections, or ERR_CONTENT_LENGTH_MISMATCH.",
+      "fix": "Let the HTTP framework manage body length unless manual control is required.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "content",
+          "length",
+          "handling",
+          "manually",
+          "set"
+        ],
+        "patterns": [
+          "ERR_CONTENT_LENGTH_MISMATCH",
+          "Content-Length header mismatch",
+          "request body truncated Content-Length"
+        ]
+      },
+      "keywords": [
+        "http",
+        "content",
+        "length",
+        "handling",
+        "manually",
+        "set",
+        "content-length",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.api-prefix-is-applied-twice",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "api-prefix-is-applied-twice",
+      "level": "basic",
+      "title": "API prefix is applied twice",
+      "signs": "The router is mounted at /api and its internal route also starts with /api, producing /api/api/... instead of the documented path.",
+      "fix": "Define the prefix in one place only; related duplicate-prefix case: #943.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "api",
+          "prefix",
+          "is",
+          "applied",
+          "twice"
+        ],
+        "patterns": [
+          "/api",
+          "/api/api/..."
+        ]
+      },
+      "keywords": [
+        "express",
+        "api",
+        "prefix",
+        "is",
+        "applied",
+        "twice",
+        "router",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.middleware-does-not-call-next",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "middleware-does-not-call-next",
+      "level": "basic",
+      "title": "Middleware does not call next",
+      "signs": "Request remains pending because middleware neither responds nor calls next().",
+      "fix": "Send a response or pass control onward.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "middleware",
+          "call",
+          "next",
+          "request",
+          "remains"
+        ],
+        "patterns": [
+          "next()",
+          "Middleware does not call next"
+        ]
+      },
+      "keywords": [
+        "express",
+        "middleware",
+        "call",
+        "next",
+        "request",
+        "remains",
+        "pending",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.error-middleware-registered-before",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "error-middleware-registered-before",
+      "level": "basic",
+      "title": "Error middleware registered before routes",
+      "signs": "Express 4-argument error middleware app.use((err, req, res, next) => ...) is registered before routes (app.get(...), app.use('/api', router)), so next(err) bypasses it.",
+      "fix": "Register error middleware after the routes.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "middleware",
+          "registered",
+          "routes",
+          "argument",
+          "app"
+        ],
+        "patterns": [
+          "(err, req, res, next) before routes",
+          "next(err) bypasses error handler",
+          "Express error middleware order"
+        ]
+      },
+      "keywords": [
+        "express",
+        "middleware",
+        "registered",
+        "routes",
+        "argument",
+        "app",
+        "err",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.static-directory-resolves-from-wro",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "static-directory-resolves-from-wro",
+      "level": "basic",
+      "title": "Static directory resolves from wrong working directory",
+      "signs": "Static resources return 404 after launching from another directory.",
+      "fix": "Build the static path from a stable project location.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "static",
+          "directory",
+          "resolves",
+          "working",
+          "resources"
+        ],
+        "patterns": [
+          "Static directory resolves from wrong"
+        ]
+      },
+      "keywords": [
+        "express",
+        "static",
+        "directory",
+        "resolves",
+        "working",
+        "resources",
+        "return",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask.route-endpoint-returns-incorrect-j",
+      "projectType": "api-server",
+      "pattern": "flask",
+      "bug": "route-endpoint-returns-incorrect-j",
+      "level": "basic",
+      "title": "Route endpoint returns incorrect JSON type",
+      "signs": "A Flask route returns a non-response Python value (e.g. raw int, set, or ORM model) without jsonify(...), raising TypeError: The view function did not return a valid response.",
+      "fix": "Return a supported response or use jsonify() appropriately.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "route",
+          "endpoint",
+          "returns",
+          "json",
+          "type"
+        ],
+        "patterns": [
+          "did not return a valid response",
+          "TypeError: Object of type",
+          "Flask return jsonify("
+        ]
+      },
+      "keywords": [
+        "flask",
+        "route",
+        "endpoint",
+        "returns",
+        "json",
+        "type",
+        "non-response",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask.flask-development-server-exposed-u",
+      "projectType": "api-server",
+      "pattern": "flask",
+      "bug": "flask-development-server-exposed-u",
+      "level": "basic",
+      "title": "Flask development server exposed unintentionally",
+      "signs": "Flask starts with app.run(debug=True, host='0.0.0.0') or FLASK_DEBUG=1 in an unsuitable deployment, exposing the interactive Werkzeug debugger instead of running behind gunicorn or uwsgi.",
+      "fix": "Disable debug mode and use an appropriate production server.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "development",
+          "server",
+          "exposed",
+          "unintentionally",
+          "starts"
+        ],
+        "patterns": [
+          "app.run(debug=True",
+          "FLASK_DEBUG=1 in production",
+          "Werkzeug debugger exposed"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "development",
+        "server",
+        "exposed",
+        "unintentionally",
+        "starts",
+        "app",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask.request-data-read-using-wrong-sour",
+      "projectType": "api-server",
+      "pattern": "flask",
+      "bug": "request-data-read-using-wrong-sour",
+      "level": "basic",
+      "title": "Request data read using wrong source",
+      "signs": "Form fields are accessed through request.json.",
+      "fix": "Read from request.form for form submissions.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "request",
+          "data",
+          "read",
+          "source",
+          "form"
+        ],
+        "patterns": [
+          "request.json",
+          "Request data read using wrong source"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "request",
+        "data",
+        "read",
+        "source",
+        "form",
+        "fields",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.fastapi.fastapi-creation-endpoint-violates",
+      "projectType": "api-server",
+      "pattern": "fastapi",
+      "bug": "fastapi-creation-endpoint-violates",
+      "level": "basic",
+      "title": "FastAPI creation endpoint violates its documented status contract",
+      "signs": "The FastAPI API contract requires 201 Created for a successful resource-creation route, but the route returns its default 200.",
+      "fix": "Declare status_code=201 or return the documented creation response; 200 remains valid if the API contract intentionally chooses it.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "creation",
+          "endpoint",
+          "violates",
+          "documented",
+          "status"
+        ],
+        "patterns": [
+          "201 Created",
+          "200"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "creation",
+        "endpoint",
+        "violates",
+        "documented",
+        "status",
+        "contract",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.fastapi.pydantic-optional-field-interprete",
+      "projectType": "api-server",
+      "pattern": "fastapi",
+      "bug": "pydantic-optional-field-interprete",
+      "level": "basic",
+      "title": "Pydantic optional field interpreted as required",
+      "signs": "Field annotation allows None but no default is supplied under the installed Pydantic behavior.",
+      "fix": "Give the field an explicit default of None when it should be optional.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "pydantic",
+          "optional",
+          "field",
+          "interpreted",
+          "as"
+        ],
+        "patterns": [
+          "None",
+          "Pydantic optional field interpreted as"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "pydantic",
+        "optional",
+        "field",
+        "interpreted",
+        "as",
+        "required",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.fastapi.dependency-declared-incorrectly",
+      "projectType": "api-server",
+      "pattern": "fastapi",
+      "bug": "dependency-declared-incorrectly",
+      "level": "basic",
+      "title": "Dependency declared incorrectly",
+      "signs": "Dependency function is called directly instead of being declared through Depends().",
+      "fix": "Use the appropriate dependency declaration.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "dependency",
+          "declared",
+          "function",
+          "is",
+          "called"
+        ],
+        "patterns": [
+          "Depends()",
+          "Dependency declared incorrectly"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "dependency",
+        "declared",
+        "function",
+        "is",
+        "called",
+        "directly",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.authentication.protected-endpoint-lacks-authoriza",
+      "projectType": "api-server",
+      "pattern": "authentication",
+      "bug": "protected-endpoint-lacks-authoriza",
+      "level": "basic",
+      "title": "Protected endpoint lacks authorization check",
+      "signs": "A sensitive route (e.g. /admin/*, DELETE /users/:id) omits server-side authentication (Authorization: Bearer ...) or role/ownership middleware, allowing unauthorized requests instead of 401/403.",
+      "fix": "Add server-side authentication and authorization checks.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "authentication",
+          "protected",
+          "endpoint",
+          "authorization",
+          "check",
+          "sensitive"
+        ],
+        "patterns": [
+          "missing auth middleware on route",
+          "endpoint lacks 401 403 check",
+          "unprotected admin API route"
+        ]
+      },
+      "keywords": [
+        "authentication",
+        "protected",
+        "endpoint",
+        "authorization",
+        "check",
+        "sensitive",
+        "route",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.authentication.password-stored-in-plaintext",
+      "projectType": "api-server",
+      "pattern": "authentication",
+      "bug": "password-stored-in-plaintext",
+      "level": "basic",
+      "title": "Password stored in plaintext",
+      "signs": "User registration persists req.body.password directly into the database instead of storing a salted hash from bcrypt, argon2, or scrypt.",
+      "fix": "Store a password hash using a suitable password-hashing algorithm.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "authentication",
+          "password",
+          "stored",
+          "in",
+          "plaintext",
+          "user"
+        ],
+        "patterns": [
+          "plaintext password saved to DB",
+          "password stored without bcrypt",
+          "req.body.password inserted directly"
+        ]
+      },
+      "keywords": [
+        "authentication",
+        "password",
+        "stored",
+        "in",
+        "plaintext",
+        "user",
+        "registration",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.cookies-and-sessions.session-cookie-missing-security-fl",
+      "projectType": "api-server",
+      "pattern": "cookies-and-sessions",
+      "bug": "session-cookie-missing-security-fl",
+      "level": "basic",
+      "title": "Session cookie missing security flags",
+      "signs": "Authentication cookie lacks intended HttpOnly, Secure or SameSite configuration.",
+      "fix": "Set cookie flags according to the application's deployment and authentication requirements.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "cookies",
+          "sessions",
+          "session",
+          "cookie",
+          "security",
+          "flags"
+        ],
+        "patterns": [
+          "HttpOnly",
+          "Secure",
+          "SameSite"
+        ]
+      },
+      "keywords": [
+        "cookies",
+        "sessions",
+        "session",
+        "cookie",
+        "security",
+        "flags",
+        "authentication",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.cookies-and-sessions.cross-origin-credentials-not-inclu",
+      "projectType": "api-server",
+      "pattern": "cookies-and-sessions",
+      "bug": "cross-origin-credentials-not-inclu",
+      "level": "basic",
+      "title": "Cross-origin credentials not included",
+      "signs": "Cross-origin fetch(..., { credentials: 'include' }) or withCredentials: true omits cookies because the server lacks Access-Control-Allow-Credentials: true or uses wildcard.",
+      "fix": "Configure the frontend request and server credentialed CORS policy consistently.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "cookies",
+          "sessions",
+          "cross-origin",
+          "credentials",
+          "included",
+          "fetch"
+        ],
+        "patterns": [
+          "Access-Control-Allow-Credentials",
+          "credentials: 'include' CORS",
+          "Access-Control-Allow-Origin: *"
+        ]
+      },
+      "keywords": [
+        "cookies",
+        "sessions",
+        "cross-origin",
+        "credentials",
+        "included",
+        "fetch",
+        "include",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.file-uploads.uploaded-filename-trusted-directly",
+      "projectType": "api-server",
+      "pattern": "file-uploads",
+      "bug": "uploaded-filename-trusted-directly",
+      "level": "basic",
+      "title": "Uploaded filename trusted directly",
+      "signs": "Multipart upload handler saves files using raw file.originalname / file.filename without sanitization or secure_filename() / path.basename(), risking ../ path traversal or overwrites.",
+      "fix": "Generate a safe filename and validate the file before saving.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "file",
+          "uploads",
+          "uploaded",
+          "filename",
+          "trusted",
+          "directly"
+        ],
+        "patterns": [
+          "file.originalname path traversal",
+          "unsanitized upload filename",
+          "secure_filename missing"
+        ]
+      },
+      "keywords": [
+        "file",
+        "uploads",
+        "uploaded",
+        "filename",
+        "trusted",
+        "directly",
+        "multipart",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.authentication.password-comparison-uses-plaintext",
+      "projectType": "api-server",
+      "pattern": "authentication",
+      "bug": "password-comparison-uses-plaintext",
+      "level": "basic",
+      "title": "Password comparison uses plaintext assumptions",
+      "signs": "Login compares req.body.password === user.passwordHash using direct string equality instead of bcrypt.compare(...) or check_password_hash(...).",
+      "fix": "Verify the password using the hashing library's verification function.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "authentication",
+          "password",
+          "comparison",
+          "uses",
+          "plaintext",
+          "assumptions"
+        ],
+        "patterns": [
+          "password === user.passwordHash",
+          "bcrypt.compare missing on login",
+          "check_password_hash not used"
+        ]
+      },
+      "keywords": [
+        "authentication",
+        "password",
+        "comparison",
+        "uses",
+        "plaintext",
+        "assumptions",
+        "login",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.authentication.expired-authentication-token-accep",
+      "projectType": "api-server",
+      "pattern": "authentication",
+      "bug": "expired-authentication-token-accep",
+      "level": "basic",
+      "title": "Expired authentication token accepted",
+      "signs": "JWT verification checks the signature with ignoreExpiration: true or options={'verify_exp': False} and accepts tokens past their exp claim instead of returning 401 Unauthorized.",
+      "fix": "Check the token's expiration claim.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "authentication",
+          "expired",
+          "token",
+          "accepted",
+          "jwt",
+          "verification"
+        ],
+        "patterns": [
+          "ignoreExpiration: true",
+          "verify_exp: False",
+          "expired JWT accepted 401"
+        ]
+      },
+      "keywords": [
+        "authentication",
+        "expired",
+        "token",
+        "accepted",
+        "jwt",
+        "verification",
+        "checks",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.authentication.authentication-middleware-reads-wr",
+      "projectType": "api-server",
+      "pattern": "authentication",
+      "bug": "authentication-middleware-reads-wr",
+      "level": "basic",
+      "title": "Authentication middleware reads wrong header format",
+      "signs": "Authorization header does not contain the expected Bearer token format.",
+      "fix": "Parse the authorization scheme and token correctly.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "authentication",
+          "middleware",
+          "reads",
+          "header",
+          "format",
+          "authorization"
+        ],
+        "patterns": [
+          "Authorization",
+          "Authentication middleware reads wrong"
+        ]
+      },
+      "keywords": [
+        "authentication",
+        "middleware",
+        "reads",
+        "header",
+        "format",
+        "authorization",
+        "contain",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.authentication.self-service-endpoint-trusts-a-cli",
+      "projectType": "api-server",
+      "pattern": "authentication",
+      "bug": "self-service-endpoint-trusts-a-cli",
+      "level": "basic",
+      "title": "Self-service endpoint trusts a client-supplied account identity",
+      "signs": "A self-service endpoint uses req.body.userId or an untrusted path ID as the caller's identity without verifying that the authenticated principal owns or may access that resource (IDOR).",
+      "fix": "Derive the caller from verified authentication context and authorize every requested target resource.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "authentication",
+          "self-service",
+          "endpoint",
+          "trusts",
+          "client-supplied",
+          "account"
+        ],
+        "patterns": [
+          "req.body.userId trusted IDOR",
+          "user_id from request body",
+          "use req.user.id instead of req.body"
+        ]
+      },
+      "keywords": [
+        "authentication",
+        "self-service",
+        "endpoint",
+        "trusts",
+        "client-supplied",
+        "account",
+        "identity",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.authentication.login-failure-responses-reveal-acc",
+      "projectType": "api-server",
+      "pattern": "authentication",
+      "bug": "login-failure-responses-reveal-acc",
+      "level": "basic",
+      "title": "Login failure responses reveal account existence",
+      "signs": "An unauthenticated caller can distinguish an unknown account from a wrong password through materially different response bodies/statuses or timing, and the product's threat model requires.",
+      "fix": "Use a generic public failure response and avoid avoidable timing differences; do not rely on wording alone.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "authentication",
+          "login",
+          "failure",
+          "responses",
+          "reveal",
+          "account"
+        ],
+        "patterns": [
+          "404 User not found on login",
+          "login account enumeration",
+          "distinct wrong password response"
+        ]
+      },
+      "keywords": [
+        "authentication",
+        "login",
+        "failure",
+        "responses",
+        "reveal",
+        "account",
+        "existence",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.sessions.session-identifier-not-regenerated",
+      "projectType": "api-server",
+      "pattern": "sessions",
+      "bug": "session-identifier-not-regenerated",
+      "level": "basic",
+      "title": "Session identifier not regenerated after login",
+      "signs": "Login succeeds without calling req.session.regenerate(...) (or rotating the session ID cookie), leaving the pre-login anonymous session identifier active (session fixation).",
+      "fix": "Regenerate the session identifier after privilege changes.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "sessions",
+          "session",
+          "identifier",
+          "regenerated",
+          "login",
+          "succeeds"
+        ],
+        "patterns": [
+          "req.session.regenerate missing",
+          "session fixation after login",
+          "session ID not rotated on auth"
+        ]
+      },
+      "keywords": [
+        "sessions",
+        "session",
+        "identifier",
+        "regenerated",
+        "login",
+        "succeeds",
+        "calling",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.sessions.session-cookie-lifetime-conflicts",
+      "projectType": "api-server",
+      "pattern": "sessions",
+      "bug": "session-cookie-lifetime-conflicts",
+      "level": "basic",
+      "title": "Session cookie lifetime conflicts with the product policy",
+      "signs": "A session cookie expires sooner or later than the documented session lifetime, causing unexpected logout or an unnecessarily persistent session.",
+      "fix": "Align server-side session expiry and cookie Max-Age/Expires with the intended policy.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "sessions",
+          "session",
+          "cookie",
+          "lifetime",
+          "conflicts",
+          "product"
+        ],
+        "patterns": [
+          "Session cookie lifetime conflicts with"
+        ]
+      },
+      "keywords": [
+        "sessions",
+        "session",
+        "cookie",
+        "lifetime",
+        "conflicts",
+        "product",
+        "policy",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.sessions.logout-leaves-server-session-activ",
+      "projectType": "api-server",
+      "pattern": "sessions",
+      "bug": "logout-leaves-server-session-activ",
+      "level": "basic",
+      "title": "Logout leaves server session active",
+      "signs": "Logout calls res.clearCookie('connect.sid') on the browser without calling req.session.destroy(...) or deleting the Redis/DB session record, leaving replayed cookies valid.",
+      "fix": "Destroy or invalidate the server-side session.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "sessions",
+          "logout",
+          "leaves",
+          "server",
+          "session",
+          "active"
+        ],
+        "patterns": [
+          "res.clearCookie without destroy",
+          "req.session.destroy missing",
+          "logout leaves server session valid"
+        ]
+      },
+      "keywords": [
+        "sessions",
+        "logout",
+        "leaves",
+        "server",
+        "session",
+        "active",
+        "calls",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.sessions.cookie-path-excludes-protected-rou",
+      "projectType": "api-server",
+      "pattern": "sessions",
+      "bug": "cookie-path-excludes-protected-rou",
+      "level": "basic",
+      "title": "Cookie path excludes protected routes",
+      "signs": "Set-Cookie specifies a restrictive Path=/auth or Path=/login that does not cover /api/*, so browsers omit the session cookie on protected API endpoints.",
+      "fix": "Set a suitable cookie path.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "sessions",
+          "cookie",
+          "path",
+          "excludes",
+          "protected",
+          "routes"
+        ],
+        "patterns": [
+          "Set-Cookie Path excludes /api",
+          "cookie path=/login not sent",
+          "session cookie missing on API route"
+        ]
+      },
+      "keywords": [
+        "sessions",
+        "cookie",
+        "path",
+        "excludes",
+        "protected",
+        "routes",
+        "set-cookie",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.sessions.cookie-domain-does-not-cover-the-i",
+      "projectType": "api-server",
+      "pattern": "sessions",
+      "bug": "cookie-domain-does-not-cover-the-i",
+      "level": "basic",
+      "title": "Cookie domain does not cover the intended subdomains",
+      "signs": "The application deliberately shares a cookie across sibling subdomains, but the cookie is host-only or has a mismatched Domain attribute. Host-only cookies are correct when sharing is not intended.",
+      "fix": "Set the narrowest appropriate parent Domain only when subdomain sharing is required, and retain secure cookie flags.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "sessions",
+          "cookie",
+          "domain",
+          "cover",
+          "intended",
+          "subdomains"
+        ],
+        "patterns": [
+          "Set-Cookie Domain subdomain",
+          "cookie not shared across subdomains",
+          "host-only cookie Domain mismatch"
+        ]
+      },
+      "keywords": [
+        "sessions",
+        "cookie",
+        "domain",
+        "cover",
+        "intended",
+        "subdomains",
+        "application",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.validation.server-trusts-frontend-only-valida",
+      "projectType": "api-server",
+      "pattern": "validation",
+      "bug": "server-trusts-frontend-only-valida",
+      "level": "basic",
+      "title": "Server trusts frontend-only validation",
+      "signs": "Backend POST/PUT route accepts req.body without server-side schema validation (zod, joi, Pydantic), allowing malformed payloads that only the frontend rejects.",
+      "fix": "Repeat all important validation on the server.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "validation",
+          "server",
+          "trusts",
+          "frontend-only",
+          "backend",
+          "post"
+        ],
+        "patterns": [
+          "missing server-side validation",
+          "req.body accepted without schema",
+          "frontend-only validation bypassed"
+        ]
+      },
+      "keywords": [
+        "validation",
+        "server",
+        "trusts",
+        "frontend-only",
+        "backend",
+        "post",
+        "put",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.validation.numeric-input-accepts-nan",
+      "projectType": "api-server",
+      "pattern": "validation",
+      "bug": "numeric-input-accepts-nan",
+      "level": "basic",
+      "title": "Numeric input accepts NaN",
+      "signs": "parseInt() or Number() result is not checked with Number.isFinite().",
+      "fix": "Reject non-finite numerical values.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "validation",
+          "numeric",
+          "input",
+          "accepts",
+          "nan",
+          "parseint"
+        ],
+        "patterns": [
+          "parseInt()",
+          "Number()",
+          "Number.isFinite()"
+        ]
+      },
+      "keywords": [
+        "validation",
+        "numeric",
+        "input",
+        "accepts",
+        "nan",
+        "parseint",
+        "or",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.validation.optional-field-treated-as-required",
+      "projectType": "api-server",
+      "pattern": "validation",
+      "bug": "optional-field-treated-as-required",
+      "level": "basic",
+      "title": "Optional field treated as required",
+      "signs": "Validation schema (Pydantic, zod, joi) omits .optional() or Optional[...] = None, causing 400/422 Field required errors when an optional property is absent.",
+      "fix": "Distinguish absent fields from required fields.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "validation",
+          "optional",
+          "field",
+          "treated",
+          "as",
+          "required"
+        ],
+        "patterns": [
+          "422 Field required optional",
+          "zod .optional() missing",
+          "Pydantic Optional default None"
+        ]
+      },
+      "keywords": [
+        "validation",
+        "optional",
+        "field",
+        "treated",
+        "as",
+        "required",
+        "schema",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.validation.unknown-request-properties-silentl",
+      "projectType": "api-server",
+      "pattern": "validation",
+      "bug": "unknown-request-properties-silentl",
+      "level": "basic",
+      "title": "Unknown request properties silently enter stored data",
+      "signs": "Route spreads ...req.body or passes request.json directly into Model.create(...) or Object.assign(...), allowing unknown or privileged properties (role, isAdmin) into stored data.",
+      "fix": "Allowlist permitted properties before updating data.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "validation",
+          "unknown",
+          "request",
+          "properties",
+          "silently",
+          "enter"
+        ],
+        "patterns": [
+          "mass assignment ...req.body",
+          "Object.assign(user, req.body)",
+          "unfiltered req.body saved to DB"
+        ]
+      },
+      "keywords": [
+        "validation",
+        "unknown",
+        "request",
+        "properties",
+        "silently",
+        "enter",
+        "stored",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.validation.oversized-string-accepted",
+      "projectType": "api-server",
+      "pattern": "validation",
+      "bug": "oversized-string-accepted",
+      "level": "basic",
+      "title": "Oversized string accepted",
+      "signs": "API accepts unbounded strings in req.body without .max(...) / max_length constraints or express.json({ limit }) caps, exceeding intended length limits.",
+      "fix": "Enforce server-side length limits.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "validation",
+          "oversized",
+          "string",
+          "accepted",
+          "api",
+          "accepts"
+        ],
+        "patterns": [
+          "missing max_length validation",
+          "oversized string in req.body",
+          "express.json limit payload size"
+        ]
+      },
+      "keywords": [
+        "validation",
+        "oversized",
+        "string",
+        "accepted",
+        "api",
+        "accepts",
+        "unbounded",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.cookie-authenticated-state-change",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "cookie-authenticated-state-change",
+      "level": "intermediate",
+      "title": "Cookie-authenticated state change lacks CSRF protection",
+      "signs": "A browser automatically sends authentication cookies on a cross-site request to a state-changing endpoint, and the endpoint has no effective CSRF defense.",
+      "fix": "Use CSRF tokens and/or a carefully configured SameSite policy, validate Origin where appropriate, and never use GET for state changes.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "cookie-authenticated",
+          "state",
+          "change",
+          "csrf",
+          "protection"
+        ],
+        "patterns": [
+          "missing CSRF token verification",
+          "SameSite=None without CSRF",
+          "X-CSRF-Token header missing"
+        ]
+      },
+      "keywords": [
+        "security",
+        "cookie-authenticated",
+        "state",
+        "change",
+        "csrf",
+        "protection",
+        "browser",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.reflected-origin-accepted-in-cors",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "reflected-origin-accepted-in-cors",
+      "level": "intermediate",
+      "title": "Reflected origin accepted in CORS",
+      "signs": "Server echoes arbitrary Origin values while allowing credentials.",
+      "fix": "Validate origins against an explicit allowlist.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "reflected",
+          "origin",
+          "accepted",
+          "in",
+          "cors"
+        ],
+        "patterns": [
+          "Origin",
+          "Reflected origin accepted in CORS"
+        ]
+      },
+      "keywords": [
+        "security",
+        "reflected",
+        "origin",
+        "accepted",
+        "in",
+        "cors",
+        "server",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.sql-query-built-through-string-con",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "sql-query-built-through-string-con",
+      "level": "intermediate",
+      "title": "SQL query built through string concatenation",
+      "signs": "SQL statement interpolates req.query or req.body via string concatenation or template literals (SELECT * FROM users WHERE id = '${id}') instead of parameterized placeholders ($1, ?, :id).",
+      "fix": "Use parameterized queries.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "sql",
+          "query",
+          "built",
+          "string",
+          "concatenation"
+        ],
+        "patterns": [
+          "SQL string concatenation injection",
+          "SELECT * FROM template literal",
+          "unparameterized SQL query"
+        ]
+      },
+      "keywords": [
+        "security",
+        "sql",
+        "query",
+        "built",
+        "string",
+        "concatenation",
+        "statement",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.error-response-exposes-internal-st",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "error-response-exposes-internal-st",
+      "level": "intermediate",
+      "title": "Error response exposes internal stack trace",
+      "signs": "Production 500 error response serializes err.stack or server filesystem paths to the client instead of returning a generic JSON error and logging details privately.",
+      "fix": "Return a generic client-facing error and log details privately.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "response",
+          "exposes",
+          "internal",
+          "stack",
+          "trace"
+        ],
+        "patterns": [
+          "err.stack in production response",
+          "500 response leaks stack trace",
+          "internal file path in API error"
+        ]
+      },
+      "keywords": [
+        "security",
+        "response",
+        "exposes",
+        "internal",
+        "stack",
+        "trace",
+        "production",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.sensitive-endpoint-lacks-abuse-rat",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "sensitive-endpoint-lacks-abuse-rat",
+      "level": "intermediate",
+      "title": "Sensitive endpoint lacks abuse-rate controls",
+      "signs": "A login, password-reset, OTP, or similarly abuse-prone endpoint can be called repeatedly without throttling or another abuse-control mechanism, and monitoring/tests show brute-force or.",
+      "fix": "Apply per-account/IP/device-aware rate limits and safe retry responses appropriate to the endpoint.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "sensitive",
+          "endpoint",
+          "abuse-rate",
+          "controls",
+          "login"
+        ],
+        "patterns": [
+          "missing express-rate-limit",
+          "no 429 Too Many Requests limit",
+          "unthrottled /login endpoint"
+        ]
+      },
+      "keywords": [
+        "security",
+        "sensitive",
+        "endpoint",
+        "abuse-rate",
+        "controls",
+        "login",
+        "password-reset",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.file-uploads.uploaded-file-mime-type-is-trusted",
+      "projectType": "api-server",
+      "pattern": "file-uploads",
+      "bug": "uploaded-file-mime-type-is-trusted",
+      "level": "basic",
+      "title": "Uploaded file MIME type is trusted without checking its contents",
+      "signs": "Upload validator trusts the client-supplied Content-Type / file.mimetype header without checking magic bytes (file signature), letting disguised files pass validation.",
+      "fix": "validate actual file content and enforce an allowlist.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "file",
+          "uploads",
+          "uploaded",
+          "mime",
+          "type",
+          "is"
+        ],
+        "patterns": [
+          "file.mimetype spoofed upload",
+          "trusting Content-Type on upload",
+          "missing magic bytes validation"
+        ]
+      },
+      "keywords": [
+        "file",
+        "uploads",
+        "uploaded",
+        "mime",
+        "type",
+        "is",
+        "trusted",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.file-uploads.upload-path-traversal-possible",
+      "projectType": "api-server",
+      "pattern": "file-uploads",
+      "bug": "upload-path-traversal-possible",
+      "level": "basic",
+      "title": "Upload path traversal possible",
+      "signs": "Filename contains ../ or path separators and influences the destination path.",
+      "fix": "Generate server-controlled paths and constrain resolved destinations.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "file",
+          "uploads",
+          "upload",
+          "path",
+          "traversal",
+          "possible"
+        ],
+        "patterns": [
+          "../",
+          "Upload path traversal possible"
+        ]
+      },
+      "keywords": [
+        "file",
+        "uploads",
+        "upload",
+        "path",
+        "traversal",
+        "possible",
+        "filename",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.static-hosting.api-fallback-serves-html-for-missi",
+      "projectType": "api-server",
+      "pattern": "static-hosting",
+      "bug": "api-fallback-serves-html-for-missi",
+      "level": "basic",
+      "title": "API fallback serves HTML for missing asset",
+      "signs": "Request for a missing .js file returns index.html with status 200.",
+      "fix": "Restrict SPA fallback to navigation routes and return 404 for missing assets.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "static",
+          "hosting",
+          "api",
+          "fallback",
+          "serves",
+          "html"
+        ],
+        "patterns": [
+          ".js",
+          "index.html"
+        ]
+      },
+      "keywords": [
+        "static",
+        "hosting",
+        "api",
+        "fallback",
+        "serves",
+        "html",
+        "asset",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.integration.frontend-expects-json-but-server-r",
+      "projectType": "api-server",
+      "pattern": "integration",
+      "bug": "frontend-expects-json-but-server-r",
+      "level": "basic",
+      "title": "Frontend expects JSON but server returns plain text",
+      "signs": "response.json() fails because the server sends a plain-text response.",
+      "fix": "Return the documented JSON response format and content type.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "integration",
+          "frontend",
+          "expects",
+          "json",
+          "but",
+          "server"
+        ],
+        "patterns": [
+          "response.json()",
+          "Frontend expects JSON but server"
+        ]
+      },
+      "keywords": [
+        "integration",
+        "frontend",
+        "expects",
+        "json",
+        "but",
+        "server",
+        "returns",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.integration.backend-port-differs-from-frontend",
+      "projectType": "api-server",
+      "pattern": "integration",
+      "bug": "backend-port-differs-from-frontend",
+      "level": "basic",
+      "title": "Backend port differs from frontend API configuration",
+      "signs": "Frontend requests localhost:3000 while the backend listens on another port.",
+      "fix": "Align the API base URL with the actual server configuration.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "integration",
+          "backend",
+          "port",
+          "differs",
+          "frontend",
+          "api"
+        ],
+        "patterns": [
+          "localhost:3000",
+          "Backend port differs from frontend API"
+        ]
+      },
+      "keywords": [
+        "integration",
+        "backend",
+        "port",
+        "differs",
+        "frontend",
+        "api",
+        "configuration",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.express-4-async-route-rejection-is",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "express-4-async-route-rejection-is",
+      "level": "basic",
+      "title": "Express 4 async route rejection is not forwarded",
+      "signs": "In Express 4, an async route rejects and the rejection is not passed to next(err), leaving the request unhandled or hanging. Express 5 automatically forwards rejected route-handler promises.",
+      "fix": "For Express 4, wrap the handler or catch and call next(err); for Express 5, use its promise-rejection behavior and central error middleware.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "async",
+          "route",
+          "rejection",
+          "is",
+          "forwarded"
+        ],
+        "patterns": [
+          "Express async route hangs",
+          "UnhandledPromiseRejection Express",
+          "async handler missing next(err)"
+        ]
+      },
+      "keywords": [
+        "express",
+        "async",
+        "route",
+        "rejection",
+        "is",
+        "forwarded",
+        "in",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.malformed-route-parameter-is-retur",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "malformed-route-parameter-is-retur",
+      "level": "basic",
+      "title": "Malformed route parameter is returned as a server error",
+      "signs": "A malformed percent-encoded route parameter produces URIError, and the application's error handler turns this invalid client path into 500 instead of a controlled 400.",
+      "fix": "Handle URI decoding errors as a client 400 and keep unexpected server exceptions as 500.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "malformed",
+          "route",
+          "parameter",
+          "is",
+          "returned"
+        ],
+        "patterns": [
+          "URIError: Failed to decode param",
+          "decodeURIComponent route param",
+          "malformed percent-encoded URL"
+        ]
+      },
+      "keywords": [
+        "express",
+        "malformed",
+        "route",
+        "parameter",
+        "is",
+        "returned",
+        "as",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.router-route-is-unreachable-becaus",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "router-route-is-unreachable-becaus",
+      "level": "basic",
+      "title": "Router route is unreachable because a 404 catch-all runs first",
+      "signs": "An Express catch-all/404 middleware responds before a later router is mounted, so requests never reach the intended route. Duplicate /api prefixes are covered by #901.",
+      "fix": "Mount application routes before the final 404 handler and error middleware.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "router",
+          "route",
+          "is",
+          "unreachable",
+          "catch-all"
+        ],
+        "patterns": [
+          "/api",
+          "Router route is unreachable because a"
+        ]
+      },
+      "keywords": [
+        "express",
+        "router",
+        "route",
+        "is",
+        "unreachable",
+        "catch-all",
+        "runs",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.error-middleware-has-the-wrong-fun",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "error-middleware-has-the-wrong-fun",
+      "level": "basic",
+      "title": "Error middleware has the wrong function signature",
+      "signs": "an error handler is declared without the four parameters (err, req, res, next) and is treated as ordinary middleware.",
+      "fix": "use the four-argument signature.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "middleware",
+          "function",
+          "signature",
+          "an",
+          "handler"
+        ],
+        "patterns": [
+          "(err, req, res, next)",
+          "Error middleware has the wrong function"
+        ]
+      },
+      "keywords": [
+        "express",
+        "middleware",
+        "function",
+        "signature",
+        "an",
+        "handler",
+        "is",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.json-body-parser-limit-rejects-a-r",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "json-body-parser-limit-rejects-a-r",
+      "level": "basic",
+      "title": "JSON body parser limit rejects a request the API intends to accept",
+      "signs": "express.json() rejects a valid JSON payload with 413 PayloadTooLargeError because the configured limit is below the documented API size.",
+      "fix": "Set a bounded route-appropriate JSON size limit and use a dedicated streaming upload path for files.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "json",
+          "body",
+          "parser",
+          "limit",
+          "rejects"
+        ],
+        "patterns": [
+          "express.json()",
+          "413 PayloadTooLargeError"
+        ]
+      },
+      "keywords": [
+        "express",
+        "json",
+        "body",
+        "parser",
+        "limit",
+        "rejects",
+        "request",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.static-middleware-exposes-unintend",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "static-middleware-exposes-unintend",
+      "level": "basic",
+      "title": "Static middleware exposes unintended directory",
+      "signs": "app.use(express.static(...)) serves the project root (., __dirname) instead of a dedicated public/ directory, exposing .env, package.json, or server code.",
+      "fix": "Restrict static middleware to the intended root.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "static",
+          "middleware",
+          "exposes",
+          "unintended",
+          "directory"
+        ],
+        "patterns": [
+          "express.static(__dirname)",
+          "express.static('.') exposes .env",
+          "static middleware serves root dir"
+        ]
+      },
+      "keywords": [
+        "express",
+        "static",
+        "middleware",
+        "exposes",
+        "unintended",
+        "directory",
+        "app",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.express.router-returns-html-error-instead",
+      "projectType": "api-server",
+      "pattern": "express",
+      "bug": "router-returns-html-error-instead",
+      "level": "basic",
+      "title": "Router returns HTML error instead of JSON",
+      "signs": "API routes under /api/* fall through to Express's default HTML error handler (Cannot GET /api/... or HTML 500 page) instead of returning Content-Type: application/json.",
+      "fix": "Implement a consistent JSON error handler for API routes.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "express",
+          "router",
+          "returns",
+          "html",
+          "of",
+          "json"
+        ],
+        "patterns": [
+          "Cannot GET /api/ HTML response",
+          "Express default HTML error page",
+          "API returns text/html on 404 500"
+        ]
+      },
+      "keywords": [
+        "express",
+        "router",
+        "returns",
+        "html",
+        "of",
+        "json",
+        "api",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask.blueprint-endpoint-name-collision",
+      "projectType": "api-server",
+      "pattern": "flask",
+      "bug": "blueprint-endpoint-name-collision",
+      "level": "basic",
+      "title": "Blueprint endpoint name collision",
+      "signs": "AssertionError reports that an endpoint function is already registered.",
+      "fix": "Give endpoint functions unique names.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "blueprint",
+          "endpoint",
+          "name",
+          "collision",
+          "assertionerror"
+        ],
+        "patterns": [
+          "AssertionError",
+          "Blueprint endpoint name collision"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "blueprint",
+        "endpoint",
+        "name",
+        "collision",
+        "assertionerror",
+        "reports",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask.flask-request-context-unavailable",
+      "projectType": "api-server",
+      "pattern": "flask",
+      "bug": "flask-request-context-unavailable",
+      "level": "basic",
+      "title": "Flask request context unavailable in background task",
+      "signs": "RuntimeError: Working outside of request context.",
+      "fix": "Pass required data explicitly or use an appropriate context strategy.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "request",
+          "context",
+          "unavailable",
+          "in",
+          "background"
+        ],
+        "patterns": [
+          "RuntimeError: Working outside of",
+          "Flask request context unavailable in"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "request",
+        "context",
+        "unavailable",
+        "in",
+        "background",
+        "task",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask.session-modification-not-detected",
+      "projectType": "api-server",
+      "pattern": "flask",
+      "bug": "session-modification-not-detected",
+      "level": "basic",
+      "title": "Session modification not detected",
+      "signs": "Mutating a nested list or dict inside Flask session['cart'].append(...) does not update the session cookie unless session.modified = True is set or the key is reassigned.",
+      "fix": "Reassign the session value or mark the session modified.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "session",
+          "modification",
+          "detected",
+          "mutating",
+          "nested"
+        ],
+        "patterns": [
+          "session.modified = True",
+          "Flask nested session not saved",
+          "Flask session mutation ignored"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "session",
+        "modification",
+        "detected",
+        "mutating",
+        "nested",
+        "list",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.flask.route-accepts-unintended-http-meth",
+      "projectType": "api-server",
+      "pattern": "flask",
+      "bug": "route-accepts-unintended-http-meth",
+      "level": "basic",
+      "title": "Route accepts unintended HTTP methods",
+      "signs": "@app.route('/items', methods=['GET', 'POST', ...]) permits unintended HTTP methods instead of declaring an explicit methods=[...] allowlist that returns 405 Method Not Allowed.",
+      "fix": "Declare the allowed methods explicitly.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "route",
+          "accepts",
+          "unintended",
+          "http",
+          "methods"
+        ],
+        "patterns": [
+          "@app.route methods too broad",
+          "405 Method Not Allowed missing",
+          "Flask route accepts wrong method"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "route",
+        "accepts",
+        "unintended",
+        "http",
+        "methods",
+        "app",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.fastapi.response-model-strips-unexpected-f",
+      "projectType": "api-server",
+      "pattern": "fastapi",
+      "bug": "response-model-strips-unexpected-f",
+      "level": "basic",
+      "title": "Response model strips unexpected fields",
+      "signs": "A FastAPI route returns a dict with keys absent from the declared response_model=..., so FastAPI silently strips those fields from the serialized JSON output.",
+      "fix": "Update the response model or intended output fields.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "response",
+          "model",
+          "strips",
+          "fields",
+          "route"
+        ],
+        "patterns": [
+          "FastAPI response_model strips fields",
+          "missing fields in response_model",
+          "response_model filters output keys"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "response",
+        "model",
+        "strips",
+        "fields",
+        "route",
+        "returns",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.fastapi.dependency-override-remains-active",
+      "projectType": "api-server",
+      "pattern": "fastapi",
+      "bug": "dependency-override-remains-active",
+      "level": "basic",
+      "title": "Dependency override remains active in tests",
+      "signs": "A test sets app.dependency_overrides[dep] = mock_dep without calling app.dependency_overrides.clear() in teardown, leaving mocked dependencies active in later tests.",
+      "fix": "Restore or clear dependency overrides during teardown.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "dependency",
+          "override",
+          "remains",
+          "active",
+          "in"
+        ],
+        "patterns": [
+          "app.dependency_overrides.clear()",
+          "dependency_overrides leaks tests",
+          "FastAPI mock dependency persists"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "dependency",
+        "override",
+        "remains",
+        "active",
+        "in",
+        "tests",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.fastapi.background-task-error-cannot-chang",
+      "projectType": "api-server",
+      "pattern": "fastapi",
+      "bug": "background-task-error-cannot-chang",
+      "level": "basic",
+      "title": "Background task error cannot change response",
+      "signs": "A BackgroundTasks.add_task(...) function raises an exception after FastAPI has already sent 200/202 headers, so the failure cannot alter the HTTP response.",
+      "fix": "Use background tasks only for work that does not require changing the completed response.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "background",
+          "task",
+          "cannot",
+          "change",
+          "response"
+        ],
+        "patterns": [
+          "BackgroundTasks.add_task exception",
+          "BackgroundTasks fails after 200",
+          "BackgroundTasks cannot return 500"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "background",
+        "task",
+        "cannot",
+        "change",
+        "response",
+        "backgroundtasks",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.fastapi.upload-parameter-declared-as-ordin",
+      "projectType": "api-server",
+      "pattern": "fastapi",
+      "bug": "upload-parameter-declared-as-ordin",
+      "level": "basic",
+      "title": "Upload parameter declared as ordinary string",
+      "signs": "A multipart upload route declares file: str instead of file: UploadFile = File(...), failing to populate the uploaded file or returning 422 Unprocessable Entity.",
+      "fix": "Declare the parameter using UploadFile or File.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "upload",
+          "parameter",
+          "declared",
+          "as",
+          "ordinary"
+        ],
+        "patterns": [
+          "UploadFile = File(...) missing",
+          "FastAPI upload parameter str",
+          "422 multipart form UploadFile"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "upload",
+        "parameter",
+        "declared",
+        "as",
+        "ordinary",
+        "string",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.api-returns-200-for-failed-operati",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "api-returns-200-for-failed-operati",
+      "level": "basic",
+      "title": "API returns 200 for failed operation",
+      "signs": "Endpoint returns HTTP 200 OK with an error body ({ error: ... }, { success: false }) instead of a 4xx/5xx status, causing clients checking response.ok to treat failures as success.",
+      "fix": "Use an appropriate HTTP error status.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "api",
+          "returns",
+          "failed",
+          "operation",
+          "endpoint"
+        ],
+        "patterns": [
+          "200 OK with error JSON payload",
+          "response.ok true on API failure",
+          "returns 200 instead of 400 500"
+        ]
+      },
+      "keywords": [
+        "http",
+        "api",
+        "returns",
+        "failed",
+        "operation",
+        "endpoint",
+        "ok",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.api-returns-204-with-a-response-bo",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "api-returns-204-with-a-response-bo",
+      "level": "basic",
+      "title": "API returns 204 with a response body",
+      "signs": "Client fails or behaves inconsistently when parsing a 204 response.",
+      "fix": "Return no body with 204 or choose a status that permits content.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "api",
+          "returns",
+          "response",
+          "body",
+          "client"
+        ],
+        "patterns": [
+          "API returns 204 with a response body"
+        ]
+      },
+      "keywords": [
+        "http",
+        "api",
+        "returns",
+        "response",
+        "body",
+        "client",
+        "or",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.cache-serves-private-user-response",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "cache-serves-private-user-response",
+      "level": "basic",
+      "title": "Cache serves private user response publicly",
+      "signs": "User-specific responses lack Cache-Control: private, no-store (or set Cache-Control: public), allowing CDNs or shared proxies to cache and serve private data to other users.",
+      "fix": "Set suitable private or no-store cache directives.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "cache",
+          "serves",
+          "private",
+          "user",
+          "response"
+        ],
+        "patterns": [
+          "Cache-Control: public private data",
+          "Cache-Control: private, no-store",
+          "CDN caches authenticated response"
+        ]
+      },
+      "keywords": [
+        "http",
+        "cache",
+        "serves",
+        "private",
+        "user",
+        "response",
+        "publicly",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.conditional-get-does-not-evaluate",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "conditional-get-does-not-evaluate",
+      "level": "basic",
+      "title": "Conditional GET does not evaluate a supplied ETag",
+      "signs": "The server issues an ETag and receives If-None-Match for a GET/HEAD request, but fails to compare the validator and return 304 Not Modified when the representation is unchanged.",
+      "fix": "Evaluate the validator and return 304 for an unchanged representation, otherwise return the current representation and ETag.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "conditional",
+          "get",
+          "evaluate",
+          "supplied",
+          "etag"
+        ],
+        "patterns": [
+          "If-None-Match",
+          "304 Not Modified"
+        ]
+      },
+      "keywords": [
+        "http",
+        "conditional",
+        "get",
+        "evaluate",
+        "supplied",
+        "etag",
+        "server",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.http.redirect-changes-post-behavior-une",
+      "projectType": "api-server",
+      "pattern": "http",
+      "bug": "redirect-changes-post-behavior-une",
+      "level": "basic",
+      "title": "Redirect changes POST behavior unexpectedly",
+      "signs": "Server responds to a POST request with a 301 or 302 redirect, causing clients to replay the follow-up request as GET without its body instead of preserving POST with 307/308.",
+      "fix": "Choose the appropriate redirect status for the intended method behavior.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "http",
+          "redirect",
+          "changes",
+          "post",
+          "behavior",
+          "server"
+        ],
+        "patterns": [
+          "301 302 redirect turns POST to GET",
+          "use 307 308 redirect for POST",
+          "POST body dropped on 302 redirect"
+        ]
+      },
+      "keywords": [
+        "http",
+        "redirect",
+        "changes",
+        "post",
+        "behavior",
+        "server",
+        "responds",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.hosting.server-binds-only-to-loopback-inte",
+      "projectType": "api-server",
+      "pattern": "hosting",
+      "bug": "server-binds-only-to-loopback-inte",
+      "level": "basic",
+      "title": "Server binds only to loopback interface",
+      "signs": "Server binds to loopback 127.0.0.1 or localhost (app.listen(port, '127.0.0.1'), uvicorn --host 127.0.0.1) instead of 0.0.0.0, making it unreachable via the deployment platform.",
+      "fix": "Bind to the host interface required by the environment.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "hosting",
+          "server",
+          "binds",
+          "to",
+          "loopback",
+          "interface"
+        ],
+        "patterns": [
+          "bind 0.0.0.0 instead of 127.0.0.1",
+          "uvicorn --host 127.0.0.1 container",
+          "unreachable loopback 127.0.0.1"
+        ]
+      },
+      "keywords": [
+        "hosting",
+        "server",
+        "binds",
+        "to",
+        "loopback",
+        "interface",
+        "or",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.hosting.production-server-uses-development",
+      "projectType": "api-server",
+      "pattern": "hosting",
+      "bug": "production-server-uses-development",
+      "level": "basic",
+      "title": "Production server uses development reload mode",
+      "signs": "Production server launches with development auto-reload (uvicorn --reload, nodemon, flask run --reload), causing extra watcher processes and unexpected restarts in deployment logs.",
+      "fix": "Disable development reload behavior in production.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "hosting",
+          "production",
+          "server",
+          "uses",
+          "development",
+          "reload"
+        ],
+        "patterns": [
+          "uvicorn --reload in production",
+          "nodemon used in production",
+          "dev reload watcher in container"
+        ]
+      },
+      "keywords": [
+        "hosting",
+        "production",
+        "server",
+        "uses",
+        "development",
+        "reload",
+        "mode",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.hosting.reverse-proxy-headers-are-not-trus",
+      "projectType": "api-server",
+      "pattern": "hosting",
+      "bug": "reverse-proxy-headers-are-not-trus",
+      "level": "basic",
+      "title": "Reverse proxy headers are not trusted from the configured proxy",
+      "signs": "The app sits behind a known TLS-terminating proxy, but the framework ignores the trusted forwarded-protocol/host headers and builds http URLs or secure-cookie decisions incorrectly.",
+      "fix": "Configure trust only for the known proxy/hop range (Express trust proxy; Uvicorn forwarded-header trusted hosts) and reject untrusted forwarded headers.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "hosting",
+          "reverse",
+          "proxy",
+          "headers",
+          "trusted",
+          "configured"
+        ],
+        "patterns": [
+          "app.set('trust proxy', 1)",
+          "X-Forwarded-Proto: https ignored",
+          "req.protocol http behind proxy"
+        ]
+      },
+      "keywords": [
+        "hosting",
+        "reverse",
+        "proxy",
+        "headers",
+        "trusted",
+        "configured",
+        "app",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.hosting.health-check-uses-protected-endpoi",
+      "projectType": "api-server",
+      "pattern": "hosting",
+      "bug": "health-check-uses-protected-endpoi",
+      "level": "basic",
+      "title": "Health check uses protected endpoint",
+      "signs": "Deployment health check hits an auth-protected route and receives 401/403, marking the container unhealthy instead of probing a narrowly scoped public /healthz endpoint.",
+      "fix": "Provide a narrowly scoped health endpoint.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "hosting",
+          "health",
+          "check",
+          "uses",
+          "protected",
+          "endpoint"
+        ],
+        "patterns": [
+          "health check returns 401 403",
+          "/healthz behind auth middleware",
+          "deployment unhealthy auth probe"
+        ]
+      },
+      "keywords": [
+        "hosting",
+        "health",
+        "check",
+        "uses",
+        "protected",
+        "endpoint",
+        "deployment",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.hosting.dynamically-assigned-hosting-port",
+      "projectType": "api-server",
+      "pattern": "hosting",
+      "bug": "dynamically-assigned-hosting-port",
+      "level": "basic",
+      "title": "Dynamically assigned hosting port is ignored",
+      "signs": "Server listens on a hardcoded port (app.listen(3000)) instead of reading process.env.PORT or os.environ['PORT'] and binding 0.0.0.0, failing platform port checks.",
+      "fix": "read the platform-provided port and bind to the required interface.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "hosting",
+          "dynamically",
+          "assigned",
+          "port",
+          "is",
+          "ignored"
+        ],
+        "patterns": [
+          "process.env.PORT ignored",
+          "hardcoded port 3000 in deploy",
+          "os.environ['PORT'] missing"
+        ]
+      },
+      "keywords": [
+        "hosting",
+        "dynamically",
+        "assigned",
+        "port",
+        "is",
+        "ignored",
+        "server",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.raw-model-response-exposes-fields",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "raw-model-response-exposes-fields",
+      "level": "basic",
+      "title": "Raw model response exposes fields outside the public API contract",
+      "signs": "A route serializes an ORM/database model directly and the resulting JSON includes sensitive or internal fields such as password hashes, private flags, or implementation columns.",
+      "fix": "Return an explicit response schema/DTO that allowlists public fields; returning a model is safe only when its serializer excludes private data.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "raw",
+          "model",
+          "response",
+          "exposes"
+        ],
+        "patterns": [
+          "res.json(user) leaks passwordHash",
+          "raw ORM model returned in JSON",
+          "missing response DTO serializer"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "raw",
+        "model",
+        "response",
+        "exposes",
+        "fields",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.api-field-naming-differs-between-f",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "api-field-naming-differs-between-f",
+      "level": "basic",
+      "title": "API field naming differs between frontend and backend",
+      "signs": "Frontend expects userName but backend returns user_name.",
+      "fix": "Establish and consistently apply one naming convention.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "field",
+          "naming",
+          "differs",
+          "frontend"
+        ],
+        "patterns": [
+          "userName",
+          "user_name"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "field",
+        "naming",
+        "differs",
+        "frontend",
+        "backend",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.missing-resource-treated-as-server",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "missing-resource-treated-as-server",
+      "level": "basic",
+      "title": "Missing resource treated as server error",
+      "signs": "Lookup for nonexistent record returns HTTP 500.",
+      "fix": "Return an appropriate not-found response.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "resource",
+          "treated",
+          "as",
+          "server"
+        ],
+        "patterns": [
+          "Missing resource treated as server error"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "resource",
+        "treated",
+        "as",
+        "server",
+        "lookup",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.create-endpoint-violates-a-documen",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "create-endpoint-violates-a-documen",
+      "level": "basic",
+      "title": "Create endpoint violates a documented uniqueness constraint",
+      "signs": "Two requests create records that must be unique by a documented business key (for example, username/slug), and the database/API accepts both because no unique constraint or conflict handling.",
+      "fix": "Enforce uniqueness with a database constraint and return a documented conflict response; retry-safe payment/operation semantics are covered by #979.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "create",
+          "endpoint",
+          "violates",
+          "documented"
+        ],
+        "patterns": [
+          "duplicate POST creates two rows",
+          "missing UNIQUE constraint 409",
+          "non-idempotent resource creation"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "create",
+        "endpoint",
+        "violates",
+        "documented",
+        "uniqueness",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.partial-update-overwrites-omitted",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "partial-update-overwrites-omitted",
+      "level": "basic",
+      "title": "Partial update overwrites omitted fields with null/default values",
+      "signs": "A PATCH/partial-update request omits a field, but request parsing/model mapping turns that omission into null/undefined and overwrites the stored value.",
+      "fix": "Distinguish absent fields from explicit null; update only supplied fields and define how explicit null is handled.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "partial",
+          "update",
+          "overwrites",
+          "omitted"
+        ],
+        "patterns": [
+          "update wipes unspecified fields",
+          "PATCH overwrites omitted keys",
+          "partial update resets fields to null"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "partial",
+        "update",
+        "overwrites",
+        "omitted",
+        "fields",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.offset-pagination-skips-or-repeats",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "offset-pagination-skips-or-repeats",
+      "level": "basic",
+      "title": "Offset pagination skips or repeats records during concurrent inserts",
+      "signs": "LIMIT / OFFSET pagination (?page=2&limit=20) skips or repeats records when concurrent inserts shift rows between page fetches instead of using cursor/keyset pagination (?cursor=...).",
+      "fix": "use cursor/keyset pagination for changing datasets.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "offset",
+          "pagination",
+          "skips",
+          "or"
+        ],
+        "patterns": [
+          "OFFSET pagination duplicates rows",
+          "LIMIT OFFSET concurrent inserts",
+          "cursor keyset pagination needed"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "offset",
+        "pagination",
+        "skips",
+        "or",
+        "repeats",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.pagination-limit-accepts-negative",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "pagination-limit-accepts-negative",
+      "level": "basic",
+      "title": "Pagination limit accepts negative values",
+      "signs": "Request with limit=-1 produces unexpected database behavior.",
+      "fix": "Validate and bound pagination parameters.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "pagination",
+          "limit",
+          "accepts",
+          "negative"
+        ],
+        "patterns": [
+          "limit=-1",
+          "Pagination limit accepts negative values"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "pagination",
+        "limit",
+        "accepts",
+        "negative",
+        "values",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.sorting-parameter-allows-arbitrary",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "sorting-parameter-allows-arbitrary",
+      "level": "basic",
+      "title": "Sorting parameter allows arbitrary field access",
+      "signs": "Client-supplied ?sort= parameter is interpolated directly into ORDER BY without an allowlist of supported columns, causing query failures or exposing internal fields.",
+      "fix": "Allowlist supported sort fields.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "sorting",
+          "parameter",
+          "allows",
+          "arbitrary"
+        ],
+        "patterns": [
+          "unvalidated ?sort= ORDER BY",
+          "arbitrary sort column injection",
+          "allowlist sort fields missing"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "sorting",
+        "parameter",
+        "allows",
+        "arbitrary",
+        "field",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.search-endpoint-interprets-empty-q",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "search-endpoint-interprets-empty-q",
+      "level": "basic",
+      "title": "Search endpoint interprets empty query as full scan",
+      "signs": "Search endpoint (GET /search?q=) treats an empty or whitespace q parameter as LIKE '%%', performing a full table scan instead of enforcing a minimum query length.",
+      "fix": "Define and validate minimum search input.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "search",
+          "endpoint",
+          "interprets",
+          "empty"
+        ],
+        "patterns": [
+          "empty ?q= triggers full table scan",
+          "GET /search?q= returns all rows",
+          "LIKE '%%' empty search query"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "search",
+        "endpoint",
+        "interprets",
+        "empty",
+        "query",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.date-filter-silently-uses-the-serv",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "date-filter-silently-uses-the-serv",
+      "level": "basic",
+      "title": "Date filter silently uses the server's timezone",
+      "signs": "The API has a documented timezone/date-range contract, but it parses boundaries using the server's local timezone, shifting results for users in another zone.",
+      "fix": "Define whether inputs represent dates or instants; parse in the documented timezone and use an unambiguous half-open range for timestamps.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "date",
+          "filter",
+          "silently",
+          "uses"
+        ],
+        "patterns": [
+          "date filter uses server timezone",
+          "UTC ISO-8601 date boundary shift",
+          "datetime.now() timezone mismatch"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "date",
+        "filter",
+        "silently",
+        "uses",
+        "server",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.api-returns-inconsistent-error-sch",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "api-returns-inconsistent-error-sch",
+      "level": "basic",
+      "title": "API returns inconsistent error schema",
+      "signs": "Different routes return incompatible error JSON schemas ({ error }, { message }, { detail }) instead of a single standardized format (such as RFC 9457 application/problem+json).",
+      "fix": "Standardize error response serialization.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "returns",
+          "inconsistent",
+          "schema",
+          "different"
+        ],
+        "patterns": [
+          "inconsistent API error JSON shape",
+          "error vs message vs detail field",
+          "standardize error response schema"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "returns",
+        "inconsistent",
+        "schema",
+        "different",
+        "routes",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.request-correlation-id-is-missing",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "request-correlation-id-is-missing",
+      "level": "basic",
+      "title": "Request correlation ID is missing where request tracing is required",
+      "signs": "A multi-service or asynchronous API requires request-level tracing, but logs cannot correlate a failed request across components because no trusted correlation ID is generated or propagated.",
+      "fix": "Generate or validate a request ID at the edge, propagate it across internal calls, and include it in structured logs; avoid trusting arbitrary client IDs without validation.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "request",
+          "correlation",
+          "id",
+          "is"
+        ],
+        "patterns": [
+          "X-Request-Id missing in logs",
+          "missing request correlation ID",
+          "req.id not logged on 500 error"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "request",
+        "correlation",
+        "id",
+        "is",
+        "tracing",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.validation-error-reports-internal",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "validation-error-reports-internal",
+      "level": "basic",
+      "title": "Validation error reports internal field paths",
+      "signs": "Validation 400/422 errors return internal ORM/DB column names or nested schema paths (body.usr_email_addr) instead of translating them into stable public API field names.",
+      "fix": "Translate validation errors into a stable public schema.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "validation",
+          "reports",
+          "internal",
+          "field"
+        ],
+        "patterns": [
+          "validation error exposes DB column",
+          "internal field path in 422 error",
+          "raw schema path in error response"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "validation",
+        "reports",
+        "internal",
+        "field",
+        "paths",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.idempotency-key-ignored-on-retry",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "idempotency-key-ignored-on-retry",
+      "level": "basic",
+      "title": "Idempotency key ignored on retry",
+      "signs": "A retried POST payment or creation request sends the same Idempotency-Key header, but the server fails to persist and validate it, executing the operation twice.",
+      "fix": "Persist and validate idempotency keys for operations requiring them.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "idempotency",
+          "key",
+          "ignored",
+          "on"
+        ],
+        "patterns": [
+          "Idempotency-Key header ignored",
+          "duplicate charge on POST retry",
+          "missing idempotency key store"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "idempotency",
+        "key",
+        "ignored",
+        "on",
+        "retry",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.api-design.concurrent-updates-overwrite-newer",
+      "projectType": "api-server",
+      "pattern": "api-design",
+      "bug": "concurrent-updates-overwrite-newer",
+      "level": "basic",
+      "title": "Concurrent updates overwrite newer data",
+      "signs": "Concurrent PUT/PATCH updates modify the same resource without optimistic concurrency checks (ETag/If-Match or a version column returning 409/412), causing lost updates.",
+      "fix": "Use optimistic concurrency or version checks.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "api",
+          "design",
+          "concurrent",
+          "updates",
+          "overwrite",
+          "newer"
+        ],
+        "patterns": [
+          "lost update concurrent PATCH",
+          "missing ETag If-Match 412",
+          "optimistic locking version 409"
+        ]
+      },
+      "keywords": [
+        "api",
+        "design",
+        "concurrent",
+        "updates",
+        "overwrite",
+        "newer",
+        "data",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.database-connection-remains-open-a",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "database-connection-remains-open-a",
+      "level": "intermediate",
+      "title": "Database connection remains open after request",
+      "signs": "Request handler acquires a DB connection (pool.connect(), SessionLocal()) without releasing it in finally or a context manager, leaking connections until the pool is exhausted.",
+      "fix": "Release connections using the framework's lifecycle or context manager.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "connection",
+          "remains",
+          "open",
+          "request"
+        ],
+        "patterns": [
+          "client.release() missing finally",
+          "pool.connect() connection leak",
+          "SessionLocal() not closed"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "connection",
+        "remains",
+        "open",
+        "request",
+        "handler",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.database-pool-contention-causes-me",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "database-pool-contention-causes-me",
+      "level": "intermediate",
+      "title": "Database pool contention causes measured request timeouts",
+      "signs": "Load metrics show requests waiting for a connection, pool wait time rising, or errors such as QueuePool limit ... reached; the recipe is not triggered by merely having a small pool.",
+      "fix": "Check connection leaks and query duration first, then tune pool size/timeouts to the measured workload.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "pool",
+          "contention",
+          "measured",
+          "request"
+        ],
+        "patterns": [
+          "QueuePool limit of size reached",
+          "connection pool timeout exceeded",
+          "pool_size max_overflow exhausted"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "pool",
+        "contention",
+        "measured",
+        "request",
+        "timeouts",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.failed-database-transaction-is-not",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "failed-database-transaction-is-not",
+      "level": "intermediate",
+      "title": "Failed database transaction is not rolled back",
+      "signs": "A transaction is managed manually, an operation fails, and code reuses the connection/session without rollback, producing an aborted transaction or leaving partial work.",
+      "fix": "Rollback on failure or use the framework's transaction context manager.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "failed",
+          "transaction",
+          "is",
+          "rolled"
+        ],
+        "patterns": [
+          "current transaction is aborted",
+          "missing ROLLBACK in catch block",
+          "session.rollback() not called"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "failed",
+        "transaction",
+        "is",
+        "rolled",
+        "back",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.transaction-committed-before-depen",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "transaction-committed-before-depen",
+      "level": "intermediate",
+      "title": "Transaction committed before dependent operation",
+      "signs": "An earlier write issues COMMIT before a dependent write executes, leaving partial database state if the second operation fails instead of grouping both in a single transaction.",
+      "fix": "Group dependent changes into one transaction.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "transaction",
+          "committed",
+          "dependent",
+          "operation"
+        ],
+        "patterns": [
+          "COMMIT before dependent query",
+          "partial writes across transactions",
+          "non-atomic multi-step DB write"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "transaction",
+        "committed",
+        "dependent",
+        "operation",
+        "an",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.database-query-runs-synchronously",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "database-query-runs-synchronously",
+      "level": "intermediate",
+      "title": "Database query runs synchronously in async endpoint",
+      "signs": "An async def FastAPI endpoint runs a blocking synchronous DB driver (psycopg2, sync SQLAlchemy Session), stalling the asyncio event loop during database I/O.",
+      "fix": "Use an async-compatible driver or offload blocking work.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "query",
+          "runs",
+          "synchronously",
+          "in"
+        ],
+        "patterns": [
+          "sync DB query in async def",
+          "blocking event loop SQLAlchemy",
+          "psycopg2 inside async FastAPI"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "query",
+        "runs",
+        "synchronously",
+        "in",
+        "async",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.selected-json-encoder-cannot-seria",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "selected-json-encoder-cannot-seria",
+      "level": "intermediate",
+      "title": "Selected JSON encoder cannot serialize the returned database value",
+      "signs": "The specific encoder raises TypeError for a returned row/driver object (for example, a raw SQLAlchemy Row or ObjectId).",
+      "fix": "Convert to a documented response schema or use the framework's supported encoder for the exact type.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "selected",
+          "json",
+          "encoder",
+          "cannot"
+        ],
+        "patterns": [
+          "is not JSON serializable",
+          "SQLAlchemy Row JSON serialization",
+          "Decimal ObjectId JSON TypeError"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "selected",
+        "json",
+        "encoder",
+        "cannot",
+        "serialize",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.list-endpoint-performs-an-evidence",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "list-endpoint-performs-an-evidence",
+      "level": "intermediate",
+      "title": "List endpoint performs an evidenced N+1 query pattern",
+      "signs": "Query logging shows one parent query followed by one additional relation query per returned row, and this materially increases latency for the list size.",
+      "fix": "Use appropriate eager loading, a join, or a batched query and verify query count after the change.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "list",
+          "endpoint",
+          "performs",
+          "an"
+        ],
+        "patterns": [
+          "N+1 query in list endpoint",
+          "lazy load loop missing joinedload",
+          "selectinload eager loading ORM"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "list",
+        "endpoint",
+        "performs",
+        "an",
+        "evidenced",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.database-connection-string-contain",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "database-connection-string-contain",
+      "level": "intermediate",
+      "title": "Database connection string contains unescaped special characters",
+      "signs": "DATABASE_URL embeds a password with unescaped reserved characters (@, :, /, #, %) instead of percent-encoding via encodeURIComponent or urllib.parse.quote_plus.",
+      "fix": "Encode credentials correctly or use structured connection configuration.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "connection",
+          "string",
+          "contains",
+          "unescaped"
+        ],
+        "patterns": [
+          "DATABASE_URL unescaped @ or :",
+          "quote_plus database password",
+          "connection string special chars"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "connection",
+        "string",
+        "contains",
+        "unescaped",
+        "special",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.app-serves-requests-before-databas",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "app-serves-requests-before-databas",
+      "level": "intermediate",
+      "title": "App serves requests before database is ready",
+      "signs": "At startup, database-dependent requests arrive before the database is reachable and fail transiently. This is startup ordering, not an incorrect readiness probe (#998).",
+      "fix": "Retry with bounded backoff before serving traffic, or keep the instance unready until the database is usable.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "app",
+          "serves",
+          "requests",
+          "is"
+        ],
+        "patterns": [
+          "ECONNREFUSED 5432 on startup",
+          "DB not ready on container boot",
+          "could not connect to server 5432"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "app",
+        "serves",
+        "requests",
+        "is",
+        "ready",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.database-integration.migration-step-runs-from-every-wor",
+      "projectType": "api-server",
+      "pattern": "database-integration",
+      "bug": "migration-step-runs-from-every-wor",
+      "level": "intermediate",
+      "title": "Migration step runs from every worker at startup",
+      "signs": "A multi-worker/multi-replica deployment launches the same schema migration concurrently from each process, and the database reports duplicate DDL/lock/migration conflicts.",
+      "fix": "Run schema migrations once as a deployment step or use a reliable migration lock; keep this out of the default beginner/intermediate recipe set.",
+      "check": "Run the endpoint under test load and verify query count, transactions, and clean connection release.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "database",
+          "integration",
+          "migration",
+          "step",
+          "runs",
+          "worker"
+        ],
+        "patterns": [
+          "concurrent alembic upgrade head",
+          "multi-worker migration race",
+          "prisma migrate deploy lock error"
+        ]
+      },
+      "keywords": [
+        "database",
+        "integration",
+        "migration",
+        "step",
+        "runs",
+        "worker",
+        "at",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.password-reset-token-reusable",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "password-reset-token-reusable",
+      "level": "intermediate",
+      "title": "Password reset token reusable",
+      "signs": "Password reset endpoint (POST /reset-password) accepts the same reset token multiple times because it is neither invalidated nor marked used_at after a successful reset.",
+      "fix": "Mark tokens as used and invalidate them after successful reset.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "password",
+          "reset",
+          "token",
+          "reusable",
+          "endpoint"
+        ],
+        "patterns": [
+          "reset token reusable after use",
+          "password reset token not revoked",
+          "missing used_at on reset token"
+        ]
+      },
+      "keywords": [
+        "security",
+        "password",
+        "reset",
+        "token",
+        "reusable",
+        "endpoint",
+        "post",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.password-reset-token-has-no-expiry",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "password-reset-token-has-no-expiry",
+      "level": "intermediate",
+      "title": "Password reset token has no expiry",
+      "signs": "Password reset tokens omit an expires_at column or skip checking expires_at > NOW() server-side, leaving old reset links valid indefinitely.",
+      "fix": "Set a short expiry and validate it server-side.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "password",
+          "reset",
+          "token",
+          "no",
+          "expiry"
+        ],
+        "patterns": [
+          "reset token missing expires_at",
+          "password reset link never expires",
+          "reset token expiry not checked"
+        ]
+      },
+      "keywords": [
+        "security",
+        "password",
+        "reset",
+        "token",
+        "no",
+        "expiry",
+        "tokens",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.password-reset-response-leaks-acco",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "password-reset-response-leaks-acco",
+      "level": "intermediate",
+      "title": "Password reset response leaks account existence",
+      "signs": "POST /forgot-password returns 404 Email not found for unregistered addresses instead of a uniform 200/202 response, leaking whether an email is registered.",
+      "fix": "Use consistent public responses for account lookup.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "password",
+          "reset",
+          "response",
+          "leaks",
+          "account"
+        ],
+        "patterns": [
+          "forgot-password 404 email not found",
+          "password reset account enumeration",
+          "leaks registered email on reset"
+        ]
+      },
+      "keywords": [
+        "security",
+        "password",
+        "reset",
+        "response",
+        "leaks",
+        "account",
+        "existence",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.role-ownership-authorization-is-en",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "role-ownership-authorization-is-en",
+      "level": "intermediate",
+      "title": "Role/ownership authorization is enforced only by frontend visibility",
+      "signs": "An authenticated user can call a protected route directly because the backend checks only whether the admin button is visible, not whether the principal has the required role/ownership permission.",
+      "fix": "Enforce role and resource-level authorization on every protected server operation.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "role",
+          "ownership",
+          "authorization",
+          "is",
+          "enforced"
+        ],
+        "patterns": [
+          "frontend-only role check",
+          "admin route missing 403 check",
+          "hidden button unprotected API"
+        ]
+      },
+      "keywords": [
+        "security",
+        "role",
+        "ownership",
+        "authorization",
+        "is",
+        "enforced",
+        "by",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.file-download-endpoint-trusts-user",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "file-download-endpoint-trusts-user",
+      "level": "intermediate",
+      "title": "File download endpoint trusts user-supplied path",
+      "signs": "File download route passes req.query.file directly to path.join(BASE_DIR, file) or send_file(...) without verifying path.resolve(...) stays inside the allowed root, enabling ../../ path traversal.",
+      "fix": "Resolve paths safely and enforce allowed file roots.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "file",
+          "download",
+          "endpoint",
+          "trusts",
+          "user-supplied"
+        ],
+        "patterns": [
+          "send_file path traversal ../",
+          "req.query.file path.join traversal",
+          "arbitrary file read download API"
+        ]
+      },
+      "keywords": [
+        "security",
+        "file",
+        "download",
+        "endpoint",
+        "trusts",
+        "user-supplied",
+        "path",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.security.secrets-committed-through-example",
+      "projectType": "api-server",
+      "pattern": "security",
+      "bug": "secrets-committed-through-example",
+      "level": "intermediate",
+      "title": "Secrets committed through example configuration",
+      "signs": "Real credentials are stored in tracked .env or configuration files.",
+      "fix": "Use environment-managed secrets and safe example placeholders.",
+      "check": "Test both authorized and unauthorized requests and verify status codes, headers, and logs.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "security",
+          "secrets",
+          "committed",
+          "example",
+          "configuration",
+          "real"
+        ],
+        "patterns": [
+          ".env",
+          "Secrets committed through example"
+        ]
+      },
+      "keywords": [
+        "security",
+        "secrets",
+        "committed",
+        "example",
+        "configuration",
+        "real",
+        "credentials",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.deployment.environment-variable-differs-betwe",
+      "projectType": "api-server",
+      "pattern": "deployment",
+      "bug": "environment-variable-differs-betwe",
+      "level": "intermediate",
+      "title": "Environment variable differs between development and production",
+      "signs": "Application reads a local .env variable (process.env.API_KEY, os.getenv('SECRET_KEY')) that is missing or renamed in production, causing runtime undefined/None failures instead of startup.",
+      "fix": "Validate required configuration during startup.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "deployment",
+          "environment",
+          "variable",
+          "differs",
+          "development",
+          "production"
+        ],
+        "patterns": [
+          "process.env undefined in prod",
+          "missing env var in deployment",
+          "os.getenv returns None in prod"
+        ]
+      },
+      "keywords": [
+        "deployment",
+        "environment",
+        "variable",
+        "differs",
+        "development",
+        "production",
+        "application",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.deployment.readiness-probe-reports-healthy-be",
+      "projectType": "api-server",
+      "pattern": "deployment",
+      "bug": "readiness-probe-reports-healthy-be",
+      "level": "intermediate",
+      "title": "Readiness probe reports healthy before required dependencies work",
+      "signs": "A load balancer/orchestrator receives 200 from the readiness endpoint while a required database/cache dependency is unavailable, so it routes traffic to an instance that cannot serve normal.",
+      "fix": "Make readiness reflect dependencies required to serve traffic; keep liveness focused on whether the process itself is alive.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "deployment",
+          "readiness",
+          "probe",
+          "reports",
+          "healthy",
+          "required"
+        ],
+        "patterns": [
+          "/ready returns 200 before DB ready",
+          "readiness probe skips DB check",
+          "liveness vs readiness probe"
+        ]
+      },
+      "keywords": [
+        "deployment",
+        "readiness",
+        "probe",
+        "reports",
+        "healthy",
+        "required",
+        "dependencies",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.deployment.graceful-shutdown-abandons-active",
+      "projectType": "api-server",
+      "pattern": "deployment",
+      "bug": "graceful-shutdown-abandons-active",
+      "level": "intermediate",
+      "title": "Graceful shutdown abandons active requests",
+      "signs": "Server exits immediately on SIGTERM without calling server.close() to stop new connections and drain active requests, causing 502 Bad Gateway or ECONNRESET during deploys.",
+      "fix": "Stop accepting new requests and allow active work to finish.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "deployment",
+          "graceful",
+          "shutdown",
+          "abandons",
+          "active",
+          "requests"
+        ],
+        "patterns": [
+          "SIGTERM drops active requests",
+          "server.close() graceful shutdown",
+          "502 ECONNRESET during deploy"
+        ]
+      },
+      "keywords": [
+        "deployment",
+        "graceful",
+        "shutdown",
+        "abandons",
+        "active",
+        "requests",
+        "server",
+        "servers"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.api-server.deployment.critical-background-task-is-lost-w",
+      "projectType": "api-server",
+      "pattern": "deployment",
+      "bug": "critical-background-task-is-lost-w",
+      "level": "intermediate",
+      "title": "Critical background task is lost when the process restarts",
+      "signs": "An email, webhook, billing, or other task that the product promises to deliver is held only in process memory and is lost if the server restarts before execution.",
+      "fix": "Persist the task before acknowledging it and process it through a durable queue/store; exclude queue architecture from the default beginner/intermediate matching set.",
+      "check": "Send test requests to the endpoint and confirm status code, headers, and response body match the contract.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "deployment",
+          "critical",
+          "background",
+          "task",
+          "is",
+          "lost"
+        ],
+        "patterns": [
+          "in-memory job queue lost on restart",
+          "setTimeout background job durability",
+          "use BullMQ Celery persistent queue"
+        ]
+      },
+      "keywords": [
+        "deployment",
+        "critical",
+        "background",
+        "task",
+        "is",
+        "lost",
+        "process",
+        "servers"
+      ],
+      "related": []
     }
   ]
 }

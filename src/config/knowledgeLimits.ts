@@ -31,6 +31,8 @@ export const KNOWLEDGE_LIMITS = {
     triggerPatternsMax: 6,
     triggerPatternMin: 3,
     triggerPatternMax: 40,
+    /** A bare word or tag shorter than this (like `let`, `null`, `<p>`) is too common to bring a recipe by itself. It still adds to the score. */
+    strongPatternMin: 6,
     triggerSkillIdsMax: 4,
     /** Pattern search never looks at more than this many characters of question plus code window. */
     searchMaxChars: 8 * 1024,
