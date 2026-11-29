@@ -367,10 +367,7 @@
           "at",
           "startup"
         ],
-        "patterns": [
-          "undefined",
-          "None"
-        ]
+        "patterns": []
       },
       "keywords": [
         "configuration",
@@ -825,7 +822,6 @@
           "twice"
         ],
         "patterns": [
-          "/api",
           "/api/api/..."
         ]
       },
@@ -1107,8 +1103,7 @@
           "status"
         ],
         "patterns": [
-          "201 Created",
-          "200"
+          "201 Created"
         ]
       },
       "keywords": [
@@ -1147,7 +1142,6 @@
           "as"
         ],
         "patterns": [
-          "None",
           "Pydantic optional field interpreted as"
         ]
       },
@@ -2308,7 +2302,6 @@
           "possible"
         ],
         "patterns": [
-          "../",
           "Upload path traversal possible"
         ]
       },
@@ -2349,7 +2342,6 @@
           "html"
         ],
         "patterns": [
-          ".js",
           "index.html"
         ]
       },
@@ -2553,7 +2545,6 @@
           "catch-all"
         ],
         "patterns": [
-          "/api",
           "Router route is unreachable because a"
         ]
       },
@@ -4751,7 +4742,6 @@
           "real"
         ],
         "patterns": [
-          ".env",
           "Secrets committed through example"
         ]
       },

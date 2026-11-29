@@ -268,7 +268,6 @@
           "element"
         ],
         "patterns": [
-          "<html>",
           "Missing HTML root"
         ]
       },
@@ -307,7 +306,6 @@
           "html"
         ],
         "patterns": [
-          "<head>",
           "Missing head element"
         ]
       },
@@ -345,7 +343,6 @@
           "html"
         ],
         "patterns": [
-          "<body>",
           "Missing body element"
         ]
       },
@@ -383,7 +380,6 @@
           "head"
         ],
         "patterns": [
-          "<title>",
           "Missing document title"
         ]
       },
@@ -667,7 +663,6 @@
           "paragraph"
         ],
         "patterns": [
-          "<p>",
           "Block element inside paragraph"
         ]
       },
@@ -746,10 +741,7 @@
           "html",
           "valid"
         ],
-        "patterns": [
-          "<html>",
-          "lang"
-        ]
+        "patterns": []
       },
       "keywords": [
         "document",
@@ -827,7 +819,6 @@
           "title"
         ],
         "patterns": [
-          "<title>",
           "Duplicate document titles"
         ]
       },
@@ -1228,7 +1219,6 @@
           "intended"
         ],
         "patterns": [
-          "for",
           "Label references wrong input"
         ]
       },
@@ -1268,7 +1258,6 @@
           "no"
         ],
         "patterns": [
-          "name",
           "Missing input name"
         ]
       },
@@ -1593,7 +1582,6 @@
           "group"
         ],
         "patterns": [
-          "name",
           "Radio buttons cannot form one group"
         ]
       },
@@ -1633,7 +1621,6 @@
           "no"
         ],
         "patterns": [
-          "<a>",
           "Button represented by a link"
         ]
       },
@@ -1714,7 +1701,6 @@
           "grouped"
         ],
         "patterns": [
-          "<div>",
           "Generic container used for navigation"
         ]
       },
@@ -2080,7 +2066,6 @@
           "replaces"
         ],
         "patterns": [
-          "aria-label",
           "Accessible name overridden incorrectly"
         ]
       },
@@ -2689,10 +2674,7 @@
           "conflict",
           "input"
         ],
-        "patterns": [
-          "min",
-          "max"
-        ]
+        "patterns": []
       },
       "keywords": [
         "forms",
@@ -2730,7 +2712,6 @@
           "inputs"
         ],
         "patterns": [
-          "form",
           "Form fields are unintentionally excluded"
         ]
       },
@@ -2811,8 +2792,6 @@
           "no"
         ],
         "patterns": [
-          "<img>",
-          "width",
           "height"
         ]
       },
@@ -2974,7 +2953,6 @@
           "relation"
         ],
         "patterns": [
-          "rel",
           "Stylesheet link uses incorrect relation"
         ]
       },
@@ -3216,7 +3194,6 @@
           "region"
         ],
         "patterns": [
-          "inert",
           "Focusable content inside inert region"
         ]
       },
@@ -3540,7 +3517,6 @@
           "inline"
         ],
         "patterns": [
-          "lang",
           "Language change is not identified"
         ]
       },
@@ -4313,7 +4289,6 @@
           "no"
         ],
         "patterns": [
-          "title",
           "Iframe lacks descriptive title"
         ]
       },
@@ -4353,7 +4328,6 @@
           "allow"
         ],
         "patterns": [
-          "allow",
           "Iframe receives excessive permissions"
         ]
       },
@@ -4637,7 +4611,6 @@
           "direct-child"
         ],
         "patterns": [
-          "<tr>",
           "<table>",
           "<tbody>"
         ]
@@ -4759,7 +4732,6 @@
           "complementary"
         ],
         "patterns": [
-          "aside",
           "Main content hidden inside"
         ]
       },
@@ -4960,11 +4932,7 @@
           "invalid",
           "child"
         ],
-        "patterns": [
-          "<dt>",
-          "<dd>",
-          "<dl>"
-        ]
+        "patterns": []
       },
       "keywords": [
         "semantics",
@@ -5650,7 +5618,6 @@
           "in"
         ],
         "patterns": [
-          "value",
           "Textarea initial content placed in"
         ]
       },
@@ -5772,7 +5739,6 @@
           "uses"
         ],
         "patterns": [
-          "media",
           "Source media condition never matches"
         ]
       },
@@ -6791,7 +6757,6 @@
           "decimal"
         ],
         "patterns": [
-          "step",
           "Input step rejects valid-looking decimal"
         ]
       },
@@ -7117,7 +7082,6 @@
           "inline"
         ],
         "patterns": [
-          "defer",
           "Script defer misunderstood for inline"
         ]
       },
@@ -7157,7 +7121,6 @@
           "in"
         ],
         "patterns": [
-          "async",
           "Async scripts execute in unpredictable"
         ]
       },

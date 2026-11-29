@@ -775,9 +775,7 @@
           "check"
         ],
         "patterns": [
-          "isinstance(value, int)",
-          "True",
-          "False"
+          "isinstance(value, int)"
         ]
       },
       "keywords": [
@@ -857,9 +855,7 @@
           "raises"
         ],
         "patterns": [
-          "\"10\" < 2",
-          "str",
-          "TypeError"
+          "\"10\" < 2"
         ]
       },
       "keywords": [
@@ -978,10 +974,7 @@
           "value",
           "typeerror"
         ],
-        "patterns": [
-          "TypeError",
-          "None"
-        ]
+        "patterns": []
       },
       "keywords": [
         "types",
@@ -1019,9 +1012,7 @@
           "assignment"
         ],
         "patterns": [
-          "items = items.sort()",
-          "items",
-          "None"
+          "items = items.sort()"
         ]
       },
       "keywords": [
@@ -1345,7 +1336,6 @@
           "reaches"
         ],
         "patterns": [
-          "yield",
           "Generator unexpectedly yields nothing"
         ]
       },
@@ -1546,7 +1536,6 @@
           "caused"
         ],
         "patterns": [
-          "TypeError",
           "Unpacked arguments have wrong shape"
         ]
       },
@@ -1708,7 +1697,6 @@
           "result"
         ],
         "patterns": [
-          "None",
           "Decorator returns no wrapped result"
         ]
       },
@@ -1748,7 +1736,6 @@
           "reports"
         ],
         "patterns": [
-          "TypeError",
           "Instance method missing self"
         ]
       },
@@ -1870,7 +1857,6 @@
           "to"
         ],
         "patterns": [
-          "self",
           "Method incorrectly declared static"
         ]
       },
@@ -1952,8 +1938,7 @@
         ],
         "patterns": [
           "except:",
-          "except Exception:",
-          "pass"
+          "except Exception:"
         ]
       },
       "keywords": [
@@ -1992,7 +1977,6 @@
           "value"
         ],
         "patterns": [
-          "return",
           "finally"
         ]
       },
@@ -2072,7 +2056,6 @@
           "text"
         ],
         "patterns": [
-          "UnicodeDecodeError",
           "File encoding causes UnicodeDecodeError"
         ]
       },
@@ -2833,7 +2816,6 @@
           "typeerror"
         ],
         "patterns": [
-          "TypeError",
           "Keyword-only argument supplied"
         ]
       },
@@ -2873,7 +2855,6 @@
           "name"
         ],
         "patterns": [
-          "TypeError",
           "Positional-only argument supplied by"
         ]
       },
@@ -3641,7 +3622,6 @@
           "text"
         ],
         "patterns": [
-          "UnicodeDecodeError",
           "Binary file opened in text mode"
         ]
       },
@@ -3882,9 +3862,7 @@
           "child"
         ],
         "patterns": [
-          "Path(base) / child",
-          "base",
-          "child"
+          "Path(base) / child"
         ]
       },
       "keywords": [
@@ -4123,7 +4101,6 @@
           "unicodedecodeerror"
         ],
         "patterns": [
-          "UnicodeDecodeError",
           "Text encoding differs between"
         ]
       },
@@ -4448,7 +4425,6 @@
           "object"
         ],
         "patterns": [
-          "AttributeError",
           "Pickle file incompatible with expected"
         ]
       },
@@ -5341,8 +5317,7 @@
           "or"
         ],
         "patterns": [
-          "SyntaxError",
-          "AttributeError"
+          "SyntaxError"
         ]
       },
       "keywords": [
@@ -5543,8 +5518,7 @@
           "validation"
         ],
         "patterns": [
-          "all()",
-          "True"
+          "all()"
         ]
       },
       "keywords": [
@@ -5951,7 +5925,6 @@
           "assignment"
         ],
         "patterns": [
-          "AttributeError",
           "__slots__ blocks dynamic attribute"
         ]
       },
@@ -5992,8 +5965,7 @@
         ],
         "patterns": [
           "__eq__",
-          "__hash__",
-          "TypeError"
+          "__hash__"
         ]
       },
       "keywords": [
@@ -6195,8 +6167,7 @@
           "multiple-inheritance"
         ],
         "patterns": [
-          "super()",
-          "TypeError"
+          "super()"
         ]
       },
       "keywords": [

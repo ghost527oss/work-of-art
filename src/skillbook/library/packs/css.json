@@ -1439,7 +1439,6 @@
           "layout"
         ],
         "patterns": [
-          "gap",
           "Gap declaration has no supported layout"
         ]
       },
@@ -2334,7 +2333,6 @@
           "css"
         ],
         "patterns": [
-          ".card",
           "Class selector does not match element"
         ]
       },
@@ -4559,7 +4557,6 @@
           "browser"
         ],
         "patterns": [
-          "100vh",
           "Viewport units include unexpected"
         ]
       },
@@ -5370,8 +5367,7 @@
           "position"
         ],
         "patterns": [
-          "position: sticky",
-          "top"
+          "position: sticky"
         ]
       },
       "keywords": [
@@ -5813,7 +5809,6 @@
           "on"
         ],
         "patterns": [
-          "span",
           "Width and height have no effect on"
         ]
       },
@@ -7238,8 +7233,7 @@
           "unsupported"
         ],
         "patterns": [
-          "height",
-          "auto"
+          "height"
         ]
       },
       "keywords": [
@@ -8014,7 +8008,6 @@
           "against"
         ],
         "patterns": [
-          "cqw",
           "Container query unit resolves against"
         ]
       },

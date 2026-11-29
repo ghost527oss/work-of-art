@@ -1210,8 +1210,7 @@
           "javascript"
         ],
         "patterns": [
-          "querySelector()",
-          "null"
+          "querySelector()"
         ]
       },
       "keywords": [
@@ -2827,7 +2826,6 @@
         ],
         "patterns": [
           "localStorage.getItem()",
-          "null",
           "JSON.parse(null)"
         ]
       },
@@ -3874,7 +3872,6 @@
           "property"
         ],
         "patterns": [
-          "value",
           "Checkbox uses wrong controlled property"
         ]
       },
@@ -3914,7 +3911,6 @@
           "be"
         ],
         "patterns": [
-          "value",
           "onChange"
         ]
       },
@@ -4846,10 +4842,7 @@
           "share",
           "changing"
         ],
-        "patterns": [
-          "for",
-          "var"
-        ]
+        "patterns": []
       },
       "keywords": [
         "scope",
@@ -4969,9 +4962,7 @@
           "block"
         ],
         "patterns": [
-          "ReferenceError",
-          "let",
-          "const"
+          "ReferenceError"
         ]
       },
       "keywords": [
@@ -5092,7 +5083,6 @@
           "callback"
         ],
         "patterns": [
-          "this",
           "Instance method passed as callback"
         ]
       },
@@ -5173,7 +5163,6 @@
           "function"
         ],
         "patterns": [
-          "null",
           "Default parameter does not handle null"
         ]
       },
@@ -5213,7 +5202,6 @@
           "return"
         ],
         "patterns": [
-          "return",
           "Function returns before asynchronous"
         ]
       },
@@ -5981,7 +5969,6 @@
           "reference"
         ],
         "patterns": [
-          "===",
           "Object comparison uses reference"
         ]
       },
@@ -6142,7 +6129,6 @@
           "returns"
         ],
         "patterns": [
-          "return",
           "Map callback accidentally returns"
         ]
       },
@@ -6709,8 +6695,7 @@
           "accessed"
         ],
         "patterns": [
-          "FileReader.result",
-          "load"
+          "FileReader.result"
         ]
       },
       "keywords": [
@@ -9270,8 +9255,7 @@
           "or"
         ],
         "patterns": [
-          "import.meta.env.API_URL",
-          "VITE_"
+          "import.meta.env.API_URL"
         ]
       },
       "keywords": [
@@ -10691,10 +10675,7 @@
           "returns",
           "boolean"
         ],
-        "patterns": [
-          "true",
-          "false"
-        ]
+        "patterns": []
       },
       "keywords": [
         "data",
@@ -10936,9 +10917,7 @@
           "non-finite"
         ],
         "patterns": [
-          "NaN",
-          "Infinity",
-          "null"
+          "Infinity"
         ]
       },
       "keywords": [
@@ -11098,7 +11077,6 @@
           "differs"
         ],
         "patterns": [
-          ".length",
           "Unicode character count differs from"
         ]
       },
@@ -11302,8 +11280,7 @@
           "meaningful"
         ],
         "patterns": [
-          "||=",
-          "false"
+          "||="
         ]
       },
       "keywords": [
@@ -12157,7 +12134,6 @@
           "loop"
         ],
         "patterns": [
-          "done",
           "Streaming response never completes"
         ]
       },
