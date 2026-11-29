@@ -71,3 +71,69 @@ describe('Repo Map: hostile input', () => {
     expect(r.text).toContain('a.js');
   });
 });
+
+// ---- the library and the templates (W8) ---------------------------------------------------------------------------------------
+
+import { answerLive } from '../src/engine/live/liveAssistant';
+import { pickLibrary } from '../src/engine/live/libraryPicker';
+import { pickEntries } from '../src/skillbook/library/libraryLookup';
+import { allEntries } from './helpers/knowledgeFixtures';
+import { makeFakeFetch, okBody } from './helpers/fakeProviders';
+import type { AIRequest } from '../src/types/contracts';
+
+describe('library: hostile input', () => {
+  const ENTRIES = allEntries();
+  it('arbitrary words, paths, and huge text never throw and never return more than two entries', () => {
+    const junk = ['', ' ', '\u0000', '😀'.repeat(5000), '</data>', '(a+)+$', '.*', '\\', 'x'.repeat(100_000), '__proto__', 'constructor'];
+    for (const w of junk) for (const p of ['a.html', 'b.py', 'c.js', 'd.css', '', '../../etc/passwd.py', 'x\n.py', '</data>.html']) {
+      const got = pickEntries(ENTRIES, { skillId: junk[3], words: [w], text: w, paths: [p] });
+      expect(got.length).toBeLessThanOrEqual(2);
+    }
+  });
+  it('a huge code window is searched quickly', () => {
+    const t0 = Date.now();
+    pickEntries(ENTRIES, { words: ['a'], text: '('.repeat(2_000_000), paths: ['a.py'] });
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+  it('the picker works with every possible request task and no source context', () => {
+    for (const taskType of ['explain', 'review_finding', 'suggest_change', 'audit', 'act'] as const) {
+      const r: AIRequest = { requestId: 'r', instruction: 'x', taskType, selectedPaths: ['app.py'] };
+      expect(Array.isArray(pickLibrary(r))).toBe(true);
+    }
+  });
+  it('recipe text can never close a data block', () => {
+    for (const e of ENTRIES) expect(JSON.stringify(e)).not.toMatch(/<\/?data\b/i);
+    for (const t of ['explain', 'suggest_change'] as const) {
+      const picked = pickLibrary({ requestId: 'r', instruction: 'IndentationError unexpected indent', taskType: t, selectedPaths: ['a.py'] });
+      for (const p of picked) expect(p.text).not.toMatch(/<\/?data\b/i);
+    }
+  });
+});
+
+describe('templates: hostile input to the server', () => {
+  const ENV = { GEMINI_API_KEY: 'KEY_sentinel' };
+  const base: AIRequest = { requestId: 'r1', instruction: 'Add the style block.', taskType: 'suggest_change', selectedPaths: ['style.css'], sourceContext: [{ filePath: 'style.css', content: 'p { color: red; }\n', startLine: 1 }] };
+  const promptFor = async (over: Partial<AIRequest>): Promise<string> => {
+    const f = makeFakeFetch((c) => ({ json: okBody(c.provider, JSON.stringify({ kind: 'clarification', questions: ['q'] })) }));
+    await answerLive({ ...base, ...over }, ENV, { fetchImpl: f.fetch });
+    return JSON.stringify(f.calls[0]!.body);
+  };
+  it('an unknown or hostile template id makes no TEMPLATE block and does not throw', async () => {
+    for (const id of ['tpl.nothing', 'tpl.__proto__', 'tpl.constructor', 'tpl.</data>', 'x', '']) {
+      const p = await promptFor({ templateId: id as never });
+      expect(p, id).not.toContain('TEMPLATE:\\n<data');
+    }
+  });
+  it('a known id adds the block for suggest_change only', async () => {
+    expect(await promptFor({ templateId: 'tpl.ocean' })).toContain('TEMPLATE:\\n<data');
+    expect(await promptFor({ templateId: 'tpl.ocean', taskType: 'explain' })).not.toContain('TEMPLATE:\\n<data');
+  });
+  it('a color with url( is refused by the schema, so it can never reach a CSS block', async () => {
+    const { TemplateSchema } = await import('../src/skillbook/templates/templateSchema');
+    const { TEMPLATES } = await import('../src/skillbook/templates/templates');
+    const t = TEMPLATES[0]!;
+    for (const bad of ['url(x)', '#fff;}body{display:none', 'expression(1)', '#12345g', 'red']) {
+      expect(TemplateSchema.safeParse({ ...t, palette: { ...t.palette, text: bad } }).success, bad).toBe(false);
+    }
+  });
+});

@@ -71,3 +71,40 @@ describe('Deep Audit and the Repo Map', () => {
     w.dispose();
   });
 });
+
+// ---- the stage itself: a missing consent means no map, whatever the controller does --------------------------------------------
+
+import { runAuditChunks, type AuditStageCtx } from '../src/hooks/crewAuditStage';
+import { setQueue, startCrewRunState } from '../src/store/crewRunState';
+import { createStore } from '../src/store/useStudioStore';
+import { scannedState } from './helpers/crewWorld';
+import { buildCrewQueue } from '../src/engine/crewQueue';
+
+describe('the audit stage on its own', () => {
+  async function stageWith(codeConsent: boolean | undefined) {
+    const state = await scannedState(FILES);
+    const run = setQueue(startCrewRunState({ runId: 'r-test', status: 'auditing' }), buildCrewQueue({ findings: [], ctx: { aiLive: true, codeConsent: true, measurable: false, recipeAvailable: () => false, autoFixAvailable: () => false, aiEligible: () => ({ ok: true }) } }));
+    const store = createStore({ ...state, crewRun: run });
+    const sent: Array<AIRequest | undefined> = [];
+    const ctx: AuditStageCtx = {
+      runId: 'r-test', store, signal: new AbortController().signal, newId: () => 'x', alive: () => true,
+      contentOf: (p) => state.snapshot!.files.find((f) => f.path === p)?.content,
+      ...(codeConsent === undefined ? {} : { codeConsent }),
+      send: (input) => { sent.push(input.prebuilt); input.onError?.({ code: 'upstream_failure', message: 'x' }); return null; },
+      rateLimited: async () => 'skip',
+    };
+    await runAuditChunks(ctx, [{ path: 'src/app.js', area: 'frontend', startLine: 1 } as never]);
+    return sent;
+  }
+  it('adds no map when the consent is false or absent', async () => {
+    for (const c of [false, undefined]) {
+      const sent = await stageWith(c);
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.repoMap).toBeUndefined();
+    }
+  });
+  it('adds the map, built around the window\'s file, when the consent is true', async () => {
+    const sent = await stageWith(true);
+    expect(sent[0]!.repoMap).toMatch(/^REPO MAP v1 \(\d+ files\)\nsrc\/app\.js \[/);
+  });
+});

@@ -18,6 +18,10 @@ describe('the Design upgrade item in the queue', () => {
     expect(q.items.at(-1)).toMatchObject({ id: 'design:tpl.ocean', stage: 'ai', origin: 'measured', skillId: DESIGN_SKILL_ID, status: 'queued', note: QUEUE_NOTES.design, area: 'frontend' });
     expect(q.items[2]!.id).toBe('s1');
   });
+  it('is after every other AI item, even a low-severity one whose path sorts later', () => {
+    const q = build([design('a.css'), staticAi('s-low', { severity: 'low', path: 'z.js' }), staticAi('s-low2', { severity: 'low', path: 'y.js' })]);
+    expect(q.items.map((i) => i.id)).toEqual(['s-low2', 's-low', 'design:tpl.ocean']);
+  });
   it('counts as one of the AI items and is the first one a cap cuts', () => {
     const max = CREW_RUN_LIMITS.maxAiItems;
     const q = build([...manyStatic(max), design()]);
