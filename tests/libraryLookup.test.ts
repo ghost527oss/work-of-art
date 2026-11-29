@@ -103,4 +103,18 @@ describe('renderEntry', () => {
     const withKeyword = entry({ id: 'lib.a.b.kw', triggers: { skillIds: [], keywords: ['scope'], patterns: ['let'] } });
     expect(matchScore(withKeyword, { words: ['scope'], text: 'let a', paths: ['a.html'] })).toBe(SCORE.pattern + SCORE.keyword);
   });
+
+  it('what was asked ranks above ordinary code: a question keyword beats a pattern found only in a code window', () => {
+    expect(SCORE.keyword).toBeGreaterThan(SCORE.codePattern);
+    const code = entry({ id: 'lib.a.b.code', triggers: { skillIds: [], keywords: [], patterns: ['<body>'] } });
+    const asked = entry({ id: 'lib.a.b.asked', triggers: { skillIds: [], keywords: ['viewport'], patterns: [] } });
+    const input = { words: ['viewport'], text: 'is the viewport set?', paths: ['a.html'], windows: [{ path: 'a.html', text: '<body>hi</body>' }] };
+    expect(matchScore(code, input)).toBe(SCORE.codePattern);
+    expect(pickEntries([code, asked], input).map((e) => e.id)).toEqual(['lib.a.b.asked', 'lib.a.b.code']);
+  });
+  it('a pattern in the question still scores the full pattern points', () => {
+    const e = entry({ id: 'lib.a.b.q', triggers: { skillIds: [], keywords: [], patterns: ['KeyError'] } });
+    expect(matchScore(e, { words: [], text: 'KeyError: x', paths: ['a.html'], windows: [{ path: 'a.html', text: 'KeyError' }] })).toBe(SCORE.pattern);
+    expect(matchScore(e, { words: [], text: 'help', paths: ['a.html'], windows: [{ path: 'a.html', text: 'KeyError' }] })).toBe(SCORE.codePattern);
+  });
 });
