@@ -830,6 +830,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       newId: deps.newId,
       alive: () => !interrupted(),
       contentOf: deps.contentOf,
+      codeConsent,
       send: (input) => (deps.sendAI ? deps.sendAI(input) : 'The AI is not available.'),
       rateLimited: (err, counters) => rateLimitWait(err, { counters }),
     };

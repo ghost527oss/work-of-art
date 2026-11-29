@@ -1,4 +1,5 @@
 // @node: F11.6
+// @node: F13.5 (the Repo Map, only with the code-lines consent)
 // @node: F14.3 (an optional redacted `measured` line is carried into the built context)
 // @node: F14.9 (an AI-found bug has no skill id in its request)
 // The Context Engine (browser side): decides what the live AI is allowed to see.
@@ -6,9 +7,11 @@
 // a few redacted lines around the point of interest. Cards are chosen on the server, never here. Pure.
 import { AI_LIMITS } from '../config/aiLimits';
 import { AI_LIVE } from '../config/aiLive';
+import { KNOWLEDGE_LIMITS } from '../config/knowledgeLimits';
 import type { RepoSnapshot } from '../types/contracts';
 import type { Edge } from './understandTypes';
 import { redact } from './redact';
+import type { RepoMapResult } from './repoMap/buildRepoMap';
 
 export interface FocusFinding {
   path: string;
@@ -29,6 +32,8 @@ export interface ContextInput {
   contentOf?: ((path: string) => string | undefined) | undefined;
   /** 3B-3: one short fixed-phrase line of measured numbers for a visual finding. Redacted, squashed to one line, cut to 200 characters. */
   measured?: string | undefined;
+  /** 3B-2: a lazy Repo Map builder (the paths are the focus), called ONLY when `includeContent` is true. `null`: wanted, but no project scan exists yet. `undefined`: not used (for example the `act` task). */
+  repoMap?: ((focus: readonly string[]) => RepoMapResult) | null | undefined;
 }
 
 export interface SnippetItem { filePath: string; content: string; startLine?: number }
@@ -40,6 +45,8 @@ export interface BuiltContext {
   connections?: string[];
   /** 3B-3: the redacted `measured` line, when one was given and is not empty. */
   measured?: string;
+  /** 3B-2: the Repo Map text ("REPO MAP v1 ..."), present only when the code-lines consent was on. */
+  repoMap?: string;
   /** Plain notes about anything left out or cut. Shown to the user; never silent. */
   notes: string[];
 }
@@ -102,6 +109,26 @@ export function connectionFacts(edges: readonly Edge[], selected: ReadonlySet<st
   return out;
 }
 
+/** The fixed notes about the outline. Counts only. */
+export const OUTLINE_NOTES = {
+  off: 'No outline of the project was included: "Include the contents" is off.',
+  noScan: 'No outline of the project was included: run the project scan first.',
+  failed: 'No outline of the project was included: it could not be made.',
+  included: (files: number, chars: number): string => `A short outline of the project (${files} files, ${chars} characters) was included.`,
+} as const;
+
+/** Adds the Repo Map to the context, only with the code-lines consent. Never throws. */
+function addRepoMap(input: ContextInput, paths: readonly string[], context: BuiltContext): void {
+  if (input.repoMap === undefined) return;
+  if (!input.includeContent) { if (input.repoMap !== null) context.notes.push(OUTLINE_NOTES.off); return; }
+  if (input.repoMap === null) { context.notes.push(OUTLINE_NOTES.noScan); return; }
+  let made: RepoMapResult;
+  try { made = input.repoMap(paths); } catch { context.notes.push(OUTLINE_NOTES.failed); return; }
+  if (made.text === '' || made.text.length > KNOWLEDGE_LIMITS.repoMap.maxField) { context.notes.push(made.note ?? OUTLINE_NOTES.failed); return; }
+  context.repoMap = made.text;
+  context.notes.push(OUTLINE_NOTES.included(made.files, made.chars));
+}
+
 export function buildContext(input: ContextInput): ContextResult {
   const { snapshot, finding, includeContent } = input;
   const notes: string[] = [];
@@ -162,5 +189,6 @@ export function buildContext(input: ContextInput): ContextResult {
     const line = redact(input.measured).text.replace(/\s+/g, ' ').trim();
     if (line.length > 0) context.measured = line.length > 200 ? line.slice(0, 200) : line;
   }
+  addRepoMap(input, paths, context);
   return { ok: true, context };
 }

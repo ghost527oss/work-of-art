@@ -201,7 +201,7 @@ describe('the request', () => {
     expect(req.sourceContext![0]!.content).toContain("db.query('SELECT * FROM t WHERE id = ' + id);");
     expect(req.measured).toBeUndefined();
     expect(req.connections).toBeUndefined();
-    expect(Object.keys(req).sort()).toEqual(['instruction', 'requestId', 'selectedPaths', 'skillId', 'sourceContext', 'taskType']);
+    expect(Object.keys(req).sort()).toEqual(['instruction', 'repoMap', 'requestId', 'selectedPaths', 'skillId', 'sourceContext', 'taskType']);
     expect(JSON.stringify(req)).not.toMatch(/queueOwned|onResult|onError|onDiscard|bypassCache|findingId/);
     w.dispose();
   });

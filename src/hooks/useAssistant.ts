@@ -1,5 +1,6 @@
 // @node: F2.6
 // @node: F11.8 (Phase 3A: status, notice, held request, session cache, result hand-off)
+// @node: F13.5 (3B-2: the Repo Map builder for live requests; one fixed Log line about the outline)
 // @node: F14.9 (3B-3: queue-owned sends with per-send callbacks; the failed state keeps the two wait values)
 // @node: F14.10 (3B-3: a queue-owned send may carry a prebuilt, already validated request: the Deep Audit window)
 // Owns the AbortController for the current AI request and coordinates between the
@@ -20,6 +21,7 @@ import { cacheKey, createAnswerCache, type AnswerCache } from '../engine/aiCache
 import { validateAIRequest } from '../engine/aiValidate';
 import { practiceContent } from '../engine/practiceScript';
 import { fetchAIStatus, type AIStatusState } from '../engine/aiStatus';
+import { repoMapBuilderFor } from './repoMapForState';
 import { createStore, studioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
 import { beginAIRequest, cancelAIRequest, clearAI, completeAIRequest, failAIRequest, reuseAIAnswer } from '../store/aiActions';
 import type { RepoSnapshot, ApiError } from '../types/contracts';
@@ -309,9 +311,19 @@ export function createAssistantController(
       } else {
         const built = mode === 'mock'
           ? buildAIRequest(input.snapshot, input, id)
-          : buildLiveRequest(input.snapshot, { ...input, contentOf: input.contentOf ?? contentOf }, id);
+          : buildLiveRequest(input.snapshot, {
+            ...input,
+            contentOf: input.contentOf ?? contentOf,
+            // 3B-2: the outline of the project, built only with the code-lines consent (the context engine decides), never for `act`.
+            repoMap: input.repoMap !== undefined ? input.repoMap : input.taskType === 'act' ? undefined : repoMapBuilderFor(current, input.contentOf ?? contentOf),
+          }, id);
         if (!built.ok) return built.message;
         request = built.request;
+        // One fixed line in the Log for a typed or clicked request (never for the crew's many requests): counts only, no names.
+        if (input.queueOwned !== true && 'notes' in built) {
+          const note = (built.notes as string[]).find((n) => n.startsWith('A short outline') || n.startsWith('No outline'));
+          if (note) store.update((s) => ({ ...s, ...withLog(s, services.now(), { action: 'ai_outline', status: 'info', message: note, affectedPaths: [] }) }));
+        }
         key = mode === 'live' ? cacheKey('live', request) : undefined;
       }
 

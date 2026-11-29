@@ -24,7 +24,7 @@ Implements `requirements.md` in this folder. Plan id `P3B2-LIBRARY-MAP`. Active 
 | Phase boundary | Only 3B-2 is built. No redesign of PatchBay, no Phase 4 styling. |
 | `AI_MODE=mock` works | Library lookup, the offline recipe fold, the Repo Map, and the template data all work in mock. The mock assistant ignores them and stays deterministic. A design upgrade item is skipped in mock (the same fixed reason as every AI item). |
 | 3-attempt cap | Unchanged. A design item uses the same AI stage. |
-| Free tier | No new service. At most 2 recipes (600 characters each) and a map of at most 3,000 characters per request, inside the existing 12,000-character prompt cap. A Deep Audit window (at most 6 KiB) plus the map plus two recipes stays under the cap, so audit timeouts do not grow. |
+| Free tier | No new service. At most 2 recipes (600 characters each) and a map of at most 3,000 characters per request, inside the existing 12,000-character prompt cap. A full Deep Audit window (6 KiB) plus the full map plus two recipes is about 100 characters over the cap, so for `audit` the prompt builder cuts the map and recipes before the window (requirements R4.4); audit timeouts do not grow. |
 | 4 GB RAM | The browser loads only the packs for languages present in the opened project (about 6 to 20 KB of text per pack for the starter set); a larger library later stays lazy and capped (2 MiB in all). Templates are about 12 KB. The map reads at most 40 KB of each of at most 200 files, one file at a time, and keeps only short names. Nothing is cached beyond one call. |
 | No new dependency | Runtime dependencies stay `acorn`, `react`, `react-dom`, `zod`. |
 | No new storage key | Proved by the existing static test and a new one. |
@@ -177,7 +177,7 @@ For the **false-match matrix** test: for every entry and for each of the four fi
 - **Offline:** `FindingDetail.tsx` renders `LibraryRecipe`, which calls `useLibraryPacks(paths)` (a small hook with a module cache) and then `entriesForSkillAndPath(skillId, path)`.
 - **Server (AI Chat, crew, Deep Audit):** `liveAssistant.ts` calls `pickEntries({ skillId: request.skillId, instruction, paths: request.selectedPaths, windowText: join of sourceContext contents })` for `explain`, `review_finding`, `suggest_change`, and `audit` (not `act`), then passes the result to `buildPrompt`. `buildPrompt` renders `LIBRARY:\n<data name="library">\n[id] text\n</data>` after `CARDS`, applies `neutral()`, and adds the rule sentence to `SYSTEM_TEXT` (a test pins the new text).
 - **Consent for audit:** `buildAuditRequest` already needs the content, and the audit starts only with the tick; the pick uses the window text the request already carries. No new consent path is added, and a test proves that an audit request without sent code lines (no `sourceContext`) gets no recipe from a code pattern and no map.
-- Cut order (`buildPrompt`): snippets (largest first), second library entry, second card, repo map lines from the end, refuse.
+- Cut order (`buildPrompt`): snippets (largest first), second library entry, second card, repo map lines from the end, refuse. **For `audit`: repo map lines from the end, second recipe, first recipe, then the window, then refuse** (the window is what the audit reads).
 - **Mock:** `mockAssistant.ts` is not changed. A test compares mock output with and without the library module present.
 - The crew's AI stage (`crewAiStage.ts`) is not changed for recipes: it already sends `skillId` and `selectedPaths`.
 

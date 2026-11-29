@@ -1,4 +1,5 @@
 // @node: F11.2
+// @node: F13.5 (the REPO MAP data block and the line-wise map cut)
 // @node: F13.3 (the LIBRARY data block, the library rule sentences, one more cut step)
 // @node: F14.3 (the audit answer shape and rules, the MEASURED data block)
 // Builds the live prompt: one fixed system text and one user message with labelled data sections.
@@ -24,6 +25,30 @@ export const SYSTEM_TEXT = [
   'Use plain, simple English for a beginner. Do not claim a scan proves a problem; say what the code shows and what it does not show.',
   'Use only the answer kinds listed under ANSWER KINDS for this task.',
 ].join('\n');
+
+const MAP_FOOTER = /^\.\.\. and (\d+) more files$/;
+
+/**
+ * Cuts a Repo Map by whole lines from the end. The first line and the leading lines of the focus (selected) files always stay, so the
+ * model still sees the files the question is about. The footer ("... and N more files") is kept up to date. Returns the same text when
+ * there is nothing more to cut.
+ */
+export function trimRepoMap(map: string, focusPaths: readonly string[], dropLines: number): string {
+  const lines = map.split('\n');
+  const header = lines[0] ?? '';
+  const body = lines.slice(1);
+  let omitted = 0;
+  const last = body[body.length - 1];
+  const m = last === undefined ? null : MAP_FOOTER.exec(last);
+  if (m) { omitted = Number(m[1]); body.pop(); }
+  let keep = 0;
+  while (keep < body.length && focusPaths.some((p) => body[keep]!.startsWith(`${p} [`))) keep++;
+  const cut = Math.min(Math.max(0, dropLines), body.length - keep);
+  if (cut === 0) return map;
+  const kept = body.slice(0, body.length - cut);
+  omitted += cut;
+  return [header, ...kept, `... and ${omitted} more files`].join('\n');
+}
 
 /** Prompt-injection hygiene: nothing inside a data block may close the block. */
 function neutral(text: string): string {
@@ -103,6 +128,9 @@ function render(request: AIRequest, cards: PickedCard[], library: PickedEntry[],
   if (request.connections && request.connections.length > 0) {
     parts.push(`CONNECTIONS:\n<data name="connections">\n${request.connections.map((c) => `- ${neutral(c)}`).join('\n')}\n</data>`);
   }
+  if (request.repoMap !== undefined) {
+    parts.push(`REPO MAP:\n<data name="repomap">\n${neutral(request.repoMap)}\n</data>`);
+  }
   if (request.sourceContext && request.sourceContext.length > 0) {
     const blocks = request.sourceContext.map((s) => {
       const start = s.startLine ?? 1;
@@ -140,6 +168,7 @@ export function buildPrompt(input: AIRequest, cards: PickedCard[], tier: Tier, l
     instruction: redact(input.instruction).text,
     ...(input.connections ? { connections: input.connections.map((c) => redact(c).text) } : {}),
     ...(input.measured !== undefined ? { measured: redact(input.measured).text } : {}),
+    ...(input.repoMap !== undefined ? { repoMap: redact(input.repoMap).text } : {}),
     ...(input.sourceContext ? { sourceContext: input.sourceContext.map((s) => ({ ...s, content: redact(s.content).text })) } : {}),
   };
   let work: AIRequest = { ...request };
@@ -148,37 +177,75 @@ export function buildPrompt(input: AIRequest, cards: PickedCard[], tier: Tier, l
   const cuts: string[] = [];
   const total = (): number => SYSTEM_TEXT.length + render(work, usedCards, usedLibrary, tier, patchAllowedFor(work)).length;
 
-  // 1. Shorten snippets, largest first, keeping the first lines.
-  while (total() > AI_LIVE.maxPromptChars && work.sourceContext && work.sourceContext.length > 0) {
-    const list = work.sourceContext.map((s) => ({ ...s }));
-    let idx = 0;
-    for (let i = 1; i < list.length; i++) if (list[i]!.content.length > list[idx]!.content.length) idx = i;
-    const lines = list[idx]!.content.split('\n');
-    if (lines.length <= 1) {
-      list.splice(idx, 1);
-      cuts.push(`Removed the snippet of ${work.sourceContext[idx]!.filePath} to fit the size limit.`);
-    } else {
-      const over = total() - AI_LIVE.maxPromptChars;
-      const avg = Math.max(1, Math.ceil(list[idx]!.content.length / lines.length));
-      const drop = Math.min(lines.length - 1, Math.max(1, Math.ceil(over / (avg + 8))));
-      list[idx]!.content = lines.slice(0, lines.length - drop).join('\n');
-      cuts.push(`Shortened the snippet of ${list[idx]!.filePath} to fit the size limit.`);
+  const over = (): boolean => total() > AI_LIVE.maxPromptChars;
+  // Shorten snippets, largest first, keeping the first lines.
+  const cutSnippets = (): void => {
+    while (over() && work.sourceContext && work.sourceContext.length > 0) {
+      const list = work.sourceContext.map((s) => ({ ...s }));
+      let idx = 0;
+      for (let i = 1; i < list.length; i++) if (list[i]!.content.length > list[idx]!.content.length) idx = i;
+      const lines = list[idx]!.content.split('\n');
+      if (lines.length <= 1) {
+        list.splice(idx, 1);
+        cuts.push(`Removed the snippet of ${work.sourceContext[idx]!.filePath} to fit the size limit.`);
+      } else {
+        const excess = total() - AI_LIVE.maxPromptChars;
+        const avg = Math.max(1, Math.ceil(list[idx]!.content.length / lines.length));
+        const drop = Math.min(lines.length - 1, Math.max(1, Math.ceil(excess / (avg + 8))));
+        list[idx]!.content = lines.slice(0, lines.length - drop).join('\n');
+        cuts.push(`Shortened the snippet of ${list[idx]!.filePath} to fit the size limit.`);
+      }
+      const { sourceContext: _drop, ...rest } = work;
+      work = list.length > 0 ? { ...rest, sourceContext: list } : rest;
     }
-    const { sourceContext: _drop, ...rest } = work;
-    work = list.length > 0 ? { ...rest, sourceContext: list } : rest;
+  };
+  const cutSecondLibrary = (): void => {
+    if (over() && usedLibrary.length > 1) {
+      usedLibrary = usedLibrary.slice(0, 1);
+      cuts.push('Used one library recipe instead of two to fit the size limit.');
+    }
+  };
+  const cutAllLibrary = (): void => {
+    if (over() && usedLibrary.length > 0) {
+      usedLibrary = [];
+      cuts.push('Left out the library recipes to fit the size limit.');
+    }
+  };
+  const cutSecondCard = (): void => {
+    if (over() && usedCards.length > 1) {
+      usedCards = usedCards.slice(0, 1);
+      cuts.push('Used one reference card instead of two to fit the size limit.');
+    }
+  };
+  // The Repo Map is cut by whole lines from the end (never the first line or the focus files' lines).
+  const cutMap = (): void => {
+    if (!over() || work.repoMap === undefined) return;
+    const original = work.repoMap;
+    let drop = 0;
+    while (over()) {
+      const next = trimRepoMap(original, work.selectedPaths, drop + 1);
+      if (next === work.repoMap) break;
+      work = { ...work, repoMap: next };
+      drop++;
+    }
+    if (drop > 0) cuts.push('Shortened the project outline to fit the size limit.');
+  };
+
+  if (work.taskType === 'audit') {
+    // A Deep Audit exists to read its code window, so the window is cut LAST: first the outline, then the recipes.
+    cutMap();
+    cutSecondLibrary();
+    cutAllLibrary();
+    cutSnippets();
+  } else {
+    // Other requests: snippets, then the second recipe, the second card, and the outline.
+    cutSnippets();
+    cutSecondLibrary();
+    cutSecondCard();
+    cutMap();
   }
-  // 2a. Drop the second library entry.
-  if (total() > AI_LIVE.maxPromptChars && usedLibrary.length > 1) {
-    usedLibrary = usedLibrary.slice(0, 1);
-    cuts.push('Used one library recipe instead of two to fit the size limit.');
-  }
-  // 2b. Drop the second card.
-  if (total() > AI_LIVE.maxPromptChars && usedCards.length > 1) {
-    usedCards = usedCards.slice(0, 1);
-    cuts.push('Used one reference card instead of two to fit the size limit.');
-  }
-  // 3. Refuse.
-  if (total() > AI_LIVE.maxPromptChars) return { ok: false, message: TOO_LARGE_MESSAGE };
+  // Refuse.
+  if (over()) return { ok: false, message: TOO_LARGE_MESSAGE };
 
   const patchAllowed = patchAllowedFor(work);
   const user = render(work, usedCards, usedLibrary, tier, patchAllowed);
