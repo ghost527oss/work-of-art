@@ -1,4 +1,5 @@
 // @node: F11.4
+// @node: F13.3 (library recipes for explain, review_finding, suggest_change, and audit)
 // @node: F14.3 (an audit request uses no reference cards)
 // @node: F14.2 (the 429 answer carries retryAfterSeconds and limit)
 // answerLive: card pick, prompt, Model Router, parse, validate, secret check, `meta`. Server only.
@@ -10,6 +11,7 @@ import { validateAIResult } from '../aiValidate';
 import { containsSecret } from '../redact';
 import { parseAnswer } from './answerParser';
 import { pickCards } from './cardPicker';
+import { pickLibrary } from './libraryPicker';
 import { buildAttemptPlan, combineRateLimits, runAttempts, tierOf, type Attempt, type Clock, type Entry, type StepResult } from './modelRouter';
 import { buildPrompt } from './promptBuilder';
 import { callProvider } from './providers';
@@ -82,7 +84,7 @@ export async function answerLive(request: AIRequest, env: LiveEnv, deps: LiveDep
   const plan = buildAttemptPlan(tier, env);
   if (plan.length === 0) return { ok: false, status: 503, code: 'unsupported', message: NOT_SET_UP_MESSAGE, trace: 'none' };
 
-  const prompt = buildPrompt(request, request.taskType === 'audit' ? [] : pickCards(request.skillId, request.instruction), tier);
+  const prompt = buildPrompt(request, request.taskType === 'audit' ? [] : pickCards(request.skillId, request.instruction), tier, pickLibrary(request));
   if (!prompt.ok) {
     const tooLarge = prompt.message.startsWith('This request is too large');
     return { ok: false, status: tooLarge ? 413 : 400, code: tooLarge ? 'oversized' : 'invalid_request', message: prompt.message, trace: 'none' };

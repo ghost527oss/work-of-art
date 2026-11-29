@@ -1,10 +1,12 @@
 // @node: F6.10
 // @node: F9.10 (Learn more)
 // @node: F12.11 (confidence and the static-render label)
+// @node: F13.3 (the Known recipe fold)
 // @node: F14.12 (the Possible (AI) label, the verified file line, and the AI title and note as labelled plain text)
 // One finding with its proof: lines, snippet, explanation, why it matters, plan, certainty in words. Props only.
 import { cardsForSkill, scanSkillById } from '../skillbook';
 import type { Finding } from '../engine/scanFindingTypes';
+import { LibraryRecipe } from './LibraryRecipe';
 
 /** The label and the plain sentence for a finding the AI reported (Deep Audit). Fixed text. */
 export const POSSIBLE_AI_LABEL = 'Possible (AI)';
@@ -40,6 +42,7 @@ export function FindingDetail({ finding, onLearnMore }: { finding: Finding; onLe
       {finding.confidence && <p>Confidence: {finding.confidence}. {finding.confidence === 'high' ? 'The measurement is clear.' : finding.confidence === 'medium' ? 'The measurement is likely right, but the design may be on purpose.' : 'This is a hint: PatchBay cannot be sure.'}</p>}
       <p>{FIX_MEANING[finding.fix]}{finding.fixNote ? ` ${finding.fixNote}` : ''}</p>
       <p className="note">Check: {skill.id}</p>
+      <LibraryRecipe skillId={finding.skillId} path={finding.path} />
       {onLearnMore && lesson && <p><button type="button" onClick={() => onLearnMore(lesson.id)}>Learn more</button></p>}
     </section>
   );
