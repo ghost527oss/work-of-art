@@ -216,8 +216,8 @@ describe('dependencies and the phase line did not move', () => {
     expect(pkg.peerDependencies).toBeUndefined();
     expect(pkg.bundledDependencies).toBeUndefined();
   });
-  it('the build-phases steering file says Phase 3 (Sub-phase 3B-3)', () => {
-    expect(readFileSync('.kiro/steering/build-phases.md', 'utf8')).toMatch(/^Current Active Phase: Phase 3 \(Sub-phase 3B-3\)$/m);
+  it('the build-phases steering file says Phase 3 (Sub-phase 3B-2)', () => {
+    expect(readFileSync('.kiro/steering/build-phases.md', 'utf8')).toMatch(/^Current Active Phase: Phase 3 \(Sub-phase 3B-2\)$/m);
   });
   it('AI_MODE defaults to mock: the API handler reads a blank mode as mock', () => {
     expect(code('api/assistant.ts')).toContain("export const SUPPORTED_MODES = new Set(['mock', '']);");
