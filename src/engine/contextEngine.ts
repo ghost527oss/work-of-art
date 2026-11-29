@@ -1,4 +1,6 @@
 // @node: F11.6
+// @node: F14.3 (an optional redacted `measured` line is carried into the built context)
+// @node: F14.9 (an AI-found bug has no skill id in its request)
 // The Context Engine (browser side): decides what the live AI is allowed to see.
 // The smallest useful piece: file names, one-line connection facts, a skill id, and (only when "Include the contents" is ticked)
 // a few redacted lines around the point of interest. Cards are chosen on the server, never here. Pure.
@@ -10,7 +12,8 @@ import { redact } from './redact';
 
 export interface FocusFinding {
   path: string;
-  skillId: string;
+  /** Omitted for an AI-found bug (3B-3): its skill is not a card the model is shown. */
+  skillId?: string | undefined;
   firstLine: number;
 }
 
@@ -24,6 +27,8 @@ export interface ContextInput {
   edges?: readonly Edge[] | undefined;
   /** The text the user is working on now: the practice copy (the loaded file plus approved changes). Defaults to the loaded text. */
   contentOf?: ((path: string) => string | undefined) | undefined;
+  /** 3B-3: one short fixed-phrase line of measured numbers for a visual finding. Redacted, squashed to one line, cut to 200 characters. */
+  measured?: string | undefined;
 }
 
 export interface SnippetItem { filePath: string; content: string; startLine?: number }
@@ -33,6 +38,8 @@ export interface BuiltContext {
   sourceContext?: SnippetItem[];
   skillId?: string;
   connections?: string[];
+  /** 3B-3: the redacted `measured` line, when one was given and is not empty. */
+  measured?: string;
   /** Plain notes about anything left out or cut. Shown to the user; never silent. */
   notes: string[];
 }
@@ -112,7 +119,7 @@ export function buildContext(input: ContextInput): ContextResult {
   }
 
   const context: BuiltContext = { selectedPaths: paths, notes };
-  if (finding) context.skillId = finding.skillId;
+  if (finding && finding.skillId !== undefined) context.skillId = finding.skillId;
 
   if (includeContent && paths.length > 0) {
     const items: SnippetItem[] = [];
@@ -150,6 +157,10 @@ export function buildContext(input: ContextInput): ContextResult {
   if (input.edges && paths.length > 0) {
     const facts = connectionFacts(input.edges, new Set(paths));
     if (facts.length > 0) context.connections = facts;
+  }
+  if (input.measured !== undefined) {
+    const line = redact(input.measured).text.replace(/\s+/g, ' ').trim();
+    if (line.length > 0) context.measured = line.length > 200 ? line.slice(0, 200) : line;
   }
   return { ok: true, context };
 }

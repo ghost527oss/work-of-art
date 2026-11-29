@@ -1,4 +1,5 @@
 // @node: F10.6
+// @node: F14.11 (six saved rows)
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -18,7 +19,7 @@ const noop = () => undefined;
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 const buttons = (h: string) => [...h.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!);
 const rec: SessionRecord = { version: 1, savedAt: 0, target: { source: 'github', owner: 'octo', repo: 'shop', ref: 'main' }, screen: { screen: 'studio' }, preview: { width: 768, mode: 'auto' }, notes: { crewWasActive: false, previewOnlyCount: 0 } };
-const rows = (filled: boolean): SavedRow[] => ['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.studio-layout.v1', 'patchbay.journal.v1'].map((key, i) => ({ key, label: `L${i}`, bytes: filled ? 100 + i : null }));
+const rows = (filled: boolean): SavedRow[] => ['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.studio-layout.v1', 'patchbay.journal.v1', 'patchbay.run.v1'].map((key, i) => ({ key, label: `L${i}`, bytes: filled ? 100 + i : null }));
 afterEach(() => studioStore.setState(initialState()));
 
 describe('components', () => {
@@ -34,15 +35,15 @@ describe('components', () => {
     expect(h).toContain('&lt;img src=x&gt;');
     expect(h).not.toContain('<img');
   });
-  it('SavedDataPanel: five rows with sizes or "nothing saved", the privacy sentence, the Reset button; closed by default', () => {
+  it('SavedDataPanel: six rows with sizes or "nothing saved", the privacy sentence, the Reset button; closed by default', () => {
     const h = html(createElement(SavedDataPanel, { rows: rows(true), onReset: noop }));
     expect(h).toMatch(/^<details class="saved-data"><summary>Saved in this browser<\/summary>/);
     expect(h).toContain(PRIVACY_LINE);
-    expect((h.match(/<li>/g) ?? []).length).toBe(5);
+    expect((h.match(/<li>/g) ?? []).length).toBe(6);
     expect(h).toContain('100 bytes');
     expect(buttons(h)).toEqual(['Reset session']);
     const e = html(createElement(SavedDataPanel, { rows: rows(false) }));
-    expect((e.match(/nothing saved/g) ?? []).length).toBe(5);
+    expect((e.match(/nothing saved/g) ?? []).length).toBe(6);
     expect(buttons(e)).toEqual([]);
   });
   it('ResetSessionButton: the button, then the exact confirmation with Yes, reset and Cancel', () => {

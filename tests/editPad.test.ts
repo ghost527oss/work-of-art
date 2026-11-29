@@ -145,7 +145,7 @@ describe('applyUserEdit', () => {
     const s0 = base();
     const w = rewriteStartTag(index, el(), [{ prop: 'width', value: '200px' }])!;
     expect(applyUserEdit(s0, { path: 'index.html', baseHash: 'deadbeef', newContent: w, editKey: 'k', title: 't' }, ctx)).toMatchObject({ recorded: false, reason: REASONS.changed });
-    const full = { ...s0, work: { ...s0.work, applied: Array.from({ length: 50 }, (_, i) => ({ id: `h${i}`, path: 'z', title: 't', at: 1, diff: 'd', beforeHash: '00000000', afterHash: '11111111' })) } };
+    const full = { ...s0, work: { ...s0.work, applied: Array.from({ length: 120 }, (_, i) => ({ id: `h${i}`, path: 'z', title: 't', at: 1, diff: 'd', beforeHash: '00000000', afterHash: '11111111' })) } };
     expect(applyUserEdit(full, { path: 'index.html', baseHash: hashText(index), newContent: w, editKey: 'k', title: 't' }, ctx)).toMatchObject({ recorded: false, reason: REASONS.full });
     const secret = index.replace('<p>Fresh bread every morning.</p>', `<p>ghp_${'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'}</p>`);
     expect(applyUserEdit(s0, { path: 'index.html', baseHash: hashText(index), newContent: secret, editKey: 'k', title: 't' }, ctx)).toMatchObject({ recorded: false, reason: REASONS.secret });

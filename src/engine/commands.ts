@@ -1,4 +1,5 @@
 // @node: F4.2
+// @node: F14.6 (3B-3: `undo run` is the `undo` command with the word `run`; never an AI action)
 // Parses the fixed command words typed in the AI instruction box. Pure text work.
 
 export type ActionName =
@@ -21,7 +22,7 @@ export const ACTIONS: readonly ActionInfo[] = [
   { name: 'stop', help: 'End the run and cancel any pending AI request.', takesArg: false },
   { name: 'approve', help: 'Apply the waiting proposal to the practice copy.', takesArg: false },
   { name: 'reject', help: 'Discard the waiting proposal.', takesArg: false },
-  { name: 'undo', help: 'Take back the last applied change.', takesArg: false },
+  { name: 'undo', help: 'Take back the last applied change, or type undo run to take back a whole crew run.', takesArg: false },
   { name: 'redo', help: 'Re-apply the last undone change.', takesArg: false },
   { name: 'open', help: 'Open a panel: open edit, chat, log, history, or journal.', takesArg: true },
   { name: 'reset', help: 'Clear the run, the history, and the saved work.', takesArg: false },
@@ -38,7 +39,8 @@ export const PANEL_WORDS = {
 
 export type PanelWord = keyof typeof PANEL_WORDS;
 export type StartWord = 'practice' | 'crew';
-export type CommandArg = PanelWord | StartWord;
+export type UndoWord = 'run';
+export type CommandArg = PanelWord | StartWord | UndoWord;
 
 export const HELP_LINES: readonly string[] = ACTIONS.map((a) => `${a.name}: ${a.help}`);
 
@@ -49,6 +51,7 @@ export type ParsedCommand =
 
 const OPEN_FORM = 'Use: open edit, chat, log, history, or journal.';
 const START_FORM = 'Use: start, start practice, or start crew.';
+const UNDO_FORM = 'Use: undo, or undo run.';
 
 function findAction(word: string): ActionInfo | undefined {
   return ACTIONS.find((a) => a.name === word);
@@ -75,6 +78,9 @@ export function parseCommand(text: string): ParsedCommand {
     const w = words[1];
     if (w === 'practice' || w === 'crew') return { kind: 'command', name: 'start', arg: w };
     return { kind: 'refused', reply: START_FORM };
+  }
+  if (action.name === 'undo' && words.length === 2) {
+    return words[1] === 'run' ? { kind: 'command', name: 'undo', arg: 'run' } : { kind: 'refused', reply: UNDO_FORM };
   }
   if (words.length === 2) {
     return { kind: 'refused', reply: `That command takes no argument. Type just: ${action.name}` };

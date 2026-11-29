@@ -1,4 +1,5 @@
 // @node: F11.1
+// @node: F14.1 (maxProposalDiffChars 4000)
 // Every new Phase 3A live-AI limit in one place. All values are provisional until measured with real providers.
 // Plain numbers only: this file is safe to import from browser code.
 export const AI_LIVE = {
@@ -26,7 +27,7 @@ export const AI_LIVE = {
   maxEdits: 3,
   maxEditNewLines: 40,
   /** Equals WORK_LIMITS.maxDiffChars (the History limit). A test keeps the two equal. */
-  maxProposalDiffChars: 2000,
+  maxProposalDiffChars: 4000,
   cacheMaxEntries: 30,
   cacheMaxBytes: 256 * 1024,
   maxAttemptsPerFinding: 3,

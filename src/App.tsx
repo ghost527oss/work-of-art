@@ -9,6 +9,7 @@
 // @node: F8.8 (calls useEditPad once)
 // @node: F9.10 (calls useJournal and useExports once)
 // @node: F10.7 (calls useSessionRestore once; composes Back to Start and Reset session)
+// @node: F14.12 (calls useCrewRun and useRunResume once; registers the controller with the harness)
 // Switches between the Start, Loading, and Studio screens from the store's experience
 // stage. One ingestion hook instance and one assistant hook instance serve every screen.
 import { LoadingScene } from './components/LoadingScene';
@@ -17,13 +18,15 @@ import { StudioLayout } from './components/StudioLayout';
 import { useIngestion } from './hooks/useIngestion';
 import { useAIHandoff } from './hooks/useAIHandoff';
 import { useAssistant } from './hooks/useAssistant';
-import { useHarness } from './hooks/useHarness';
+import { useHarness, type CrewBridge } from './hooks/useHarness';
+import { useCrewRun } from './hooks/useCrewRun';
+import { useRunResume } from './hooks/useRunResume';
 import { useUnderstanding } from './hooks/useUnderstanding';
 import { useScan } from './hooks/useScan';
 import { usePreview } from './hooks/usePreview';
 import { useEditPad } from './hooks/useEditPad';
 import { useExports, useJournal } from './hooks/useJournal';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSessionRestore, useSessionView } from './hooks/useSessionRestore';
 import { describeSavedData } from './store/sessionRecord';
 import { browserStorage } from './store/layoutStorage';
@@ -35,7 +38,16 @@ export function App() {
   const experience = useStudioStore((s) => s.experience);
   const ingestion = useIngestion();
   const assistant = useAssistant();
-  const harness = useHarness(assistant);
+  // One crew experience: the harness sends `start crew` and Stop to this controller (registered below), and the Run panel uses it directly.
+  const crewBridge = useRef<CrewBridge | null>(null);
+  const harness = useHarness(assistant, crewBridge);
+  const crewRun = useCrewRun({ assistant });
+  const runResume = useRunResume(crewRun.actions);
+  useEffect(() => {
+    crewBridge.current = { start: crewRun.actions.start, stop: crewRun.actions.stop };
+    return () => { crewBridge.current = null; };
+  }, [crewRun.actions]);
+  const crew = useMemo(() => ({ run: crewRun, resume: runResume }), [crewRun, runResume]);
   useAIHandoff(assistant, harness);
   const understanding = useUnderstanding();
   const scan = useScan();
@@ -81,6 +93,7 @@ export function App() {
           editPad={editPad}
           journal={journal}
           session={studioSession}
+          crew={crew}
         />
       );
     default:

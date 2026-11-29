@@ -1,4 +1,5 @@
 // @node: F2.7
+// @node: F14.3 (audit_findings shows a count only)
 // @node: F11.10 (Phase 3A: provider line, fallback sentence, lighter warning, saved-answer label, action view, patch note)
 // Renders each AIResponse type as plain React text. Never uses innerHTML.
 // No Apply, Approve, or Reject controls exist.
@@ -91,6 +92,14 @@ export function AIResponseView({ response, mode, meta, fromCache, onAskAgain, pr
           <p>The AI asked PatchBay to run: <code>{response.arg ? `${response.action} ${response.arg}` : response.action}</code></p>
           <p>{response.summary}</p>
           <p className="note">The result of the action is shown in the command replies above.</p>
+        </section>
+      )}
+
+      {response.type === 'audit_findings' && (
+        <section aria-labelledby="audit-heading">
+          <h3 id="audit-heading">Audit</h3>
+          <p>Audit result: {response.findings.length} possible problem(s) were checked and kept.</p>
+          <p className="note">The crew screen shows the details.</p>
         </section>
       )}
 

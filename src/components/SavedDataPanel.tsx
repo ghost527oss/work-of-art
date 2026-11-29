@@ -1,5 +1,6 @@
 // @node: F10.6
-// "Saved in this browser": the five saved parts with their sizes and fixed descriptions. Never a stored value.
+// @node: F14.11 (six rows now; the run bookmark row needs no new UI)
+// "Saved in this browser": the six saved parts with their sizes and fixed descriptions. Never a stored value.
 import type { SavedRow } from '../store/sessionRecord';
 import { ResetSessionButton } from './ResetSessionButton';
 

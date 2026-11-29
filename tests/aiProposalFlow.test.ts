@@ -1,10 +1,14 @@
 // @node: F11.9
+// @node: F14.9 (queue-owned flow)
 import { describe, expect, it } from 'vitest';
 import { createAIHandoff } from '../src/hooks/useAIHandoff';
 import { practiceContent } from '../src/engine/practiceScript';
 import { mergedFindings } from '../src/engine/scanView';
 import { buildRecord } from '../src/store/workStorage';
 import { createStore, type Store, type StudioState } from '../src/store/useStudioStore';
+import { checkAIProposal } from '../src/engine/aiProposal';
+import { queueAIProposal } from '../src/store/aiProposalActions';
+import { startQueueRun } from '../src/store/workSlice';
 import { runCommand } from '../src/store/workActions';
 import { parseCommand, type ActionName, type CommandArg } from '../src/engine/commands';
 import type { AIRequest, AIResult } from '../src/types/contracts';
@@ -289,5 +293,49 @@ describe('review fix: the AI cannot reject a waiting change by stopping', () => 
     t.deliver();
     t.command('stop');
     expect(t.store.getState().work.proposal).toBeNull();
+  });
+});
+
+describe('3B-3: a queue-driven run and AI proposals', () => {
+  const startQueue = (t: Awaited<ReturnType<typeof setup>>) => t.store.update((s) => ({ ...s, work: startQueueRun(s.work, 'r-q1', false) }));
+
+  it('normal AI Chat hand-off still refuses during a queue-driven run: no proposal, no attempt counted', async () => {
+    const t = await setup();
+    startQueue(t);
+    expect(t.store.getState().work.run?.driver).toBe('queue');
+    t.deliver();
+    const s = t.store.getState();
+    expect(s.work.proposal).toBeNull();
+    expect(s.ai.attempts).toBeUndefined();
+  });
+
+  it('a queue-owned check queues the patch during the run through the same code, counts one attempt, and Approve applies it with the run id', async () => {
+    const t = await setup();
+    startQueue(t);
+    const req = t.request();
+    const check = checkAIProposal(t.store.getState(), req, patchResult(req, EDIT), { findingId: t.finding.id, newId: () => 'aip-q', queueOwned: true });
+    if (!check.ok) throw new Error(check.reason);
+    t.store.update((s) => queueAIProposal(s, check.proposal, 5000));
+    const queued = t.store.getState();
+    expect(queued.work.proposal).toMatchObject({ id: 'aip-q', source: 'ai', findingId: t.finding.id });
+    expect(queued.ai.attempts).toEqual({ [t.finding.id]: 1 });
+    expect(queued.work.applied).toHaveLength(0);
+    t.command('approve');
+    const done = t.store.getState();
+    expect(done.work.proposal).toBeNull();
+    expect(done.work.applied).toHaveLength(1);
+    expect(done.work.applied[0]!.runId).toBe('r-q1');
+    expect(text(done)).toContain('alt="Shop logo"');
+  });
+
+  it('a queue-owned check does not skip the other refusals: a second proposal is refused while one waits', async () => {
+    const t = await setup();
+    startQueue(t);
+    const req = t.request();
+    const first = checkAIProposal(t.store.getState(), req, patchResult(req, EDIT), { findingId: t.finding.id, newId: () => 'a1', queueOwned: true });
+    if (!first.ok) throw new Error(first.reason);
+    t.store.update((s) => queueAIProposal(s, first.proposal, 5000));
+    const second = checkAIProposal(t.store.getState(), req, patchResult(req, EDIT), { findingId: t.finding.id, newId: () => 'a2', queueOwned: true });
+    expect(second).toEqual({ ok: false, reason: 'Another change is already waiting. Approve or reject it first.' });
   });
 });

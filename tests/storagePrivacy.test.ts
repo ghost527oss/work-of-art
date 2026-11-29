@@ -1,12 +1,16 @@
 // @node: F10.8
-// Storage privacy (requirements R7, acceptance item 10): a full scripted session writes only the five keys,
+// @node: F14.11 (the run bookmark is the sixth key; its value is checked like every other)
+// Storage privacy (requirements R7, acceptance item 10): a full scripted session writes only the six keys,
 // and no stored value carries file contents, secrets, AI text, preview documents, snippets, or key names.
 import { describe, expect, it } from 'vitest';
 import { hashText } from '../src/engine/diffApply';
 import { practiceContent } from '../src/engine/practiceScript';
+import { buildCrewQueue } from '../src/engine/crewQueue';
 import { mergedFindings } from '../src/engine/scanView';
 import { buildStaticPreview } from '../src/preview/previewDocument';
 import { beginAIRequest, completeAIRequest } from '../src/store/aiActions';
+import { setQueue, startCrewRunState } from '../src/store/crewRunState';
+import { buildBookmark, saveRun } from '../src/store/runStorage';
 import { applyUserEdit } from '../src/store/workActions';
 import { SESSION_LIMITS } from '../src/config/sessionLimits';
 import type { RepoSnapshot } from '../src/types/contracts';
@@ -18,7 +22,7 @@ const AWS = 'AKIA' + 'IOSFODNN7EXAMPLE';
 const PEM = '-----BEGIN RSA PRIVATE KEY-----';
 const INSTRUCTION = 'INSTRUCTION_SENTINEL_7781 please explain the login';
 const AI_TEXT = 'AI_ANSWER_SENTINEL_5521';
-const FIVE = ['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.studio-layout.v1', 'patchbay.journal.v1'];
+const SIX = ['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.studio-layout.v1', 'patchbay.journal.v1', 'patchbay.run.v1'];
 
 const SECRETS = {
   'index.html': '<!doctype html>\n<p>Secret shop page body text</p>\n<a href="https://x.test" target="_blank">help</a>\n<button class="b">Buy now please</button>\n',
@@ -77,6 +81,12 @@ describe('storage privacy', () => {
       await scripted(p);
       const st = p.studio.getState();
       snaps.push(st.snapshot!);
+      // the run bookmark of a run over these findings (ids and numbers only) goes through the same checks as every other value
+      const found = mergedFindings(st);
+      const queue = buildCrewQueue({ findings: found, ctx: { aiLive: false, codeConsent: false, measurable: false, recipeAvailable: () => false, autoFixAvailable: () => false, aiEligible: () => ({ ok: false, reason: 'x' }) } });
+      const crew = setQueue(startCrewRunState({ runId: 'r-privacy', status: 'running' }), queue, found.map((f) => f.id));
+      const saved = saveRun(storage, buildBookmark({ runId: 'r-privacy', repoKey: `${st.snapshot!.source}:${st.snapshot!.owner}/${st.snapshot!.name}@${st.snapshot!.ref}`, state: crew, work: st.work, now: p.now(), flags: { deepAudit: false, codeConsent: false } }));
+      expect(saved.ok || saved.reason === 'too_big').toBe(true);
       for (const f of mergedFindings(st)) snippets.push(...f.snippet.map((x) => x.trim()).filter((x) => x.length >= 8));
       const entry = st.snapshot!.files.find((f) => f.path.endsWith('index.html'));
       if (entry) {
@@ -88,10 +98,11 @@ describe('storage privacy', () => {
     }
     p.dispose();
 
-    // only the five keys were ever written
-    expect([...new Set(storage.writes.map((w) => w.key))].sort()).toEqual([...FIVE].filter((k) => storage.writes.some((w) => w.key === k)).sort());
-    for (const w of storage.writes) expect(FIVE).toContain(w.key);
+    // only the six keys were ever written
+    expect([...new Set(storage.writes.map((w) => w.key))].sort()).toEqual([...SIX].filter((k) => storage.writes.some((w) => w.key === k)).sort());
+    for (const w of storage.writes) expect(SIX).toContain(w.key);
     expect(storage.writes.some((w) => w.key === 'patchbay.session.v1')).toBe(true);
+    expect(storage.writes.some((w) => w.key === 'patchbay.run.v1')).toBe(true);
 
     // every value ever written (not only the final ones)
     const fileLines = linesOf(snaps);
@@ -114,7 +125,7 @@ describe('storage privacy', () => {
         expect(w.value).not.toContain('scripts');
       }
     }
-    // the five saved parts together stay small
+    // the six saved parts together stay small
     const total = storage.writes.reduce((m, w) => m.set(w.key, w.value.length), new Map<string, number>());
     expect([...total.values()].reduce((a, b) => a + b, 0)).toBeLessThan(1024 * 1024);
     expect(fileLines.length).toBeGreaterThan(40);

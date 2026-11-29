@@ -1,4 +1,5 @@
 // @node: F11.7
+// @node: F14.3 (a `measured` line is part of the key only when present; audit answers are never stored)
 // The session answer cache (browser memory only). Asking the same question about the same text again costs nothing.
 // The key includes a fingerprint of every snippet, so any edit, undo, or different file changes the key by itself.
 // Only successful live answers of four kinds are stored. Failures, `action` answers, and mock answers never are.
@@ -29,6 +30,8 @@ export function cacheKey(mode: 'mock' | 'live', request: AIRequest): string {
     [...request.selectedPaths].sort().join(','),
     (request.connections ?? []).join('|'),
     snippets,
+    // Added only when present, so every key without one is unchanged. The measured numbers change the answer, so they change the key.
+    ...(request.measured !== undefined ? [`measured=${request.measured}`] : []),
   ].join(SEP);
 }
 

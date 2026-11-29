@@ -6,7 +6,7 @@ import { createHarnessController, type HarnessController } from '../src/hooks/us
 import { DEFAULT_LAYOUT, type LayoutState } from '../src/store/layoutSlice';
 import type { KeyValueStorage } from '../src/store/layoutStorage';
 import { createStore, initialState, type Store, type StudioState } from '../src/store/useStudioStore';
-import { workProblems } from '../src/store/workSlice';
+import { startQueueRun, workProblems } from '../src/store/workSlice';
 import { WORK_KEY } from '../src/store/workStorage';
 import type { RepoSnapshot } from '../src/types/contracts';
 
@@ -405,6 +405,51 @@ describe('another repository slot and Log-only changes (2E-1)', () => {
     expect(r.data.get(WORK_KEY)).toBe(saved);
     r.c.actions.submitText('start');
     expect(JSON.parse(r.data.get(WORK_KEY)!).repoKey).toBe('sample:sample/fullstack-api@sample');
+    r.c.dispose();
+  });
+});
+
+// @node: F14.8 (the Edit panel is closed again while a queue-driven crew run is active)
+describe('Edit panel during a queue-driven crew run', () => {
+  const queueRun = (r: Rig): void => {
+    r.studio.update((s) => ({ ...s, work: startQueueRun(s.work, 'r-q1', false) }));
+  };
+  it('opening Edit by the toolbar or by the open command closes it again, writes one Log line, and leaves the run alone', () => {
+    const r = rig();
+    load(r, snap());
+    queueRun(r);
+    const run = r.studio.getState().work.run;
+    r.layout.setState({ ...r.layout.getState(), openPanel: 'edit' });
+    expect(r.layout.getState().openPanel).toBeNull();
+    expect(r.studio.getState().work.run).toBe(run);
+    expect(r.studio.getState().log.filter((e) => e.action === 'edit_closed')).toHaveLength(1);
+    expect(msgs(r)).toContain('The Edit panel was closed because a crew run is active. Stop the run first.');
+    r.c.actions.submitText('open edit');
+    expect(r.layout.getState().openPanel).toBeNull();
+    expect(r.studio.getState().log.filter((e) => e.action === 'edit_closed')).toHaveLength(2);
+    expect(r.studio.getState().work.run?.status).toBe('running');
+    r.c.dispose();
+  });
+  it('other panels still open, and Edit opens again once the run is stopped', () => {
+    const r = rig();
+    load(r, snap());
+    queueRun(r);
+    r.layout.setState({ ...r.layout.getState(), openPanel: 'log' });
+    expect(r.layout.getState().openPanel).toBe('log');
+    r.c.actions.run('stop');
+    expect(status(r)).toBe('stopped');
+    r.layout.setState({ ...r.layout.getState(), openPanel: 'edit' });
+    expect(r.layout.getState().openPanel).toBe('edit');
+    expect(r.studio.getState().log.some((e) => e.action === 'edit_closed')).toBe(false);
+    r.c.dispose();
+  });
+  it('a step-by-step crew or practice run still pauses on Edit as before', () => {
+    const r = rig();
+    load(r, snap());
+    r.c.actions.submitText('start');
+    r.layout.setState({ ...r.layout.getState(), openPanel: 'edit' });
+    expect(r.layout.getState().openPanel).toBe('edit');
+    expect(status(r)).toBe('paused');
     r.c.dispose();
   });
 });

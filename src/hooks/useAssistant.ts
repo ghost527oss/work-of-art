@@ -1,5 +1,7 @@
 // @node: F2.6
 // @node: F11.8 (Phase 3A: status, notice, held request, session cache, result hand-off)
+// @node: F14.9 (3B-3: queue-owned sends with per-send callbacks; the failed state keeps the two wait values)
+// @node: F14.10 (3B-3: a queue-owned send may carry a prebuilt, already validated request: the Deep Audit window)
 // Owns the AbortController for the current AI request and coordinates between the
 // client service, the store, and the UI. Same pattern as createIngestionController.
 //
@@ -15,6 +17,7 @@ import {
   type BuildLiveRequestOptions, type AIRequest, type AIResult, AssistantError,
 } from '../engine/aiAssistant';
 import { cacheKey, createAnswerCache, type AnswerCache } from '../engine/aiCache';
+import { validateAIRequest } from '../engine/aiValidate';
 import { practiceContent } from '../engine/practiceScript';
 import { fetchAIStatus, type AIStatusState } from '../engine/aiStatus';
 import { createStore, studioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
@@ -28,6 +31,24 @@ export type SendInput = BuildLiveRequestOptions & {
   bypassCache?: boolean;
   /** The finding's id, so the result hand-off can count fix attempts. */
   findingId?: string;
+  /**
+   * 3B-3. Set ONLY by the crew run's AI stage, in code. The result or error then goes to `onResult` / `onError` and NOT to the
+   * global hand-off, so AI Chat does not also act on it. It exists on this input only: no request field, answer field, or
+   * saved value can carry it, and it is never copied into the request.
+   */
+  queueOwned?: boolean;
+  /** Queue-owned sends only. Called once with the answer (live or mock) instead of the global hand-off. */
+  onResult?: ResultHandler;
+  /** Queue-owned sends only. Called once with the failed request's error (code, message, and the two wait values). */
+  onError?: (error: ApiError) => void;
+  /** Queue-owned sends only. Called once if the request never ends in a result or error: `notice` (the first-live-request notice was declined, discarded, cancelled, or cleared) or `cancelled` (the request in flight was cancelled). */
+  onDiscard?: (why: 'notice' | 'cancelled' | 'replaced') => void;
+  /**
+   * 3B-3 (Deep Audit). A request the crew run built itself. It is honoured ONLY together with `queueOwned: true`; otherwise it is ignored
+   * and the request is built from the other fields as always. It goes through `validateAIRequest` again, then through the same notice,
+   * cancel, and timeout path as any request. It never reads or writes the saved-answer cache, and the global hand-off never sees it.
+   */
+  prebuilt?: AIRequest;
 };
 
 export interface ResultInfo {
@@ -81,6 +102,8 @@ export interface AssistantController {
 function toApiError(error: unknown): ApiError {
   if (error instanceof Error && 'code' in error) {
     const ae = error as AssistantError;
+    // Forwards resetAt, retryAfterSeconds, and limit (a number and a word), as the failed AI state expects.
+    if (typeof ae.toApiError === 'function') return ae.toApiError();
     return ae.resetAt !== undefined ? { code: ae.code, message: ae.message, resetAt: ae.resetAt }
       : { code: ae.code, message: ae.message };
   }
@@ -116,11 +139,32 @@ export function createAssistantController(
     unsub = null;
   }
 
-  function discardHeld(): void {
+  /** Calls a per-send callback of a queue-owned request. A throw in it never breaks the controller. */
+  function safely(fn: () => void): void {
+    try { fn(); } catch { /* the stage handler's own problem; the controller goes on */ }
+  }
+
+  /** The queue-owned request now in flight (at most one). Its `onDiscard` fires if the request is cancelled before it ends. */
+  let owned: { id: string; input: SendInput } | null = null;
+
+  function dropOwned(): void {
+    const o = owned;
+    owned = null;
+    if (o?.input.onDiscard) { const fn = o.input.onDiscard; safely(() => fn('cancelled')); }
+  }
+
+  /**
+   * Drops the held request. `notice`: it will never be sent (the notice was declined, or the project or mode changed). `replaced`: another
+   * send took its place (an AI Chat question while the notice was open), which is NOT a decline. `false`: nobody is told.
+   */
+  function discardHeld(why: 'notice' | 'replaced' | false = 'notice'): void {
+    const h = held;
     held = null;
     unsubHeld?.();
     unsubHeld = null;
     if (ui.getState().noticeOpen) ui.update((s) => ({ ...s, noticeOpen: false }));
+    // A queue-owned request that waited for the notice and will never be sent: tell its owner, once.
+    if (why !== false && h?.input.queueOwned === true && h.input.onDiscard) { const fn = h.input.onDiscard; safely(() => fn(why)); }
   }
 
   function cancel(logIt = true): void {
@@ -129,6 +173,7 @@ export function createAssistantController(
     currentId = null;
     releaseSub();
     discardHeld();
+    dropOwned();
     if (logIt) store.update((s) => cancelAIRequest(s, services.now()));
   }
 
@@ -144,6 +189,7 @@ export function createAssistantController(
         current = null;
         currentId = null;
         releaseSub();
+        dropOwned();
       }
     });
   }
@@ -192,6 +238,7 @@ export function createAssistantController(
   function start(request: AIRequest, input: SendInput, key: string | undefined): void {
     const id = request.requestId;
     current?.abort();
+    dropOwned();
     const controller = new AbortController();
     current = controller;
     currentId = id;
@@ -202,26 +249,42 @@ export function createAssistantController(
       includesContent: input.includeContent && request.selectedPaths.length > 0,
     };
     store.update((s) => beginAIRequest(s, id, summary, services.now()));
+    owned = input.queueOwned === true ? { id, input } : null;
     watchRun(id);
 
     void (async () => {
       try {
         const result = await services.requestAssistant(request, { signal: controller.signal });
         if (currentId === id) {
+          // The request ended with a result: it is no longer "in flight", so the store update below cannot read as a cancel.
+          if (owned?.id === id) owned = null;
           store.update((s) => completeAIRequest(s, id, result, services.now()));
           releaseSub();
           current = null;
           currentId = null;
           if (key !== undefined && result.mode === 'live') cache.put(key, result);
-          hand(result, request, { fromCache: false, ...(input.findingId !== undefined ? { findingId: input.findingId } : {}) });
+          const info: ResultInfo = { fromCache: false, ...(input.findingId !== undefined ? { findingId: input.findingId } : {}) };
+          if (input.queueOwned === true) {
+            // Queue-owned: the answer goes to the stage handler only. The global hand-off (AI Chat) never sees it.
+            const fn = input.onResult;
+            if (fn) safely(() => fn(result, request, info));
+          } else {
+            hand(result, request, info);
+          }
         }
       } catch (error) {
         if (isAssistantAbortError(error)) return; // cancel/dispose already updated state
         if (currentId === id) {
-          store.update((s) => failAIRequest(s, id, toApiError(error), services.now()));
+          const apiError = toApiError(error);
+          if (owned?.id === id) owned = null;
+          store.update((s) => failAIRequest(s, id, apiError, services.now()));
           releaseSub();
           current = null;
           currentId = null;
+          if (input.queueOwned === true) {
+            const fn = input.onError;
+            if (fn) safely(() => fn(apiError));
+          }
         }
       }
     })();
@@ -235,12 +298,22 @@ export function createAssistantController(
       const id = input.requestId ?? services.newId();
       const current = store.getState();
       const contentOf = (p: string): string | undefined => practiceContent(input.snapshot, current.work.applied, p);
-      const built = mode === 'mock'
-        ? buildAIRequest(input.snapshot, input, id)
-        : buildLiveRequest(input.snapshot, { ...input, contentOf: input.contentOf ?? contentOf }, id);
-      if (!built.ok) return built.message;
-      const request = built.request;
-      const key = mode === 'live' ? cacheKey('live', request) : undefined;
+      let request: AIRequest;
+      let key: string | undefined;
+      if (input.queueOwned === true && input.prebuilt !== undefined) {
+        // A prebuilt request (Deep Audit): checked again here, and never saved to or read from the answer cache.
+        const checked = validateAIRequest(input.prebuilt);
+        if (!checked.ok) return checked.message;
+        request = checked.request;
+        key = undefined;
+      } else {
+        const built = mode === 'mock'
+          ? buildAIRequest(input.snapshot, input, id)
+          : buildLiveRequest(input.snapshot, { ...input, contentOf: input.contentOf ?? contentOf }, id);
+        if (!built.ok) return built.message;
+        request = built.request;
+        key = mode === 'live' ? cacheKey('live', request) : undefined;
+      }
 
       // A saved answer costs nothing: no notice and no request.
       if (key !== undefined && !input.bypassCache) {
@@ -256,7 +329,7 @@ export function createAssistantController(
 
       // The first live request of the page session waits for the notice.
       if (mode !== 'mock' && !accepted) {
-        discardHeld();
+        discardHeld('replaced');
         held = { request, input, key, storeSnapshot: store.getState().snapshot };
         ui.update((s) => ({ ...s, noticeOpen: true }));
         unsubHeld = store.subscribe(() => {
@@ -300,10 +373,13 @@ export function createAssistantController(
     acceptNotice() {
       accepted = true;
       const h = held;
-      discardHeld();
+      discardHeld(false);
       if (!h) return;
       // Send only the request that was held for this repository, and only if nothing else is running.
-      if (store.getState().snapshot !== h.storeSnapshot || store.getState().ai.status === 'pending') return;
+      if (store.getState().snapshot !== h.storeSnapshot || store.getState().ai.status === 'pending') {
+        if (h.input.queueOwned === true && h.input.onDiscard) { const fn = h.input.onDiscard; safely(() => fn('notice')); }
+        return;
+      }
       start(h.request, h.input, h.key);
     },
 

@@ -1,5 +1,8 @@
 // @node: F4.7
 // @node: F11.9 (resetAI service)
+// @node: F14.5 (no tick timer for a queue-driven crew run)
+// @node: F14.8 (the Edit panel is closed again while a queue-driven crew run is active)
+// @node: F14.12 (`start crew` goes to the crew run controller when one is registered; Stop also ends the controller)
 // The harness controller: owns the single run timer, turns typed commands and button presses
 // into one pure update each, bridges the layout store (Edit panel opening), and saves and
 // restores the work with the restore gate. No network and no AI request: the only AI
@@ -8,10 +11,12 @@ import { useEffect, useMemo, useRef } from 'react';
 import { SCAN_LIMITS } from '../config/scanLimits';
 import { WORK_LIMITS } from '../config/workLimits';
 import { parseCommand, type ActionName, type CommandArg } from '../engine/commands';
-import { openPanelById, type LayoutState } from '../store/layoutSlice';
+import { closePanel, openPanelById, type LayoutState } from '../store/layoutSlice';
 import { browserStorage, type KeyValueStorage } from '../store/layoutStorage';
 import { layoutStore } from './useLayout';
+import type { ActionResult, StartOptions } from './useCrewRun';
 import { studioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
+import { isActive, isQueueDriven } from '../store/workSlice';
 import {
   addChatReply, enterSelfEditing, restoreWork, runCommand, tickRun, type Mode, type WorkCtx, type WorkEffect,
 } from '../store/workActions';
@@ -19,6 +24,12 @@ import {
   buildRecord, clearWorkSlot, historyHasSecret, loadWork, replacedMessage, saveWork, trimRecord, repoKeyOf, SECRET_MESSAGE, TOO_BIG_MESSAGE, TRIMMED_MESSAGE,
   type WorkRecord,
 } from '../store/workStorage';
+
+/** The two things the harness needs from the crew run controller (A12). `start` is always Review, never Autopilot. */
+export interface CrewBridge {
+  start(opts?: StartOptions): Promise<ActionResult>;
+  stop(): void;
+}
 
 export interface HarnessServices {
   storage: KeyValueStorage | undefined;
@@ -29,6 +40,11 @@ export interface HarnessServices {
   cancelAI(): void;
   /** Phase 3A: the `reset` command also forgets saved AI answers and any held request. */
   resetAI?(): void;
+  /**
+   * A12: the crew run controller, when one is registered. `start crew` (typed, a button, or an AI action) then starts ONE
+   * autonomous run in Review mode instead of the short script, and Stop also ends that controller. Absent: the legacy script path.
+   */
+  crew?(): CrewBridge | null;
   /** Shared across controllers of one page so the saved log is restored once per page load. */
   page?: { logRestored: boolean };
 }
@@ -113,7 +129,7 @@ export function createHarnessController(
   function syncTimer(): void {
     const s = studio.getState();
     const run = s.work.run;
-    const should = !disposed && s.snapshot !== undefined && run !== null && run.status === 'running';
+    const should = !disposed && s.snapshot !== undefined && run !== null && run.status === 'running' && run.driver !== 'queue';
     if (!should) {
       clearTimer();
       return;
@@ -150,7 +166,26 @@ export function createHarnessController(
     }
   }
 
+  /** `start crew` with a registered crew controller: Review mode, no Deep Audit, no code-lines consent (those are ticks in the Run panel). */
+  function startCrewRun(crew: CrewBridge): void {
+    const reply = (text: string, ok: boolean): void => {
+      if (disposed) return;
+      enqueue(() => studio.update((s) => addChatReply(s, 'start crew', text, ok)));
+    };
+    void crew.start({ mode: 'review' }).then(
+      (r) => reply(r.ok ? 'Skeleton Crew run started.' : (r.reason ?? 'The run could not start.'), r.ok),
+      () => reply('The run could not start.', false),
+    );
+  }
+
   function dispatchCommand(name: ActionName, arg?: CommandArg): void {
+    if (name === 'start' && arg === 'crew') {
+      const crew = services.crew?.() ?? null;
+      if (crew && !disposed) {
+        startCrewRun(crew);
+        return;
+      }
+    }
     enqueue(() => {
       let effects: WorkEffect[] = [];
       studio.update((s) => {
@@ -160,6 +195,8 @@ export function createHarnessController(
         return r.state;
       });
       applyEffects(effects);
+      // Stop also ends the crew run controller: its timers, waits, and listeners go now (it is safe to call twice).
+      if (name === 'stop') services.crew?.()?.stop();
       syncTimer();
     });
   }
@@ -262,6 +299,14 @@ export function createHarnessController(
     lastEditOpen = open;
     if (!open) return;
     enqueue(() => {
+      const run = studio.getState().work.run;
+      if (isActive(run) && isQueueDriven(run)) {
+        // A crew run owns the practice copy: your own edits would be stamped as the run's. Close the panel again.
+        lastEditOpen = false;
+        layout.update(closePanel);
+        studio.update((s) => ({ ...s, ...withLog(s, services.now(), { action: 'edit_closed', status: 'info', message: 'The Edit panel was closed because a crew run is active. Stop the run first.' }) }));
+        return;
+      }
       studio.update((s) => enterSelfEditing(s, ctx()));
       syncTimer();
     });
@@ -317,7 +362,7 @@ let idCounter = 0;
  * Creates the controller in an effect (so a dev-mode remount gets a fresh one) and releases
  * the timer and both subscriptions on unmount. The returned actions are stable.
  */
-export function useHarness(assistant: { cancel(): void; reset?(): void }): HarnessActions {
+export function useHarness(assistant: { cancel(): void; reset?(): void }, crewRef?: { current: CrewBridge | null }): HarnessActions {
   const assistantRef = useRef(assistant);
   assistantRef.current = assistant;
   const controllerRef = useRef<HarnessController | null>(null);
@@ -338,6 +383,7 @@ export function useHarness(assistant: { cancel(): void; reset?(): void }): Harne
       newId: () => `w-${Date.now().toString(36)}-${++idCounter}`,
       cancelAI: () => assistantRef.current.cancel(),
       resetAI: () => assistantRef.current.reset?.(),
+      crew: () => crewRef?.current ?? null,
       page: pageFlags,
     });
     controllerRef.current = controller;

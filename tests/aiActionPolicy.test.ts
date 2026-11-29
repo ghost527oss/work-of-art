@@ -1,4 +1,5 @@
 // @node: F11.9
+// @node: F14.6 (undo run is never an AI action)
 import { describe, expect, it } from 'vitest';
 import { checkAIAction } from '../src/engine/aiActionPolicy';
 import { parseCommand } from '../src/engine/commands';
@@ -35,6 +36,17 @@ describe('checkAIAction: never approve, reject, reset, undo, or redo', () => {
       expect(r.ok).toBe(false);
     });
   }
+  it('refuses "undo run" (and undo with any argument) so the AI can never undo a crew run (F14.6)', () => {
+    for (const [a, arg] of [['undo', 'run'], ['undo', undefined], ['undo run', undefined], ['undo_run', undefined], ['Undo', 'run'], ['redo', 'run']] as const) {
+      const r = checkAIAction(act, action(a, arg));
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.reason).toBe(`The AI cannot run "${a}".`);
+    }
+    expect(AI_ACTION_NAMES).not.toContain('undo');
+    expect(AI_ACTION_NAMES as readonly string[]).not.toContain('undo run');
+    // a typed "undo run" is a command, but no AI answer can produce it
+    expect(parseCommand('undo run')).toEqual({ kind: 'command', name: 'undo', arg: 'run' });
+  });
   it('refuses them even with an argument or odd casing', () => {
     expect(checkAIAction(act, action('Approve')).ok).toBe(false);
     expect(checkAIAction(act, action('reset', 'crew')).ok).toBe(false);

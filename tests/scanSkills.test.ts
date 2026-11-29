@@ -1,8 +1,10 @@
 // @node: F6.1
+// @node: F14.4 (the AI-found skill is found by id but is not one of the 29 checks)
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCAN_LIMITS } from '../src/config/scanLimits';
-import { SKILLBOOK, scanSkillById } from '../src/skillbook';
+import { whatWasChecked } from '../src/engine/scanView';
+import { AI_FOUND_SKILL, SKILLBOOK, scanSkillById } from '../src/skillbook';
 
 const JARGON = /\b(AST|regex|heuristic|DOM|middleware|endpoint|polymorphi|namespace|transpil|bundler)\b/i;
 
@@ -21,6 +23,26 @@ describe('scan skills', () => {
       expect(s.explain + s.why + s.how.join(' ')).not.toMatch(JARGON);
       expect(scanSkillById(s.id)).toBe(s);
     }
+  });
+  it('the AI-found skill is found by id, is not one of the checks, and is written in plain words', () => {
+    expect(AI_FOUND_SKILL.id).toBe('scan.ai.possible-bug');
+    expect(AI_FOUND_SKILL.id).toMatch(/^scan\.[a-z]+\.[a-z-]+$/);
+    expect(scanSkillById('scan.ai.possible-bug')).toBe(AI_FOUND_SKILL);
+    expect(SKILLBOOK.scan.map((s) => s.id)).not.toContain('scan.ai.possible-bug');
+    expect(SKILLBOOK.scan).toHaveLength(29);
+    expect(AI_FOUND_SKILL).toMatchObject({ severity: 'medium', certainty: 'possible', fix: 'explanation' });
+    expect(AI_FOUND_SKILL.title).toContain('Possible (AI)');
+    const text = AI_FOUND_SKILL.explain + AI_FOUND_SKILL.why + AI_FOUND_SKILL.how.join(' ');
+    expect(text).not.toMatch(JARGON);
+    expect(text).toContain('cannot prove');
+    expect(text).toContain('Nothing changes unless you approve');
+    expect(text).toContain('Autopilot never applies a fix');
+  });
+  it('"What was checked" does not list the AI-found skill (it is not an offline check)', () => {
+    const r = { findings: [], coverage: { filesScanned: 0, filesNotRead: 0, notChecked: {}, couldNotCheck: [] }, ruleCounts: {}, partial: false, partialReasons: [], labelsKey: '' };
+    const checks = whatWasChecked(r).checks;
+    expect(checks).toHaveLength(29);
+    expect(checks.map((c) => c.id)).not.toContain('scan.ai.possible-bug');
   });
   it('exactly three skills are Auto-supported (target-blank and the two syntax checks), and Possible checks are never High', () => {
     expect(SKILLBOOK.scan.filter((s) => s.fix === 'auto').map((s) => s.id)).toEqual(['scan.security.target-blank', 'scan.frontend.js-syntax', 'scan.frontend.html-structure']);

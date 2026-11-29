@@ -1,4 +1,5 @@
 // @node: F9.1
+// @node: F14.4 (43 cards: one lesson for the AI-found bug)
 import { describe, expect, it } from 'vitest';
 import { PLAYBOOK, SKILLBOOK, cardById, cardsByTag, cardsForSkill, searchCards } from '../src/skillbook';
 import { PlaybookSchema } from '../src/skillbook/playbookSchema';
@@ -10,12 +11,22 @@ describe('the playbook', () => {
     const ids = PLAYBOOK.cards.map((c) => c.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
-  it('has one lesson per check (29), the 12 concepts, and the sorting lesson', () => {
+  it('has one lesson per check (29), the AI-found bug lesson, the 12 concepts, and the sorting lesson', () => {
     for (const s of SKILLBOOK.scan) expect(cardsForSkill(s.id).map((c) => c.id), s.id).toEqual([`lesson.${s.id}`]);
     const concepts = ['page', 'stylesheet', 'script', 'import', 'route', 'api-call', 'env-var', 'request-flow', 'validation', 'secret', 'layout', 'label'].map((n) => `concept.${n}`);
     expect(PLAYBOOK.cards.filter((c) => c.kind === 'concept').map((c) => c.id)).toEqual(concepts);
     expect(cardById('lesson.sorting.unsure')?.kind).toBe('sorting');
-    expect(PLAYBOOK.cards).toHaveLength(42);
+    expect(cardsForSkill('scan.ai.possible-bug').map((c) => c.id)).toEqual(['lesson.scan.ai.possible-bug']);
+    expect(PLAYBOOK.cards).toHaveLength(43);
+  });
+  it('the AI-found bug lesson says it is a guess, that the line exists, and that nothing changes without approval', () => {
+    const c = cardById('lesson.scan.ai.possible-bug')!;
+    expect(c.kind).toBe('check');
+    expect(c.levels.simple).toContain('guessed');
+    expect(c.levels.simple).toContain('read the line yourself');
+    expect(c.levels.practical).toContain('Possible (AI)');
+    expect(c.levels.deeper).toContain('nothing changes unless you approve it');
+    expect(c.levels.deeper).toContain('Autopilot never applies a fix');
   });
   it('every card and level follows the writing rules', () => {
     for (const c of PLAYBOOK.cards) for (const lvl of ['simple', 'practical', 'deeper'] as const) expect(checkLessonText(lvl, c.levels[lvl]), `${c.id} ${lvl}`).toEqual([]);

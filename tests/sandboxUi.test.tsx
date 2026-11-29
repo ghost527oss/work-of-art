@@ -9,6 +9,7 @@ import { SandboxPanel } from '../src/components/SandboxPanel';
 import { StudioLayout } from '../src/components/StudioLayout';
 import { buildSampleSnapshot } from '../src/data/sampleRepos';
 import { layoutStore } from '../src/hooks/useLayout';
+import { CHECK_ALL_WIDTHS, clearCrewHooks, previewHandle } from '../src/edit/previewHandle';
 import { DEFAULT_LAYOUT } from '../src/store/layoutSlice';
 import { initialState, studioStore } from '../src/store/useStudioStore';
 
@@ -131,5 +132,59 @@ describe('Run scripts warning', () => {
     expect(src).toContain('that address&apos;s host can see your IP address (PatchBay&apos;s address is not sent as a referrer)');
     expect(src).toContain('cannot send data to a server');
     expect(src).not.toContain('or the internet.');
+  });
+});
+
+// @node: F14.8 (the panel publishes the crew run hooks and clears them on unmount)
+describe('Sandbox hooks for the crew run', () => {
+  const ready = () => studioStore.setState({ ...initialState(), experience: 'studio', snapshot: buildSampleSnapshot('static-site', 1), preview: { ...initialState().preview, mode: 'static', entryPath: 'index.html', reason: 'A plain page.', status: 'ready' } });
+  afterEach(() => clearCrewHooks());
+
+  it('rendering the panel publishes canMeasureNow, ensureMeasurable, and checkAll', () => {
+    clearCrewHooks();
+    expect(previewHandle.canMeasureNow).toBeNull();
+    ready();
+    html(createElement(SandboxPanel, { preview }));
+    expect(typeof previewHandle.canMeasureNow).toBe('function');
+    expect(typeof previewHandle.ensureMeasurable).toBe('function');
+    expect(typeof previewHandle.checkAll).toBe('function');
+    // no frame is mounted in a static render, so nothing can be measured yet
+    expect(previewHandle.canMeasureNow!()).toBe(false);
+  });
+
+  it('clearCrewHooks removes all three, and the panel calls it when it unmounts', () => {
+    ready();
+    html(createElement(SandboxPanel, { preview }));
+    clearCrewHooks();
+    expect(previewHandle.canMeasureNow).toBeNull();
+    expect(previewHandle.ensureMeasurable).toBeNull();
+    expect(previewHandle.checkAll).toBeNull();
+    const src = readFileSync('src/components/SandboxPanel.tsx', 'utf8');
+    expect(src).toMatch(/useEffect\(\(\) => \(\) => \{[^}]*previewHandle\.recheck = null;[^}]*clearCrewHooks\(\);/);
+    expect(src).toContain('@node: F14.8');
+  });
+
+  it('the Check at all widths button and the checkAll hook start the same three-width check', () => {
+    expect([...CHECK_ALL_WIDTHS]).toEqual([375, 768, 1024]);
+    const src = readFileSync('src/components/SandboxPanel.tsx', 'utf8');
+    expect(src).toContain('onCheckAll={() => check([375, 768, 1024])}');
+    expect(src).toContain('startCheck: (w) => latest.current.check(w)');
+    const hooks = readFileSync('src/edit/previewHandle.ts', 'utf8');
+    expect(hooks).toContain('deps.startCheck(CHECK_ALL_WIDTHS.slice())');
+    expect(hooks).toContain('@node: F14.8');
+  });
+
+  it('an unmounted panel leaves the controller\'s view of the hooks safe: not measurable, scripts never turned on', async () => {
+    const { crewPreview } = await import('../src/edit/previewHandle');
+    clearCrewHooks();
+    expect(crewPreview.canMeasureNow()).toBe(false);
+    expect(await crewPreview.ensureMeasurable()).toEqual({ ok: false, switchedToLookOnly: false });
+    expect(await crewPreview.checkAll()).toEqual({ status: 'unavailable' });
+  });
+
+  it('the panel source never turns scripts on for the crew run', () => {
+    const src = readFileSync('src/edit/previewHandle.ts', 'utf8');
+    expect(src).not.toMatch(/setScripts\(true\)/);
+    expect(readFileSync('src/hooks/useCrewRun.ts', 'utf8')).not.toMatch(/setScripts\(true\)|setPreviewScripts\([^)]*true/);
   });
 });

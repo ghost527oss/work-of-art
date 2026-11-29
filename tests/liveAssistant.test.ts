@@ -100,7 +100,7 @@ describe('answerLive: failure', () => {
   it('all rate limited: 429 rate_limited naming the providers', async () => {
     const f = makeFakeFetch(() => ({ status: 429 }));
     const out = await answerLive(explain(), ALL, { fetchImpl: f.fetch });
-    expect(out).toEqual({ ok: false, status: 429, code: 'rate_limited', message: 'Gemini, Groq and OpenRouter are at their free limit right now. Try again in a minute.', trace: 'gemini:rate_limited,groq:rate_limited,openrouter:rate_limited' });
+    expect(out).toEqual({ ok: false, status: 429, code: 'rate_limited', message: 'Gemini, Groq and OpenRouter are at their free limit right now. Try again in a minute.', trace: 'gemini:rate_limited,groq:rate_limited,openrouter:rate_limited', limit: 'unknown' });
   });
   it('one provider rate limited: singular wording', async () => {
     const f = makeFakeFetch(() => ({ status: 429 }));

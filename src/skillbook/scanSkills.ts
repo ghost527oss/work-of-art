@@ -1,4 +1,5 @@
 // @node: F6.1
+// @node: F14.4 (AI_FOUND_SKILL, kept apart from the offline checks)
 // The 16 scan skills as data (version 1). Plain-English text a beginner can read.
 import type { ScanSkill } from './types';
 
@@ -76,3 +77,16 @@ export const SCAN_SKILLS: readonly ScanSkill[] = [
     explain: 'This picture is wider than the space it sits in, or it has no width, height, or size limit written down.', why: 'A large picture can push the page wider than the screen, and a picture with no set size can make the page jump while it loads.',
     how: ['Add a maximum width of 100 percent and a height of auto, or write a width and height on the picture.'] },
 ];
+
+/**
+ * 3B-3: the one skill an AI-found bug uses. It is NOT in SCAN_SKILLS (and so not in `SKILLBOOK.scan` or the "What was checked" list),
+ * because it is not an offline check. `scanSkillById` still finds it, so titles and explanations work everywhere. The `primary`
+ * area is only a placeholder: an AI-found bug takes its area from PatchBay's own file-to-area rule, never from this or the AI.
+ */
+export const AI_FOUND_SKILL_ID = 'scan.ai.possible-bug';
+export const AI_FOUND_SKILL: ScanSkill = {
+  id: AI_FOUND_SKILL_ID, title: 'Possible (AI): a problem an AI model thinks it found', primary: 'frontend', also: [], severity: 'medium', certainty: 'possible', fix: 'explanation',
+  explain: 'An AI model guessed that this line may be a bug. PatchBay checked that the quoted line is really in your file, but it cannot prove that the AI is right.',
+  why: 'An AI can be wrong, and the reason it gives may not fit your code. Read the line yourself before you act on it.',
+  how: ['Read the line shown and the lines around it, and decide for yourself whether it is a real problem.', 'Nothing changes unless you approve a change. Autopilot never applies a fix for this kind of finding.'],
+};

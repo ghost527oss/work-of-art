@@ -1,5 +1,6 @@
 // @node: F2.4
 // @node: F11.5 (Phase 3A: live mode, GET status)
+// @node: F14.2 (429 answer: retryAfterSeconds, limit, and the Retry-After header)
 // POST /api/assistant — the mock AI assistant endpoint.
 //
 // Security properties:
@@ -32,7 +33,7 @@ import { mockResponse } from '../src/engine/mockAssistant';
 import { answerLive, NOT_SET_UP_MESSAGE } from '../src/engine/live/liveAssistant';
 import { buildAttemptPlan, tierOf, type Clock } from '../src/engine/live/modelRouter';
 import { containsSecret, redact } from '../src/engine/redact';
-import type { AIRequest, AIResult, ApiError, ApiErrorCode } from '../src/types/contracts';
+import { MAX_RETRY_AFTER_SECONDS, RateLimitKindSchema, type AIRequest, type AIResult, type ApiError, type ApiErrorCode, type RateLimitKind } from '../src/types/contracts';
 
 export const SUPPORTED_MODES = new Set(['mock', '']);
 
@@ -40,9 +41,22 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 const JSON_CT = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
-function jsonError(status: number, code: ApiErrorCode, message: string, extra?: Record<string, string>): Response {
-  const body: { error: ApiError } = { error: { code, message } };
-  return new Response(JSON.stringify(body), { status, headers: { ...JSON_CT, ...extra } });
+/** The two small values a rate-limited answer may carry. Anything outside the contract is dropped here as well. */
+interface WaitHint { retryAfterSeconds?: number; limit?: RateLimitKind }
+
+function jsonError(status: number, code: ApiErrorCode, message: string, extra?: Record<string, string>, hint?: WaitHint): Response {
+  const seconds = hint?.retryAfterSeconds;
+  const wait = typeof seconds === 'number' && Number.isInteger(seconds) && seconds >= 0 && seconds <= MAX_RETRY_AFTER_SECONDS ? seconds : undefined;
+  const limit = RateLimitKindSchema.safeParse(hint?.limit).success ? hint?.limit : undefined;
+  const error: ApiError = {
+    code,
+    message,
+    ...(wait !== undefined ? { retryAfterSeconds: wait } : {}),
+    ...(limit !== undefined ? { limit } : {}),
+  };
+  const body: { error: ApiError } = { error };
+  const retryAfter: Record<string, string> = wait !== undefined ? { 'retry-after': String(wait) } : {};
+  return new Response(JSON.stringify(body), { status, headers: { ...JSON_CT, ...retryAfter, ...extra } });
 }
 
 export interface AssistantDeps {
@@ -155,7 +169,10 @@ export async function handleAssistantRequest(
     if (outcome.aborted) return new Response(null, { status: 499 });
     if (!outcome.ok) {
       liveLog(req.taskType, `failed=${outcome.code} trace=${outcome.trace}`);
-      return jsonError(outcome.status, outcome.code, outcome.message);
+      return jsonError(outcome.status, outcome.code, outcome.message, undefined, {
+        ...(outcome.retryAfterSeconds !== undefined ? { retryAfterSeconds: outcome.retryAfterSeconds } : {}),
+        ...(outcome.limit !== undefined ? { limit: outcome.limit } : {}),
+      });
     }
     const final = noteRedaction(outcome.result, live.count);
     if (containsSecret(final)) {

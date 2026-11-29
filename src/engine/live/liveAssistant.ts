@@ -1,14 +1,16 @@
 // @node: F11.4
+// @node: F14.3 (an audit request uses no reference cards)
+// @node: F14.2 (the 429 answer carries retryAfterSeconds and limit)
 // answerLive: card pick, prompt, Model Router, parse, validate, secret check, `meta`. Server only.
 // It never reads `process.env`: the caller passes the environment object. It logs nothing.
 import { AI_LIVE } from '../../config/aiLive';
 import { PROVIDERS, providerKey, type LiveEnv } from '../../config/aiProviders';
-import { AIResultSchema, type AIAttemptOutcome, type AIProviderId, type AIRequest, type AIResult, type ApiErrorCode } from '../../types/contracts';
+import { AIResultSchema, type AIAttemptOutcome, type AIProviderId, type AIRequest, type AIResult, type ApiErrorCode, type RateLimitKind } from '../../types/contracts';
 import { validateAIResult } from '../aiValidate';
 import { containsSecret } from '../redact';
 import { parseAnswer } from './answerParser';
 import { pickCards } from './cardPicker';
-import { buildAttemptPlan, runAttempts, tierOf, type Attempt, type Clock, type Entry, type StepResult } from './modelRouter';
+import { buildAttemptPlan, combineRateLimits, runAttempts, tierOf, type Attempt, type Clock, type Entry, type StepResult } from './modelRouter';
 import { buildPrompt } from './promptBuilder';
 import { callProvider } from './providers';
 
@@ -18,7 +20,7 @@ export const NOT_SET_UP_MESSAGE =
 export type LiveOutcome =
   | { ok: true; aborted?: false; result: AIResult; trace: string }
   | { ok: false; aborted: true }
-  | { ok: false; aborted?: false; status: number; code: ApiErrorCode; message: string; trace: string };
+  | { ok: false; aborted?: false; status: number; code: ApiErrorCode; message: string; trace: string; retryAfterSeconds?: number; limit?: RateLimitKind };
 
 export interface LiveDeps {
   fetchImpl: typeof fetch;
@@ -80,7 +82,7 @@ export async function answerLive(request: AIRequest, env: LiveEnv, deps: LiveDep
   const plan = buildAttemptPlan(tier, env);
   if (plan.length === 0) return { ok: false, status: 503, code: 'unsupported', message: NOT_SET_UP_MESSAGE, trace: 'none' };
 
-  const prompt = buildPrompt(request, pickCards(request.skillId, request.instruction), tier);
+  const prompt = buildPrompt(request, request.taskType === 'audit' ? [] : pickCards(request.skillId, request.instruction), tier);
   if (!prompt.ok) {
     const tooLarge = prompt.message.startsWith('This request is too large');
     return { ok: false, status: tooLarge ? 413 : 400, code: tooLarge ? 'oversized' : 'invalid_request', message: prompt.message, trace: 'none' };
@@ -99,8 +101,15 @@ export async function answerLive(request: AIRequest, env: LiveEnv, deps: LiveDep
       timeoutMs,
       ...(deps.signal ? { signal: deps.signal } : {}),
       fetchImpl: deps.fetchImpl,
+      now: () => (deps.clock ?? realClock).now(),
     });
-    if (!call.ok) return call.outcome === 'aborted' ? { kind: 'aborted' } : { kind: 'fail', outcome: call.outcome };
+    if (!call.ok) {
+      if (call.outcome === 'aborted') return { kind: 'aborted' };
+      const hint = call.outcome === 'rate_limited' && (call.waitSeconds !== undefined || call.limit !== undefined)
+        ? { rateLimit: { ...(call.waitSeconds !== undefined ? { waitSeconds: call.waitSeconds } : {}), ...(call.limit !== undefined ? { limit: call.limit } : {}) } }
+        : {};
+      return { kind: 'fail', outcome: call.outcome, ...hint };
+    }
     // An answer that hit the output cap is cut off in the middle: say so instead of failing to read it.
     if (call.truncated) return { kind: 'fail', outcome: 'bad_answer', detail: 'truncated' };
     // The request as the model saw it (redacted, snippets possibly shortened) is what the answer is checked against.
@@ -121,9 +130,11 @@ export async function answerLive(request: AIRequest, env: LiveEnv, deps: LiveDep
     case 'failed': {
       const message = describeFailures(run.attempts, run.code === 'rate_limited');
       const trace = traceOf(run.attempts);
-      return run.code === 'rate_limited'
-        ? { ok: false, status: 429, code: 'rate_limited', message, trace }
-        : { ok: false, status: 502, code: 'upstream_failure', message, trace };
+      if (run.code === 'rate_limited') {
+        const { retryAfterSeconds, limit } = combineRateLimits(run.attempts);
+        return { ok: false, status: 429, code: 'rate_limited', message, trace, ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}), limit };
+      }
+      return { ok: false, status: 502, code: 'upstream_failure', message, trace };
     }
     case 'ok': {
       const result: AIResult = {

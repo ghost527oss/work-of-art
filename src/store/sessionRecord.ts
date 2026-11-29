@@ -1,4 +1,5 @@
 // @node: F10.1
+// @node: F14.11 (the run bookmark is the sixth saved part; Reset session removes it, Back to Start leaves it)
 // The session record (patchbay.session.v1): an address and a view, never contents. Strict schema,
 // storage helpers that never throw, the record builder, and the saved-data inventory (sizes only).
 import { z } from 'zod';
@@ -15,6 +16,7 @@ export const WORK_KEY_NAME = 'patchbay.work.v1';
 export const CORRECTIONS_KEY_NAME = 'patchbay.corrections.v1';
 export const LAYOUT_KEY_NAME = 'patchbay.studio-layout.v1';
 export const JOURNAL_KEY_NAME = 'patchbay.journal.v1';
+export const RUN_KEY_NAME = 'patchbay.run.v1';
 
 const safePath = z.string().min(1).max(L.pathChars).refine(isSafeRepoPath);
 const COMPONENT = /^[A-Za-z0-9._/@+-]{1,250}#[A-Za-z_$][A-Za-z0-9_$]{0,99}$/;
@@ -98,9 +100,9 @@ export function saveSession(storage: KeyValueStorage | undefined, record: Sessio
 
 const remove = (storage: KeyValueStorage | undefined, key: string) => { try { storage?.removeItem?.(key); } catch { /* blocked */ } };
 export function clearSessionRecord(storage: KeyValueStorage | undefined): void { remove(storage, SESSION_KEY); }
-/** Reset session: exactly the three session parts. The layout and the reading level are preferences and stay. */
+/** Reset session: the three session parts and the run bookmark. The layout and the reading level are preferences and stay. */
 export function clearAllSession(storage: KeyValueStorage | undefined): void {
-  for (const k of [SESSION_KEY, WORK_KEY_NAME, CORRECTIONS_KEY_NAME]) remove(storage, k);
+  for (const k of [SESSION_KEY, WORK_KEY_NAME, CORRECTIONS_KEY_NAME, RUN_KEY_NAME]) remove(storage, k);
 }
 
 export const SAVED_PARTS: ReadonlyArray<{ key: string; label: string }> = [
@@ -109,10 +111,11 @@ export const SAVED_PARTS: ReadonlyArray<{ key: string; label: string }> = [
   { key: CORRECTIONS_KEY_NAME, label: 'Label corrections' },
   { key: LAYOUT_KEY_NAME, label: 'Panel layout' },
   { key: JOURNAL_KEY_NAME, label: 'Reading level' },
+  { key: RUN_KEY_NAME, label: 'Run bookmark (what is left of an unfinished run)' },
 ];
 export interface SavedRow { key: string; label: string; bytes: number | null }
 
-/** The five saved parts with their sizes. Reads only the text length; never returns a stored value. */
+/** The six saved parts with their sizes. Reads only the text length; never returns a stored value. */
 export function describeSavedData(storage: KeyValueStorage | undefined): SavedRow[] {
   return SAVED_PARTS.map((p) => {
     let bytes: number | null = null;

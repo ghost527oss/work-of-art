@@ -1,5 +1,6 @@
 // @node: F6.7
-import { describe, expect, it } from 'vitest';
+// @node: F14.5 (a queue-driven crew run is never advanced by the tick, the step command, or the harness timer)
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildSampleSnapshot } from '../src/data/sampleRepos';
 import { analyzeProject } from '../src/engine/analyzeProject';
 import { parseCommand } from '../src/engine/commands';
@@ -12,7 +13,10 @@ import { enterSelfEditing, runCommand, tickRun, type Mode, type WorkCtx } from '
 import { idleScan } from '../src/store/scanSlice';
 import { understandingDone } from '../src/store/understandingSlice';
 import { initialState, type StudioState } from '../src/store/useStudioStore';
-import { workProblems } from '../src/store/workSlice';
+import { createHarnessController } from '../src/hooks/useHarness';
+import { DEFAULT_LAYOUT, type LayoutState } from '../src/store/layoutSlice';
+import { createStore } from '../src/store/useStudioStore';
+import { decideProposal, finishQueueRun, isActive, isQueueDriven, MSG, setSelfEditingPause, startQueueRun, startRefusal, workProblems } from '../src/store/workSlice';
 import type { RepoSnapshot } from '../src/types/contracts';
 import { snapshotOf } from './helpers/analyzeFixture';
 
@@ -189,5 +193,121 @@ describe('review findings (2D)', () => {
     const s = await fx(AUTO);
     const stale = { ...s, understanding: { ...s.understanding, corrections: { 'a.html': ['backend' as const] } } };
     expect(crewStartState(stale, false)).toEqual({ enabled: false, reason: 'Scan again first: your labels changed.' });
+  });
+});
+
+describe('a queue-driven crew run (3B-3)', () => {
+  const queueState = async (): Promise<StudioState> => {
+    const base = await fx(AUTO);
+    return { ...base, work: startQueueRun(base.work, 'queue-run-1', false) };
+  };
+
+  it('is a crew run that counts as active, keeps every gate closed, and never saves', async () => {
+    const s = await queueState();
+    const run = s.work.run!;
+    expect(run).toMatchObject({ id: 'queue-run-1', kind: 'crew', status: 'running', autoAdvance: false, position: 0, driver: 'queue' });
+    expect(isActive(run)).toBe(true);
+    expect(isQueueDriven(run)).toBe(true);
+    expect(startRefusal(s.work, false)).toBe(MSG.active);
+    expect(crewStartState(s, false)).toEqual({ enabled: false, reason: 'A run is already active. Type stop first.' });
+    expect(cmd(s, 'start crew').state.work.chat.at(-1)!.reply).toBe('A run is already active. Type stop first.');
+    expect(cmd(s, 'start practice').state.work.chat.at(-1)!.reply).toBe('A run is already active. Type stop first.');
+    expect(workProblems(s.work)).toEqual([]);
+    expect(s.work.runSeq).toBe(1);
+  });
+
+  it('a legacy script run has no driver and is unchanged', async () => {
+    const s = cmd(await fx(AUTO), 'start crew').state;
+    expect(s.work.run!.driver).toBeUndefined();
+    expect(isQueueDriven(s.work.run!)).toBe(false);
+    expect(s.work.run).toMatchObject({ status: 'running', autoAdvance: true });
+  });
+
+  it('tickRun never advances it, even with the right id and position', async () => {
+    const s = await queueState();
+    const r = s.work.run!;
+    expect(tickRun(s, r.id, r.position, ctx())).toBe(s);
+    expect(tickRun(s, r.id, 0, ctx())).toBe(s);
+  });
+
+  it('pause, resume, and step are refused with the queue message and change nothing', async () => {
+    const s = await queueState();
+    for (const word of ['pause', 'resume', 'step']) {
+      const r = cmd(s, word);
+      expect(r.state.work.run).toEqual(s.work.run);
+      expect(r.state.work.chat.at(-1)).toMatchObject({ reply: MSG.queueRun, ok: false });
+    }
+  });
+
+  it('opening Edit does not pause it', async () => {
+    const s = await queueState();
+    expect(enterSelfEditing(s, ctx())).toBe(s);
+    expect(setSelfEditingPause(s.work)).toBe(s.work);
+  });
+
+  it('stop ends it and the summary line is the existing one', async () => {
+    const stopped = cmd(await queueState(), 'stop').state;
+    expect(stopped.work.run).toMatchObject({ status: 'stopped', driver: 'queue' });
+    expect(stopped.log.at(-1)!.action).toBe('crew_stopped');
+  });
+
+  it('a decision goes back to running (not paused), and the run can finish itself', async () => {
+    const s = await queueState();
+    const work = { ...s.work, run: { ...s.work.run!, status: 'awaiting_decision' as const }, proposal: { id: 'p1', path: 'a.html', title: 't', diff: 'd', source: 'ai' as const } };
+    expect(workProblems(work)).toEqual([]);
+    expect(decideProposal(work, 'reject').run).toMatchObject({ status: 'running', autoAdvance: false, driver: 'queue' });
+    expect(finishQueueRun(work)).toBe(work);
+    const done = finishQueueRun(s.work);
+    expect(done.run).toMatchObject({ status: 'finished' });
+    expect(isActive(done.run)).toBe(false);
+    expect(workProblems(done)).toEqual([]);
+    expect(finishQueueRun(done)).toBe(done);
+  });
+
+  it('startQueueRun is refused like any start', async () => {
+    const s = await queueState();
+    expect(startQueueRun(s.work, 'other', false)).toBe(s.work);
+    expect(startQueueRun((await fx(AUTO)).work, 'x', true).run).toBeNull();
+  });
+
+  describe('the harness timer', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const harness = (initial: StudioState) => {
+      const studio = createStore<StudioState>(initial);
+      const layout = createStore<LayoutState>(DEFAULT_LAYOUT);
+      let k = 0;
+      const c = createHarnessController(studio, layout, {
+        storage: undefined, setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+        now: () => 1000, newId: () => `h-${++k}`, cancelAI: () => undefined, page: { logRestored: false },
+      });
+      return { studio, c };
+    };
+
+    it('starts no timer for a queue-driven run and never moves it', async () => {
+      const { studio, c } = harness(await queueState());
+      expect(vi.getTimerCount()).toBe(0);
+      const before = studio.getState().work.run;
+      vi.advanceTimersByTime(60_000);
+      expect(studio.getState().work.run).toBe(before);
+      expect(studio.getState().log.some((e) => e.action === 'run_step')).toBe(false);
+      c.actions.run('step');
+      c.actions.run('resume');
+      expect(studio.getState().work.run).toBe(before);
+      c.actions.stop();
+      expect(studio.getState().work.run!.status).toBe('stopped');
+      expect(vi.getTimerCount()).toBe(0);
+      c.dispose();
+    });
+
+    it('still ticks a legacy crew script run (one timer, steps advance)', async () => {
+      const legacy = cmd(await fx(AUTO), 'start crew').state;
+      const { studio, c } = harness(legacy);
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(1100);
+      expect(studio.getState().work.run!.position).toBeGreaterThan(0);
+      c.dispose();
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

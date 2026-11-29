@@ -1,5 +1,6 @@
 // @node: F6.2
 // @node: F12.1 (confidence and measure)
+// @node: F14.4 (origin, aiTitle, aiNote for AI-found bugs)
 import type { AreaId } from '../store/shellView';
 
 export type Severity = 'high' | 'medium' | 'low';
@@ -25,6 +26,12 @@ export interface Finding {
   confidence?: 'high' | 'medium' | 'low';
   /** 3B-1: what was measured (never saved). */
   measure?: { kind: string; value: number; limit: number; /** What a recipe needs (colours as hex, the display value). Fixed short values only. */ info?: Record<string, string> };
+  /** 3B-3: where the finding came from. Missing means `scan` or `measured` (the offline checks). `ai` findings live in memory only. */
+  origin?: 'scan' | 'measured' | 'ai';
+  /** 3B-3, `origin: 'ai'` only: the AI's short title as plain text, for display. Never saved, logged, or exported. */
+  aiTitle?: string;
+  /** 3B-3, `origin: 'ai'` only: the AI's explanation as plain text, for display. Never saved, logged, or exported. */
+  aiNote?: string;
 }
 
 export interface RawFinding {

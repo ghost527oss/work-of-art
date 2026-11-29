@@ -1,4 +1,5 @@
 // @node: F11.9
+// @node: F14.9 (3B-3: `queueOwned` skips ONLY the "a run is active" refusal, and only for a queue-driven run)
 // Browser side. One pure function: may this live AI patch become a waiting proposal? Every refusal has a plain reason.
 // Nothing is applied here. A queued proposal still needs Approve, and Approve re-checks everything against the file again.
 import { AI_LIVE } from '../config/aiLive';
@@ -8,7 +9,7 @@ import { PROVIDERS } from '../config/aiProviders';
 import { applyUnifiedDiff, hashText, reverseUnifiedDiff } from './diffApply';
 import { practiceContent } from './practiceScript';
 import { containsSecret } from './redact';
-import { isActive, type Proposal } from '../store/workSlice';
+import { isActive, isQueueDriven, type Proposal } from '../store/workSlice';
 import type { StudioState } from '../store/useStudioStore';
 
 export const ATTEMPTS_USED = `This finding has had ${AI_LIVE.maxAttemptsPerFinding} AI fix attempts. Fix it by hand, or ask about a different one.`;
@@ -28,7 +29,7 @@ export function checkAIProposal(
   state: StudioState,
   request: AIRequest,
   result: AIResult,
-  info: { findingId?: string; newId(): string },
+  info: { findingId?: string; newId(): string; /** Set only by the crew run's AI stage, in code. Never read from a request or an answer. */ queueOwned?: boolean },
 ): ProposalCheck {
   const r = result.response;
   if (result.mode !== 'live') return { ok: false, reason: 'This is a mock answer, so it is shown only.' };
@@ -38,7 +39,10 @@ export function checkAIProposal(
   }
   const path = r.affectedPaths[0]!;
   const w = state.work;
-  if (isActive(w.run)) return { ok: false, reason: 'A run is active. Type stop first, then ask again.' };
+  // A queue-owned request made by the crew run itself may be checked while that same queue-driven run is active.
+  // Every other request, and a queue-owned one while any other kind of run is active, is refused as before.
+  const ownRun = info.queueOwned === true && isQueueDriven(w.run);
+  if (isActive(w.run) && !ownRun) return { ok: false, reason: 'A run is active. Type stop first, then ask again.' };
   if (w.proposal !== null) return { ok: false, reason: 'Another change is already waiting. Approve or reject it first.' };
   if (w.applied.length + w.undone.length >= WORK_LIMITS.maxHistoryEntries) {
     return { ok: false, reason: `History is full (${WORK_LIMITS.maxHistoryEntries} changes). Reject this one or type reset.` };

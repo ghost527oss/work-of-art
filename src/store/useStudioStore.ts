@@ -4,6 +4,8 @@
 // @node: F6.6 (adds `scan`)
 // @node: F7.8 (adds `preview`)
 // @node: F8.5 (adds `edit`)
+// @node: F14.4 (adds `audit`: AI-found bugs, memory only, cleared with the snapshot)
+// @node: F14.5 (adds `crewRun`: the in-memory state of an autonomous crew run, cleared with the snapshot)
 // Shared application state for the experience stage, the ingestion run, the loaded
 // snapshot, and the session log. State changes are pure functions; the store is a small
 // subscribe/update container read with `useSyncExternalStore`.
@@ -28,6 +30,8 @@ import {
 } from '../types/contracts';
 
 import { idleAI, type AIState } from './aiSlice';
+import { idleAudit, type AuditState } from './auditSlice';
+import type { CrewRunState } from './crewRunState';
 import { idleEdit, type EditState } from './editSlice';
 import { idlePreview, type PreviewState } from './previewSlice';
 import { idleScan, type ScanState } from './scanSlice';
@@ -74,6 +78,9 @@ export interface StudioState {
   scan: ScanState;
   preview: PreviewState;
   edit: EditState;
+  audit: AuditState;
+  /** 3B-3: the autonomous crew run, memory only. `null` when none. Never saved. */
+  crewRun: CrewRunState | null;
   log: SessionLogEntry[];
   logSeq: number;
 }
@@ -99,7 +106,7 @@ function idleIngestion(runId: number): IngestionState {
 }
 
 export function initialState(): StudioState {
-  return { experience: 'start', ingestion: idleIngestion(0), ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit(), log: [], logSeq: 0 };
+  return { experience: 'start', ingestion: idleIngestion(0), ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit(), audit: idleAudit(), crewRun: null, log: [], logSeq: 0 };
 }
 
 export function describeTarget(target: IngestTarget): string {
@@ -148,7 +155,7 @@ export function beginIngestion(
 ): StudioState {
   if (state.ingestion.status === 'running') return state;
   const background = options.keepSnapshot === true && state.snapshot !== undefined;
-  const base: StudioState = background ? state : { ...state, snapshot: undefined, ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit() };
+  const base: StudioState = background ? state : { ...state, snapshot: undefined, ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit(), audit: idleAudit(), crewRun: null };
   return {
     ...base,
     experience: background ? 'studio' : 'loading',
@@ -213,7 +220,7 @@ export function completeIngestion(state: StudioState, runId: number, snapshot: R
     understanding: understanding ?? idleUnderstanding(),
     scan: idleScan(),
     preview: idlePreview(),
-    edit: idleEdit(),
+    edit: idleEdit(), audit: idleAudit(), crewRun: null,
     ingestion: { ...ing, status: 'done', background: false },
     ...withLog(state, now, {
       action: 'ingest_completed',
@@ -245,7 +252,7 @@ export function cancelIngestion(state: StudioState, now: number): StudioState {
   if (state.ingestion.background && state.snapshot) {
     return { ...state, experience: 'studio', ingestion: { ...idleIngestion(state.ingestion.runId), status: 'done' }, ...log };
   }
-  return { ...state, experience: 'start', snapshot: undefined, ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit(), ingestion: idleIngestion(state.ingestion.runId), ...log };
+  return { ...state, experience: 'start', snapshot: undefined, ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit(), audit: idleAudit(), crewRun: null, ingestion: idleIngestion(state.ingestion.runId), ...log };
 }
 
 /**
@@ -259,7 +266,7 @@ export function dismissError(state: StudioState): StudioState {
 
 /** Returns to the Start screen and clears the snapshot. The session log is kept. */
 export function reset(state: StudioState): StudioState {
-  return { ...state, experience: 'start', snapshot: undefined, ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit(), ingestion: idleIngestion(state.ingestion.runId) };
+  return { ...state, experience: 'start', snapshot: undefined, ai: idleAI(), work: idleWork(), understanding: idleUnderstanding(), scan: idleScan(), preview: idlePreview(), edit: idleEdit(), audit: idleAudit(), crewRun: null, ingestion: idleIngestion(state.ingestion.runId) };
 }
 
 // ---------------------------------------------------------------------------

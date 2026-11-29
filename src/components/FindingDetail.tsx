@@ -1,9 +1,14 @@
 // @node: F6.10
 // @node: F9.10 (Learn more)
 // @node: F12.11 (confidence and the static-render label)
+// @node: F14.12 (the Possible (AI) label, the verified file line, and the AI title and note as labelled plain text)
 // One finding with its proof: lines, snippet, explanation, why it matters, plan, certainty in words. Props only.
 import { cardsForSkill, scanSkillById } from '../skillbook';
 import type { Finding } from '../engine/scanFindingTypes';
+
+/** The label and the plain sentence for a finding the AI reported (Deep Audit). Fixed text. */
+export const POSSIBLE_AI_LABEL = 'Possible (AI)';
+export const POSSIBLE_AI_SENTENCE = 'This is a guess by the AI. PatchBay checked that this line exists in your file, but cannot prove the AI is right. Nothing changes unless you approve.';
 
 const FIX_MEANING = {
   auto: 'Auto-supported: the crew can make this change after you approve it.',
@@ -15,12 +20,18 @@ export function FindingDetail({ finding, onLearnMore }: { finding: Finding; onLe
   const lesson = cardsForSkill(finding.skillId)[0];
   const skill = scanSkillById(finding.skillId);
   if (!skill) return null;
+  const ai = finding.origin === 'ai';
   return (
     <section className="finding-detail" aria-label="Finding detail">
       <h3>{skill.title}</h3>
+      {ai && <p className="ai-label"><strong>{POSSIBLE_AI_LABEL}</strong></p>}
       <p>{finding.path}, {finding.firstLine === finding.lastLine ? `line ${finding.firstLine}` : `lines ${finding.firstLine} to ${finding.lastLine}`}</p>
       {finding.extra && <p>Detail: {finding.extra}</p>}
+      {ai && finding.snippet.length > 0 && <p className="note">Line in your file (checked by PatchBay):</p>}
       {finding.snippet.length > 0 && <pre className="diff-block">{finding.snippet.join('\n')}</pre>}
+      {ai && finding.aiTitle !== undefined && <p className="ai-text">AI title: {finding.aiTitle}</p>}
+      {ai && finding.aiNote !== undefined && <p className="ai-text">AI note: {finding.aiNote}</p>}
+      {ai && <p className="note">{POSSIBLE_AI_SENTENCE}</p>}
       <p><strong>Problem:</strong> {skill.explain}</p>
       <p><strong>Why it matters:</strong> {skill.why}</p>
       <p><strong>Plan:</strong></p>

@@ -9,7 +9,7 @@ const names = (p: Entry[]) => p.map((e) => `${e.provider}:${e.tier}`);
 describe('tierOf', () => {
   it('suggest_change is heavy; everything else is light', () => {
     expect(tierOf('suggest_change')).toBe('heavy');
-    for (const t of ['explain', 'review_finding', 'act'] as const) expect(tierOf(t)).toBe('light');
+    for (const t of ['explain', 'review_finding', 'act', 'audit'] as const) expect(tierOf(t)).toBe('light');
   });
 });
 

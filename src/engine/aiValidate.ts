@@ -1,9 +1,11 @@
 // @node: F2.1
 // @node: F11.1 (Phase 3A: skillId, connections, startLine, the `action` response, `meta`)
+// @node: F14.3 (the `audit` task, the `audit_findings` response, the `measured` field)
 // Cross-field and byte-size validation for AIRequest and AIResult.
 // Messages name the field, never the value, so user-supplied text cannot
 // appear in an error response.
 import { AI_LIMITS } from '../config/aiLimits';
+import { AUDIT_LIMITS } from '../config/auditLimits';
 import {
   AIRequestSchema,
   AIResultSchema,
@@ -80,6 +82,16 @@ export function validateAIRequest(input: unknown): ValidateRequestResult {
   }
   if (req.connections !== undefined && req.connections.some((c) => containsSecret(c))) {
     return fail('invalid_request', 'connections contains text that matched a secret pattern.');
+  }
+  if (req.measured !== undefined) {
+    if (containsSecret(req.measured)) return fail('invalid_request', 'measured contains text that matched a secret pattern.');
+    if (req.taskType !== 'suggest_change') return fail('invalid_request', 'measured is allowed only for the suggest_change task.');
+  }
+  if (req.taskType === 'audit') {
+    if (req.selectedPaths.length !== 1) return fail('invalid_request', 'An audit request needs exactly one selected path.');
+    if (req.sourceContext === undefined || req.sourceContext.length !== 1) return fail('invalid_request', 'An audit request needs exactly one sourceContext file.');
+    if (req.skillId !== undefined) return fail('invalid_request', 'An audit request must not carry a skillId.');
+    if (req.connections !== undefined) return fail('invalid_request', 'An audit request must not carry connections.');
   }
 
   if (req.sourceContext !== undefined) {
@@ -168,6 +180,18 @@ export function validateAIResult(request: AIRequest, result: unknown): ValidateR
     if (diffBytes > DIFF_MAX_BYTES) {
       problems.push(`unifiedDiff is ${diffBytes} bytes, exceeding the ${DIFF_MAX_BYTES}-byte limit.`);
     }
+  }
+
+  if (response.type === 'audit_findings') {
+    if (request.taskType !== 'audit') problems.push('an audit_findings response is valid only for the audit task.');
+    const only = request.selectedPaths.length === 1 ? request.selectedPaths[0] : undefined;
+    for (const f of response.findings) {
+      if (only === undefined || f.path !== only) problems.push('a finding names a path that is not the one selected path.');
+      if (!Number.isInteger(f.line) || f.line < 1) problems.push('a finding has a line below 1.');
+    }
+    if (response.findings.length > AUDIT_LIMITS.maxFindingsPerChunk) problems.push(`audit_findings has more than ${AUDIT_LIMITS.maxFindingsPerChunk} findings.`);
+  } else if (request.taskType === 'audit') {
+    problems.push('an audit request accepts only an audit_findings response.');
   }
 
   if (response.type === 'action') {

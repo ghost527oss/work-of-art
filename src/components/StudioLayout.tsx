@@ -2,6 +2,7 @@
 // @node: F4.9 (Stop bar, History and Edit panels, optional harness prop)
 // @node: F9.10 (Journal panel, Export changes, log downloads, Learn more)
 // @node: F10.7 (Reset session and Saved in this browser in Project info)
+// @node: F14.12 (the crew run controller is passed to the Skeleton Crew screen)
 // The Studio shell (sub-phase 2A). Screen 3 has a left area (Sandbox placeholder and Project
 // info), one right-hand panel, and the vertical toolbar on the far right edge. Screens 4 and 5
 // are empty pages without the toolbar. The screen comes from the screen store and the layout
@@ -9,7 +10,7 @@
 // always rendered (hidden when another panel is open) so its form and request survive switching.
 import { layoutStore, useLayout } from '../hooks/useLayout';
 import { shellActions, useShellView } from '../hooks/useShell';
-import type { AssistantActions } from '../hooks/useAssistant';
+import { useAssistantUi, type AssistantActions } from '../hooks/useAssistant';
 import type { HarnessActions } from '../hooks/useHarness';
 import type { UnderstandingActions } from '../hooks/useUnderstanding';
 import type { ScanActions } from '../hooks/useScan';
@@ -19,6 +20,7 @@ import { SandboxPanel } from './SandboxPanel';
 import { closePanel, setCollapsed, toggleWidth, togglePanel, type PanelId } from '../store/layoutSlice';
 import { useStudioStore } from '../store/useStudioStore';
 import { AIAssistantPanel } from './AIAssistantPanel';
+import { AINotice } from './AINotice';
 import { DomainScreen } from './DomainScreen';
 import { EditPanel } from './EditPanel';
 import { HistoryPanel } from './HistoryPanel';
@@ -32,6 +34,7 @@ import { useEffect, useMemo } from 'react';
 import { ProjectInfo } from './ProjectInfo';
 import { SandboxPlaceholder } from './SandboxPlaceholder';
 import { SkeletonCrewScreen } from './SkeletonCrewScreen';
+import type { CrewRunLive } from './CrewRunPanel';
 import { StudioToolbar } from './StudioToolbar';
 
 export interface StudioLayoutProps {
@@ -55,6 +58,8 @@ export interface StudioLayoutProps {
   journal?: { actions: JournalActions; exports: ExportActions };
   /** Sub-phase 2G. */
   session?: { onReset(): void; savedRows(): readonly import('../store/sessionRecord').SavedRow[] };
+  /** 3B-3. The crew run controller and Resume run (mounted once in App). With `harness` and `scan` it adds the Run panel to Screen 4. */
+  crew?: CrewRunLive;
 }
 
 const PANEL_TITLES: Record<PanelId, string> = {
@@ -81,7 +86,7 @@ function HarnessBar({ harness }: { harness: HarnessActions }) {
   );
 }
 
-export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session }: StudioLayoutProps) {
+export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session, crew }: StudioLayoutProps) {
   const hasSnapshot = useStudioStore((s) => s.snapshot !== undefined);
   if (!hasSnapshot) return null;
   return (
@@ -101,17 +106,23 @@ export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError,
         editPad={editPad}
         journal={journal}
         session={session}
+        crew={crew}
       />
     </div>
   );
 }
 
-function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session }: StudioLayoutProps) {
+function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session, crew }: StudioLayoutProps) {
   const snapshot = useStudioStore((s) => s.snapshot);
   const log = useStudioStore((s) => s.log);
   const work = useStudioStore((s) => s.work);
   const view = useShellView();
   const layout = useLayout((l) => l);
+  // @node: F14.8 (A14 gate fix) The first-live-request notice also shows on the Skeleton Crew screen, where a crew run's first AI request waits for it.
+  const aiUi = useAssistantUi(assistant);
+  const notice = aiUi.noticeOpen
+    ? <AINotice status={aiUi.status} onOk={() => assistant.acceptNotice?.()} onCancel={() => assistant.discardHeld?.()} />
+    : null;
   // A question held for the first-request notice is dropped when the AI panel is closed, collapsed, or replaced by another panel.
   // (The panel stays mounted while hidden, so its own unmount cleanup does not run.)
   const aiHidden = layout.openPanel !== 'ai' || layout.collapsed;
@@ -125,7 +136,7 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
         <div className="shell-left">
           {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
         </div>
-        <SkeletonCrewScreen onOpenArea={shellActions.openDomain} onBack={shellActions.backToStudio} live={harness && scan ? { harness, scan, onOpened: shellActions.backToStudio } : undefined} />
+        <SkeletonCrewScreen onOpenArea={shellActions.openDomain} onBack={shellActions.backToStudio} live={harness && scan ? { harness, scan, onOpened: shellActions.backToStudio, crew, notice } : undefined} />
       </main>
     );
   }
