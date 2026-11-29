@@ -1,3 +1,4 @@
+// @node: F13.7 (the Design upgrade item keeps its own note after Continue)
 // @node: F14.5
 // @node: F14.7 (notes for Autopilot skips and stops)
 // @node: F14.8 (notes for the controller: Review keeps, stops, and the default stage handlers)
@@ -10,6 +11,7 @@
 // (the queue's items are frozen). Notes can only be picked by KEY from CREW_NOTES, so no file text, quote, or AI text can enter.
 import { AUDIT_LIMITS } from '../config/auditLimits';
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
+import { DESIGN_SKILL_ID } from '../skillbook/scanSkills';
 import { QUEUE_NOTES, RUN_CONSENT_LABEL, type CrewItem, type CrewQueue, type GuidedItem, type ItemStatus, type LeftOut, type RecheckState } from '../engine/crewQueue';
 
 export type CrewRunMode = 'review' | 'autopilot';
@@ -293,7 +295,7 @@ export function continueFromQuota(s: CrewRunState, status: 'running' | 'auditing
   if (s.status !== 'paused_quota') return s;
   const items = s.items.map((i) => (
     i.stage === 'ai' && i.status === 'queued' && i.note === CREW_NOTES.notTriedQuota
-      ? Object.freeze({ ...i, note: i.origin === 'ai' ? QUEUE_NOTES.aiFound : QUEUE_NOTES.ai, waits: 0 })
+      ? Object.freeze({ ...i, note: i.origin === 'ai' ? QUEUE_NOTES.aiFound : i.skillId === DESIGN_SKILL_ID ? QUEUE_NOTES.design : QUEUE_NOTES.ai, waits: 0 })
       : i
   ));
   return { ...s, status, quotaHit: false, resumeAt: null, waitSecondsUsed: 0, summary: null, items: Object.freeze(items) as readonly CrewItem[] };

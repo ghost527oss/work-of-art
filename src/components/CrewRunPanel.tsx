@@ -1,4 +1,5 @@
 // @node: F14.12
+// @node: F13.7 (the Design upgrade select)
 // The Run panel of the Skeleton Crew screen (3B-3, R13): Start, the Deep Audit and code-lines ticks, Autopilot with its confirmation,
 // Resume run, the status line for every run status, the queue, Apply and Not now, Stop, Undo this run, Continue, and the summary.
 // Black and white wireframe: plain labelled buttons, ticks, and text. No icons, no colours, no motion. A countdown is text that
@@ -16,6 +17,7 @@ import { CREW_NOTES, currentItem, type CrewRunState } from '../store/crewRunStat
 import { offerLine, RESUME_CONSENT_HINT } from '../store/runResume';
 import type { Store } from '../store/useStudioStore';
 import { CrewRunSummary, ORIGIN_LABEL } from './CrewRunSummary';
+import { DesignUpgradePick } from './DesignUpgradePick';
 
 // ---------------------------------------------------------------------------
 // Fixed text
@@ -122,6 +124,8 @@ export interface PanelLocal {
   confirming: boolean;
   /** Autopilot was confirmed before Start, so the next run starts in Autopilot. Never remembered after that run starts. */
   autopilotChosen: boolean;
+  /** 3B-2: the chosen template id for the Design upgrade, or '' for none. Never remembered after the run starts. */
+  design?: string;
   /** A plain reason a start, a mode change, or a resume was refused. */
   notice: string | null;
   /** The result of the last Undo this run click. */
@@ -133,6 +137,7 @@ export const INITIAL_LOCAL: PanelLocal = { deepAudit: false, consent: false, con
 export interface PanelHandlers {
   toggleDeepAudit(): void;
   toggleConsent(): void;
+  setDesign(templateId: string): void;
   askAutopilot(): void;
   confirmAutopilot(): void;
   cancelAutopilot(): void;
@@ -169,7 +174,12 @@ export function createPanelHandlers(deps: PanelHandlerDeps): PanelHandlers {
     toggleConsent() {
       const l = deps.getLocal();
       // Without the consent no code line may go to the AI, so the Deep Audit tick goes off with it.
-      patch({ consent: !l.consent, deepAudit: l.consent ? false : l.deepAudit });
+      patch({ consent: !l.consent, deepAudit: l.consent ? false : l.deepAudit, design: l.consent ? '' : l.design });
+    },
+    setDesign(templateId) {
+      const l = deps.getLocal();
+      if (!l.consent) return;
+      patch({ design: templateId });
     },
     toggleDeepAudit() {
       const l = deps.getLocal();
@@ -206,9 +216,10 @@ export function createPanelHandlers(deps: PanelHandlerDeps): PanelHandlers {
         ...(l.autopilotChosen ? { confirmed: true } : {}),
         deepAudit: l.deepAudit && consent,
         codeConsent: consent,
+        ...(consent && l.design ? { design: { templateId: l.design } } : {}),
       });
       // A started run forgets the Autopilot choice: it is never remembered between runs.
-      patch(r.ok ? { notice: null, undoNote: null, autopilotChosen: false, confirming: false } : { notice: r.reason ?? 'The run could not start.' });
+      patch(r.ok ? { notice: null, undoNote: null, autopilotChosen: false, confirming: false, design: '' } : { notice: r.reason ?? 'The run could not start.' });
     },
     stop() {
       deps.onStop();
@@ -351,6 +362,7 @@ export function CrewRunPanelView({ crew, stopReason, recipeWaiting, startState, 
         </label>
         <p className="note">{RUN_TEXT.deepAuditConsent}</p>
         {!local.consent && <p className="note">{RUN_TEXT.deepAuditNeedsConsent}</p>}
+        <DesignUpgradePick value={local.design ?? ''} disabled={active} consent={local.consent} onChange={on.setDesign} />
 
         <p className="run-autopilot">
           {autopilotOn ? (

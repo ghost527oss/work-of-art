@@ -1,4 +1,5 @@
 // @node: F11.2
+// @node: F13.7 (the TEMPLATE data block and its answer rules)
 // @node: F13.5 (the REPO MAP data block and the line-wise map cut)
 // @node: F13.3 (the LIBRARY data block, the library rule sentences, one more cut step)
 // @node: F14.3 (the audit answer shape and rules, the MEASURED data block)
@@ -67,6 +68,7 @@ function kindsFor(request: AIRequest, patchAllowed: boolean, actionAllowed: bool
       if (patchAllowed) {
         out.push('{"kind":"patch","summary":"...","path":"<the one listed file>","edits":[{"start_line":12,"end_line":12,"new_text":"the replacement lines"}],"tests":["..."],"risks":["..."]}');
         out.push('Patch rules: line numbers are the absolute numbers shown in SNIPPETS; replace start_line..end_line (inclusive) with new_text; at most 3 edits; do not overlap; stay inside the shown lines; do not write diff headers.');
+        if (request.templateId !== undefined) out.push('Template rules: add or replace ONE block of CSS that uses only the values in TEMPLATE. Keep the page\'s words, links, structure, and scripts unchanged. Write element rules (body, headings, links, buttons, form fields), not new class names. Put the block where it wins over earlier rules: at the end of a stylesheet, or inside the style tag of a page.');
       } else {
         out.push('A patch is NOT allowed for this request. Use a plan or ask a question.');
       }
@@ -118,7 +120,7 @@ function numbered(content: string, startLine: number): string {
   return content.split('\n').map((l, i) => `${startLine + i}| ${neutral(l)}`).join('\n');
 }
 
-function render(request: AIRequest, cards: PickedCard[], library: PickedEntry[], tier: Tier, patchAllowed: boolean): string {
+function render(request: AIRequest, cards: PickedCard[], library: PickedEntry[], tier: Tier, patchAllowed: boolean, templateText?: string): string {
   const actionAllowed = request.taskType === 'act' && request.sourceContext === undefined;
   const parts: string[] = [];
   parts.push(`TASK: ${request.taskType} (${tier} tier)`);
@@ -144,6 +146,9 @@ function render(request: AIRequest, cards: PickedCard[], library: PickedEntry[],
   if (library.length > 0) {
     parts.push(`LIBRARY:\n<data name="library">\n${library.map((e) => `[${e.id}] ${neutral(e.text)}`).join('\n\n')}\n</data>`);
   }
+  if (templateText !== undefined) {
+    parts.push(`TEMPLATE:\n<data name="template">\n${neutral(templateText)}\n</data>`);
+  }
   if (request.measured !== undefined) {
     parts.push(`MEASURED:\n<data name="measured">\n${neutral(request.measured)}\n</data>`);
   }
@@ -161,7 +166,7 @@ function patchAllowedFor(request: AIRequest): boolean {
  * Builds the prompt. Cut order when over `maxPromptChars`: shorten snippets from their far end (largest first), then drop the
  * second card, then refuse. Snippets are never reordered.
  */
-export function buildPrompt(input: AIRequest, cards: PickedCard[], tier: Tier, libraryIn: PickedEntry[] = []): PromptResult {
+export function buildPrompt(input: AIRequest, cards: PickedCard[], tier: Tier, libraryIn: PickedEntry[] = [], templateText?: string): PromptResult {
   // Redact again (idempotent). The question, snippets, connections, and measured line are the only user-controlled text.
   const request: AIRequest = {
     ...input,
@@ -175,7 +180,7 @@ export function buildPrompt(input: AIRequest, cards: PickedCard[], tier: Tier, l
   let usedCards = cards.slice(0, AI_LIVE.maxCards);
   let usedLibrary = libraryIn.slice(0, KNOWLEDGE_LIMITS.library.pickMax);
   const cuts: string[] = [];
-  const total = (): number => SYSTEM_TEXT.length + render(work, usedCards, usedLibrary, tier, patchAllowedFor(work)).length;
+  const total = (): number => SYSTEM_TEXT.length + render(work, usedCards, usedLibrary, tier, patchAllowedFor(work), templateText).length;
 
   const over = (): boolean => total() > AI_LIVE.maxPromptChars;
   // Shorten snippets, largest first, keeping the first lines.
@@ -248,7 +253,7 @@ export function buildPrompt(input: AIRequest, cards: PickedCard[], tier: Tier, l
   if (over()) return { ok: false, message: TOO_LARGE_MESSAGE };
 
   const patchAllowed = patchAllowedFor(work);
-  const user = render(work, usedCards, usedLibrary, tier, patchAllowed);
+  const user = render(work, usedCards, usedLibrary, tier, patchAllowed, templateText);
   if (containsSecret(SYSTEM_TEXT + user)) return { ok: false, message: SECRET_MESSAGE };
   return { ok: true, system: SYSTEM_TEXT, user, request: work, cards: usedCards, library: usedLibrary, patchAllowed, cuts: [...new Set(cuts)] };
 }

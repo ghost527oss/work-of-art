@@ -1,4 +1,5 @@
 // @node: F14.7
+// @node: F13.7 (a Design upgrade is judged by "nothing got worse", with no target problem of its own)
 // @node: F14.9 (undoRecipeEntry: the recipe stage's own undo of its newest entry)
 // Autopilot's one change (3B-3, design 7): apply the waiting proposal through the Approve code, re-scan, re-measure when it
 // applies, then keep the change or undo it. Every outside thing (the Sandbox measure, the clock, ids, timers) is injected, so the
@@ -9,6 +10,7 @@ import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
 import type { CrewItem, RecheckState } from '../engine/crewQueue';
 import { decideKeep, visualKeysOf, visualTargetIn, type FileFinding, type KeepItem, type KeepReason } from '../engine/runVerify';
 import { mergedFindings } from '../engine/scanView';
+import { DESIGN_SKILL_ID } from '../skillbook/scanSkills';
 import { problemKey } from '../preview/recipes';
 import { countAutoApplied, markItem, setRechecked, CREW_NOTES, type CrewNoteKey, type CrewRunState } from './crewRunState';
 import { withLog, type Store, type StudioState } from './useStudioStore';
@@ -189,7 +191,8 @@ async function apply({ store, deps, item, proposalId }: AutoApplyInput, progress
     if (!beforeFindings.some((f) => f.skillId === target.skillId && f.firstLine === target.line)) return skipped(CREW_NOTES.targetMissing);
   } else {
     if (beforeKeys === null) return skipped(CREW_NOTES.notMeasurable);
-    if (!visualTargetIn(beforeKeys, target)) return skipped(CREW_NOTES.targetMissing);
+    // A Design upgrade has no problem of its own to look for: it is judged only by "nothing got worse at any width" (R9.8).
+    if (item.skillId !== DESIGN_SKILL_ID && !visualTargetIn(beforeKeys, target)) return skipped(CREW_NOTES.targetMissing);
   }
 
   // ---- 2. Apply through the Approve code. A refusal changes nothing. ----------------------------------------------------

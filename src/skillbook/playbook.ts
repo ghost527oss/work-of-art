@@ -1,5 +1,6 @@
 // @node: F9.1
 // @node: F14.4 (the lesson card for an AI-found bug)
+// @node: F13.7 (the lesson card for the Design upgrade)
 // THE PLAYBOOK: every lesson and concept card PatchBay teaches, as plain data in one file.
 //
 // Shape of a card:
@@ -405,6 +406,16 @@ export const PLAYBOOK: Playbook = {
         simple: 'An AI read part of your file and guessed that one line may be a bug. PatchBay checked that the line is really there. It cannot tell if the AI is right, so read the line yourself.',
         practical: 'The Deep Audit sends short pieces of your file to an AI model and asks it to point at lines that may hold a logic bug. The AI must copy the line exactly. PatchBay checks that the copied text is on that line of your practice copy, and drops any guess that fails the check. A passing check proves only that the line exists. It does not prove the AI is right, so the finding is labelled Possible (AI).',
         deeper: 'The Deep Audit is optional and starts only when you tick it, because it sends short pieces of your files, with likely secrets hidden, to an AI service. Each answer is checked twice, once on the server and once in your browser, against the lines the AI was shown and against your current practice copy. A guess with a wrong line, a made-up quote, or a very short quote is dropped and only counted. The title and the explanation come from the AI, so they are shown as plain text and are never saved, logged, or exported. A change for this kind of finding is only ever proposed when you ask for it, and nothing changes unless you approve it. Autopilot never applies a fix for it.',
+      },
+    },
+    // ---------------------------------------------------------------- 3B-2 Design upgrade (F13.7)
+    {
+      id: 'lesson.scan.frontend.design-upgrade', kind: 'check', skillId: 'scan.frontend.design-upgrade', title: 'A design upgrade from a template', summary: 'A style template adds a look to one file. It is undone if the layout gets worse.',
+      tags: ['frontend', 'design'], keywords: ['template', 'design', 'style', 'theme'], related: ['concept.stylesheet'],
+      levels: {
+        simple: 'A template is a ready-made look. PatchBay asks the AI to add it to one file, then measures the page again. If anything got worse, it undoes the change.',
+        practical: 'You pick one of ten templates in the Run panel. The AI adds a small block of CSS to your stylesheet, or to the page if there is no stylesheet. PatchBay measures the page at three widths before and after. If any kind of layout problem gets worse at any width, the change is undone by itself. A template changes the base look only, so classes you wrote yourself keep their own style.',
+        deeper: 'The template is plain data on the server: colours that already pass a contrast check, a font list that uses only system fonts, and button sizes of at least 44 pixels. The browser sends only the template name. The AI answer goes through the same checks as any other change, so it can touch one file and a few lines. Autopilot may apply it, and then it keeps the change only when the re-scan finds nothing new and the re-measure finds no new or worse problem. PatchBay cannot judge taste, so Undo this run removes the change whenever you want.',
       },
     },
   ],

@@ -1,5 +1,6 @@
 // @node: F6.1
 // @node: F14.4 (AI_FOUND_SKILL, kept apart from the offline checks)
+// @node: F13.7 (DESIGN_SKILL, the optional Design upgrade item of a crew run, kept apart from the offline checks)
 // The 16 scan skills as data (version 1). Plain-English text a beginner can read.
 import type { ScanSkill } from './types';
 
@@ -89,4 +90,17 @@ export const AI_FOUND_SKILL: ScanSkill = {
   explain: 'An AI model guessed that this line may be a bug. PatchBay checked that the quoted line is really in your file, but it cannot prove that the AI is right.',
   why: 'An AI can be wrong, and the reason it gives may not fit your code. Read the line yourself before you act on it.',
   how: ['Read the line shown and the lines around it, and decide for yourself whether it is a real problem.', 'Nothing changes unless you approve a change. Autopilot never applies a fix for this kind of finding.'],
+};
+
+/**
+ * 3B-2: the Design upgrade item of a crew run (one optional last AI item that adds a template's CSS to one file). It is NOT an offline
+ * check and is never found by a scan: the run makes one item for it when you pick a template. It is a `measured` skill, so the run
+ * judges it like a visual fix: re-measured at 375, 768, and 1024 px and undone if anything gets worse.
+ */
+export const DESIGN_SKILL_ID = 'scan.frontend.design-upgrade';
+export const DESIGN_SKILL: ScanSkill = {
+  id: DESIGN_SKILL_ID, title: 'Design upgrade: add a style template to one file', primary: 'frontend', also: [], severity: 'low', certainty: 'found', fix: 'guided', kind: 'measured',
+  explain: 'You picked a style template. The AI is asked to add its colours, fonts, and button style to one stylesheet or page.',
+  why: 'A consistent look makes a page easier to read. A template changes the base look only: classes you wrote yourself keep their own style.',
+  how: ['The page is measured at 375, 768, and 1024 px before and after the change.', 'If any kind of layout problem gets worse at any width, the change is undone. Whether you like the look is up to you, and Undo this run removes it.'],
 };

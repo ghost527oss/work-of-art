@@ -1,4 +1,5 @@
 // @node: F14.9
+// @node: F13.7 (a Design upgrade may target a stylesheet as well as a page)
 // "May this finding go to the AI as a one-file fix?" (3B-3, R7.1). Pure given the state it is asked about: no store write, no DOM,
 // no network. Live mode and the code-lines consent are NOT decided here (the queue builder and the AI stage check them); this is
 // only about the finding and its file. A refusal is always one of the fixed GUIDED_REASONS, never text from the file.
@@ -6,6 +7,7 @@ import { AI_LIVE } from '../config/aiLive';
 import { WORK_LIMITS } from '../config/workLimits';
 import type { StudioState } from '../store/useStudioStore';
 import { GUIDED_REASONS, originOf, type AiEligibility } from './crewQueue';
+import { isDesignFinding } from './designTarget';
 import { practiceContent } from './practiceScript';
 import { containsSecret } from './redact';
 import { isSafeRepoPath } from './repoUrl';
@@ -13,6 +15,7 @@ import type { Finding } from './scanFindingTypes';
 
 const encoder = new TextEncoder();
 const HTML_PAGE = /\.html?$/i;
+const CSS_FILE = /\.css$/i;
 
 const no = (reason: string): AiEligibility => ({ ok: false, reason });
 
@@ -38,7 +41,7 @@ export function makeAiEligible(getState: () => StudioState, measurable: () => bo
     if (originOf(f) === 'measured') {
       // A visual fix is judged by re-measuring the page, and the one-file fix must be in the page itself.
       if (!measurable()) return no(GUIDED_REASONS.visualNeedsMeasure);
-      if (!HTML_PAGE.test(f.path)) return no(GUIDED_REASONS.oneFileOnly);
+      if (!HTML_PAGE.test(f.path) && !(isDesignFinding(f) && CSS_FILE.test(f.path))) return no(GUIDED_REASONS.oneFileOnly);
     }
     return { ok: true };
   };

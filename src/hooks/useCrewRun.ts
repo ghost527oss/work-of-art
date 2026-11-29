@@ -1,4 +1,5 @@
 // @node: F14.8
+// @node: F13.7 (the optional Design upgrade item of a run)
 // @node: F14.9 (StageContext.aiLive and codeConsent; the hook's default AI stage handler and eligibility)
 // @node: F14.9 (recipe stage seams: StageContext.awaitDecision, ownChanges, halt; applyRecipe and rejectRecipe; ui.recipeWaiting)
 // @node: F14.10 (Deep Audit stage, wait and resume on a rate limit, paused_quota and Continue, a bounded loop)
@@ -19,6 +20,8 @@ import { practiceContent } from '../engine/practiceScript';
 import { decideKeep, visualKeysOf, type KeepReason } from '../engine/runVerify';
 import type { Finding } from '../engine/scanFindingTypes';
 import { crewStartState, mergedFindings } from '../engine/scanView';
+import { isTemplateId, type TemplateId } from '../config/knowledgeLimits';
+import { DESIGN_NOTES, designFinding, designTarget, templateIdOfDesignItem } from '../engine/designTarget';
 import { currentKeys, isHtmlOrCss, keepTargetOf, runAutoApply, scanFindingsOf, type AutoApplyDeps, type AutoApplyResult, type MeasureOutcome } from '../store/autoApply';
 import {
   advance, bumpItem, clearWait, continueFromQuota, CREW_NOTES, currentItem, finishRun, markItem, modeRefusal, pauseForQuota, setAudit, setMeasure,
@@ -163,6 +166,11 @@ export interface StartOptions {
    * AI-found bugs of the earlier run are not restored. `resumeAt` in the future makes the run wait until then.
    */
   resumeFrom?: ResumeFrom;
+  /**
+   * 3B-2: one optional Design upgrade item (a template id). It is the LAST item of the queue, counts as one of the AI items, needs live AI
+   * and the code-lines consent, and is judged by the three-width re-measure like a visual fix. An unknown id is ignored.
+   */
+  design?: { templateId: string };
 }
 
 export interface ActionResult { ok: boolean; reason?: string }
@@ -989,6 +997,16 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     return run().finally(() => { loopRunning = false; });
   }
 
+  /** The Design upgrade's stand-in finding for the current project, or null when no one file fits (the queue then says so in one line). */
+  function designFor(templateId: TemplateId, state: StudioState): ReturnType<typeof designFinding> | null {
+    const snapshot = state.snapshot;
+    if (!snapshot) return null;
+    const u = state.understanding;
+    const edges = u.result ? u.result.edges : [];
+    const target = designTarget({ entryPath: state.preview.entryPath, files: snapshot.files, edges, contentOf: deps.contentOf });
+    return target.ok ? designFinding(templateId, target.path, deps.contentOf(target.path)) : null;
+  }
+
   async function drive(opts: StartOptions): Promise<void> {
     try {
       const measurable = await autoMeasure();
@@ -998,9 +1016,15 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       const state = store.getState();
       const findings = mergedFindings(state);
       const resumeIds = opts.resumeFrom?.remainingIds;
-      const restricted = resumeIds ? restrictToRemaining(findings, resumeIds) : null;
-      const built = buildCrewQueue({
-        findings: restricted ? restricted.findings : findings,
+      // 3B-2: the optional Design upgrade item. A resumed run takes it from the saved ids (only a known template id is ever accepted).
+      const wantedTemplate: TemplateId | null = opts.design && isTemplateId(opts.design.templateId)
+        ? opts.design.templateId
+        : (resumeIds?.map((id) => templateIdOfDesignItem(id)).find((t): t is TemplateId => t !== null) ?? null);
+      const designItem = wantedTemplate !== null ? designFor(wantedTemplate, state) : null;
+      const allFindings = designItem ? [...findings, designItem] : findings;
+      const restricted = resumeIds ? restrictToRemaining(allFindings, resumeIds) : null;
+      const built0 = buildCrewQueue({
+        findings: restricted ? restricted.findings : allFindings,
         ctx: {
           aiLive: deps.aiLive(),
           codeConsent: opts.codeConsent === true,
@@ -1010,6 +1034,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
           aiEligible: deps.aiEligible,
         },
       });
+      const built = wantedTemplate !== null && designItem === null ? { ...built0, notes: Object.freeze([...built0.notes, DESIGN_NOTES.noTarget]) } : built0;
       // A resumed run keeps the saved order and adds its fixed notes (no AI text is restored; ids that are gone are only counted).
       const queue = restricted && resumeIds ? { ...orderByRemaining(built, resumeIds), notes: Object.freeze([...built.notes, ...resumeNotes(restricted, { deepAudit: opts.resumeFrom?.deepAudit === true })]) } : built;
       updateCrew((c) => setStatus(setQueue(c, queue, findings.map((f) => f.id)), 'running'));
