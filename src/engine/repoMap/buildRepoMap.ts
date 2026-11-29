@@ -46,13 +46,15 @@ function extOf(path: string): string {
 }
 
 /** A path longer than the cap is cut from the left. */
-function shownPath(path: string): string {
+export function shownPath(path: string): string {
   return path.length > K.repoMap.maxPathChars ? `...${path.slice(path.length - (K.repoMap.maxPathChars - 3))}` : path;
 }
 
 /** A path may be listed only if it holds no control character, quote, angle bracket, backtick, or backslash (it goes into a data block). */
 const PATH_OK = /^[^\u0000-\u001f\u007f<>"`\\]+$/;
-const ADDRESS = /^[A-Za-z0-9_/:.\-[\]{}*?=&%@ ]{1,70}$/;
+/** `METHOD /path` only: no spaces after the method, no query string, no user info, no outside address. */
+const ADDRESS = /^(?:[A-Z]{3,7}) \/[A-Za-z0-9_\-./:{}[\]*%]{0,64}$/;
+const HOST = /^external [a-z0-9][a-z0-9.-]{0,60}$/;
 const SPEC = /^[@A-Za-z0-9_./-]{1,60}$/;
 const clean = (s: string, re: RegExp): string | null => (re.test(s) && !containsSecret(s) ? s : null);
 
@@ -71,7 +73,7 @@ function groupEdges(edges: readonly Edge[]): Map<string, EdgeFacts> {
     if (e.kind === 'imports' || e.kind === 'loads') push(f.targets, e.targetPath !== undefined ? (PATH_OK.test(e.targetPath) && !containsSecret(e.targetPath) ? shownPath(e.targetPath) : null) : clean(e.target, SPEC));
     else if (e.kind === 'defines_route') push(f.routes, clean(e.target, ADDRESS));
     else if (e.kind === 'calls_api') push(f.calls, clean(e.target, ADDRESS));
-    else if (e.kind === 'calls_external') push(f.calls, clean(`external ${e.target}`, ADDRESS));
+    else if (e.kind === 'calls_external') push(f.calls, clean(`external ${e.target.toLowerCase()}`, HOST));
     else if (e.kind === 'reads_config') push(f.env, safeName(e.target) ? e.target : null);
   }
   // Local files first, then outside packages, each group in plain text order, so the same project always gives the same map

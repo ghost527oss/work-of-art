@@ -1,5 +1,4 @@
-// @node: F14.9
-// @node: F13.7 (a Design upgrade item sends its fixed instruction and a template id; the server adds the template text)
+// @node: F14.9 (3B-2 F13.7: a Design upgrade item sends its fixed instruction and a template id; the server adds the template text)
 // The AI stage of the crew run (3B-3, design 6.5, R7): one single-file AI fix per item, for static findings, visual findings, and
 // AI-found bugs. It is a StageHandler: the run controller calls it with a StageContext and it returns the item's outcome.
 // What it does for one item: re-check the start conditions, then up to 3 tries in all for the finding (earlier AI Chat tries count):

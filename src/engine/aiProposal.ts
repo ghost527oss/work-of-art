@@ -1,4 +1,5 @@
 // @node: F11.9
+// @node: F13.7 (a template request may change style only)
 // @node: F14.9 (3B-3: `queueOwned` skips ONLY the "a run is active" refusal, and only for a queue-driven run)
 // Browser side. One pure function: may this live AI patch become a waiting proposal? Every refusal has a plain reason.
 // Nothing is applied here. A queued proposal still needs Approve, and Approve re-checks everything against the file again.
@@ -7,6 +8,7 @@ import { WORK_LIMITS } from '../config/workLimits';
 import type { AIRequest, AIResult } from '../types/contracts';
 import { PROVIDERS } from '../config/aiProviders';
 import { applyUnifiedDiff, hashText, reverseUnifiedDiff } from './diffApply';
+import { designPatchRefusal } from './designPatch';
 import { practiceContent } from './practiceScript';
 import { containsSecret } from './redact';
 import { isActive, isQueueDriven, type Proposal } from '../store/workSlice';
@@ -61,6 +63,11 @@ export function checkAIProposal(
   if (containsSecret(r.unifiedDiff) || containsSecret(r.summary)) return { ok: false, reason: 'The change contains a likely secret, so it was not queued.' };
   const applied = applyUnifiedDiff(current, r.unifiedDiff);
   if (!applied.ok) return { ok: false, reason: `The change does not fit the file as it is now (${applied.reason.replace(/\.$/, '')}).` };
+  if (request.templateId !== undefined) {
+    // A Design upgrade changes style only (the prompt asks for it; this makes it true).
+    const refusal = designPatchRefusal(path, current, applied.text);
+    if (refusal !== null) return { ok: false, reason: refusal };
+  }
   if (containsSecret(applied.text.slice(0, 200_000)) && !containsSecret(current.slice(0, 200_000))) {
     return { ok: false, reason: 'The change would add a likely secret to the file, so it was not queued.' };
   }

@@ -1,6 +1,7 @@
 // @node: F13.2
 // The browser's lazy pack loader and cache. Only the packs a project needs are requested, each at most once.
-// A pack that fails to load, or that fails the schema, is simply not available: nothing throws and nothing is shown.
+// A pack that fails to load is simply not available this time (the next call tries again); one that fails the schema is never used.
+// Nothing throws and nothing is shown.
 import { KNOWLEDGE_LIMITS as K } from '../../config/knowledgeLimits';
 import { PACK_RULES } from './libraryPacks';
 import { PackSchema, type LibraryEntry } from './librarySchema';
@@ -22,7 +23,7 @@ async function loadOne(name: string, loaders: Readonly<Record<string, PackLoader
         if (parsed.success && parsed.data.pack === name) loaded.set(name, parsed.data.entries);
         else failed.add(name);
       } catch {
-        failed.add(name);
+        // A failed load (for example a network blip) is NOT final: the next call tries again. Only a bad pack file is.
       } finally {
         inflight.delete(name);
       }

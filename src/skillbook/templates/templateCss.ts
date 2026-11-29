@@ -27,7 +27,7 @@ export function templateCss(input: Template): string {
     'a:not([class]){color:var(--pb-primary)}',
     `button:not([class]){font:inherit;min-height:${t.button.minHeightPx}px;padding:0 calc(var(--pb-space)*2);background:var(--pb-primary);color:var(--pb-on-primary);border:0;font-weight:${t.button.weight};border-radius:${BUTTON_RADIUS[t.button.shape]}}`,
     `input:not([class]),select:not([class]),textarea:not([class]){font:inherit;min-height:${t.button.minHeightPx}px;padding:0 var(--pb-space);border:1px solid var(--pb-border);border-radius:var(--pb-radius);background:var(--pb-surface);color:var(--pb-text)}`,
-    `.pb-hero{background:linear-gradient(${t.gradient.angle}deg,${t.gradient.from},${t.gradient.to});padding:calc(var(--pb-space)*4)}`,
+    `header:not([class]){background:linear-gradient(${t.gradient.angle}deg,${t.gradient.from},${t.gradient.to})}`,
   ];
   return lines.join('\n');
 }

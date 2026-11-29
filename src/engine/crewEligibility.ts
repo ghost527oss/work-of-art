@@ -1,5 +1,4 @@
-// @node: F14.9
-// @node: F13.7 (a Design upgrade may target a stylesheet as well as a page)
+// @node: F14.9 (3B-2 F13.7: a Design upgrade may target a stylesheet as well as a page)
 // "May this finding go to the AI as a one-file fix?" (3B-3, R7.1). Pure given the state it is asked about: no store write, no DOM,
 // no network. Live mode and the code-lines consent are NOT decided here (the queue builder and the AI stage check them); this is
 // only about the finding and its file. A refusal is always one of the fixed GUIDED_REASONS, never text from the file.

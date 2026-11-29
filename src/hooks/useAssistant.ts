@@ -315,7 +315,7 @@ export function createAssistantController(
             ...input,
             contentOf: input.contentOf ?? contentOf,
             // 3B-2: the outline of the project, built only with the code-lines consent (the context engine decides), never for `act`.
-            repoMap: input.repoMap !== undefined ? input.repoMap : input.taskType === 'act' ? undefined : repoMapBuilderFor(current, input.contentOf ?? contentOf),
+            repoMap: input.repoMap !== undefined ? input.repoMap : input.taskType === 'act' ? undefined : repoMapBuilderFor(current, input.contentOf),
           }, id);
         if (!built.ok) return built.message;
         request = built.request;

@@ -15,15 +15,16 @@ export function libraryAllowed(taskType: AIRequest['taskType']): boolean {
 
 export function pickLibrary(request: AIRequest): PickedEntry[] {
   if (!libraryAllowed(request.taskType)) return [];
-  // The code window the request already carries (an audit always has one). A question with no snippet still matches by skill, words, and paths.
-  const window = (request.sourceContext ?? []).map((c) => c.content).join('\n');
+  // The code windows the request already carries (an audit always has one). Each is searched only for recipes of its own file language.
+  const windows = (request.sourceContext ?? []).map((c) => ({ path: c.filePath, text: c.content }));
   const audit = request.taskType === 'audit';
   const picked = pickEntries(serverEntries(), {
     skillId: request.skillId,
     // An audit's question is a fixed sentence, so only the code window can trigger a recipe.
     words: audit ? [] : questionWords(request.instruction),
-    text: audit ? window : `${request.instruction}\n${window}`,
+    text: audit ? '' : request.instruction,
     paths: request.selectedPaths,
+    windows,
   });
   return picked.map((e) => ({ id: e.id, text: renderEntry(e) }));
 }

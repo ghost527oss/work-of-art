@@ -1,5 +1,4 @@
-// @node: F14.4
-// @node: F13.5 (an optional Repo Map for the chunk's file; dropped, not fatal, if it is refused)
+// @node: F14.4 (3B-2 F13.5: an optional Repo Map for the chunk's file; dropped, not fatal, if it is refused)
 // Deep Audit step 2: builds ONE audit request (one file, one window). Pure. Imports no React, no store, and nothing from engine/live.
 // What leaves the browser: the path, a fixed instruction for the area, and at most 100 numbered-by-startLine, redacted lines.
 import { AUDIT_LIMITS } from '../../config/auditLimits';

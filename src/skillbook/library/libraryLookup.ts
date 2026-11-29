@@ -11,9 +11,14 @@ export interface PickInput {
   skillId?: string | undefined;
   /** The question's words (lower case; the server uses `questionWords`). */
   words: readonly string[];
-  /** The question plus the code window text, searched for literal patterns (cut to `searchMaxChars`). */
+  /** The question's text, searched for literal patterns (cut to `searchMaxChars`). */
   text: string;
   paths: readonly string[];
+  /**
+   * The code windows of the request, each with its own file path. A window is searched for an entry's patterns only when the window's
+   * OWN file language is one of the entry's languages (the lock applies per file, not only per request).
+   */
+  windows?: ReadonlyArray<{ path: string; text: string }>;
 }
 
 export const SCORE = { skill: 100, pattern: 10, keyword: 3 } as const;
@@ -28,7 +33,12 @@ export function matchScore(entry: LibraryEntry, input: PickInput): number {
   if (!passesLock(entry, input.paths)) return 0;
   let score = 0;
   if (input.skillId !== undefined && entry.triggers.skillIds.includes(input.skillId)) score += SCORE.skill;
-  const text = input.text.length > K.library.searchMaxChars ? input.text.slice(0, K.library.searchMaxChars) : input.text;
+  const own = (input.windows ?? []).filter((w) => {
+    const l = languageOfPath(w.path);
+    return l !== undefined && entry.languages.includes(l);
+  }).map((w) => w.text).join('\n');
+  const joined = own === '' ? input.text : `${input.text}\n${own}`;
+  const text = joined.length > K.library.searchMaxChars ? joined.slice(0, K.library.searchMaxChars) : joined;
   for (const p of entry.triggers.patterns) if (text.includes(p)) score += SCORE.pattern;
   for (const k of entry.triggers.keywords) if (input.words.includes(k)) score += SCORE.keyword;
   return score;

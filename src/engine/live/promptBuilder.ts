@@ -11,6 +11,7 @@ import type { AIRequest } from '../../types/contracts';
 import type { Tier } from '../../config/aiProviders';
 import type { PickedCard } from './cardPicker';
 import { containsSecret, redact } from '../redact';
+import { shownPath } from '../repoMap/buildRepoMap';
 
 export const TOO_LARGE_MESSAGE = 'This request is too large for one question. Select fewer files or ask a narrower question.';
 export const SECRET_MESSAGE = 'The request still contains a likely secret after redaction, so it was not sent.';
@@ -43,7 +44,9 @@ export function trimRepoMap(map: string, focusPaths: readonly string[], dropLine
   const m = last === undefined ? null : MAP_FOOTER.exec(last);
   if (m) { omitted = Number(m[1]); body.pop(); }
   let keep = 0;
-  while (keep < body.length && focusPaths.some((p) => body[keep]!.startsWith(`${p} [`))) keep++;
+  // A long path is shown cut from the left in the map, so compare with the shown form.
+  const shown = focusPaths.map(shownPath);
+  while (keep < body.length && shown.some((p) => body[keep]!.startsWith(`${p} [`))) keep++;
   const cut = Math.min(Math.max(0, dropLines), body.length - keep);
   if (cut === 0) return map;
   const kept = body.slice(0, body.length - cut);
@@ -136,7 +139,7 @@ function render(request: AIRequest, cards: PickedCard[], library: PickedEntry[],
   if (request.sourceContext && request.sourceContext.length > 0) {
     const blocks = request.sourceContext.map((s) => {
       const start = s.startLine ?? 1;
-      return `### ${s.filePath} (first line shown: ${start})\n${numbered(s.content, start)}`;
+      return `### ${neutral(s.filePath)} (first line shown: ${start})\n${numbered(s.content, start)}`;
     });
     parts.push(`SNIPPETS:\n<data name="snippets">\n${blocks.join('\n\n')}\n</data>`);
   }

@@ -9,7 +9,7 @@ export const DESIGN_TEXT = {
   none: 'None',
   hint: 'Adds a ready-made look to one file, as the last item of the run. It needs live AI and the code-lines tick. Otherwise it is skipped and the run says why.',
   needsConsent: `Tick 'Let the AI read code lines' to choose a template.`,
-  limits: 'Base look only: classes you wrote yourself keep their own style. The page is measured at 375, 768, and 1024 px before and after, and the change is undone if anything gets worse. Whether you like the look is up to you.',
+  limits: 'Base look only: elements with a class you wrote keep their own style. Only the page shown in the Sandbox is measured, at 375, 768, and 1024 px, before and after, and the change is undone if anything there gets worse. Whether you like the look is up to you.',
 } as const;
 
 export function DesignUpgradePick({ value, disabled, consent, onChange }: { value: string; disabled: boolean; consent: boolean; onChange(id: string): void }) {

@@ -1,5 +1,4 @@
-// @node: F13.7 (the Design upgrade item keeps its own note after Continue)
-// @node: F14.5
+// @node: F14.5 (3B-2 F13.7: the Design upgrade item keeps its own note after Continue)
 // @node: F14.7 (notes for Autopilot skips and stops)
 // @node: F14.8 (notes for the controller: Review keeps, stops, and the default stage handlers)
 // @node: F14.9 (notes for the AI stage; reopenUndone lets an undone AI try take its next try; notes for the recipe stage)

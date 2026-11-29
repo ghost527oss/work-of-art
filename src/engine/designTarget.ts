@@ -29,6 +29,8 @@ export const isDesignFinding = (f: Pick<Finding, 'id' | 'skillId'>): boolean => 
 
 const HTML_PAGE = /\.html?$/i;
 const CSS_FILE = /\.css$/i;
+/** Stylesheets that belong to a library, not to the project (a template is never added to them). */
+const VENDOR_CSS = /(?:^|\/)(?:node_modules|vendor|vendors|third[-_]?party|libs?|bower_components)\/|\.min\.css$|(?:^|\/)(?:bootstrap|normalize|reset|foundation|bulma|tailwind)[^/]*\.css$/i;
 const encoder = new TextEncoder();
 
 export interface DesignTargetInput {
@@ -56,7 +58,7 @@ export function designTarget(input: DesignTargetInput): DesignTarget {
     return typeof text === 'string' && encoder.encode(text).length <= DESIGN_MAX_FILE_BYTES;
   };
   const css = input.edges
-    .filter((x) => x.kind === 'loads' && x.from === e && x.targetPath !== undefined && CSS_FILE.test(x.targetPath))
+    .filter((x) => x.kind === 'loads' && x.from === e && x.targetPath !== undefined && CSS_FILE.test(x.targetPath) && !VENDOR_CSS.test(x.targetPath))
     .sort((a, b) => a.line - b.line || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((x) => x.targetPath as string);
   for (const p of css) if (whole(p)) return { ok: true, path: p };

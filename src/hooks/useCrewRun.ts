@@ -1,5 +1,4 @@
-// @node: F14.8
-// @node: F13.7 (the optional Design upgrade item of a run)
+// @node: F14.8 (3B-2 F13.7: the optional Design upgrade item of a run)
 // @node: F14.9 (StageContext.aiLive and codeConsent; the hook's default AI stage handler and eligibility)
 // @node: F14.9 (recipe stage seams: StageContext.awaitDecision, ownChanges, halt; applyRecipe and rejectRecipe; ui.recipeWaiting)
 // @node: F14.10 (Deep Audit stage, wait and resume on a rate limit, paused_quota and Continue, a bounded loop)
@@ -17,7 +16,7 @@ import { buildCrewQueue, GUIDED_REASONS, type AiEligibility, type CrewItem } fro
 import type { AuditChunk } from '../engine/audit/auditRank';
 import { planWait } from '../engine/waitPlan';
 import { practiceContent } from '../engine/practiceScript';
-import { decideKeep, visualKeysOf, type KeepReason } from '../engine/runVerify';
+import { decideKeep, visualKeysOf, visualValuesOf, type KeepReason } from '../engine/runVerify';
 import type { Finding } from '../engine/scanFindingTypes';
 import { crewStartState, mergedFindings } from '../engine/scanView';
 import { isTemplateId, type TemplateId } from '../config/knowledgeLimits';
@@ -603,7 +602,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   async function measureForAuto(): Promise<MeasureOutcome> {
     const r = await deps.preview.checkAll(abort.signal);
     const l = store.getState().preview.layout;
-    return { status: r.status, visualKeys: r.status === 'done' && l.status === 'done' ? visualKeysOf(l.findings) : null };
+    const ok = r.status === 'done' && l.status === 'done';
+    return { status: r.status, visualKeys: ok ? visualKeysOf(l.findings) : null, visualValues: ok ? visualValuesOf(l.findings) : null };
   }
 
   async function applyAuto(item: CrewItem, proposalId: string): Promise<AutoApplyResult> {

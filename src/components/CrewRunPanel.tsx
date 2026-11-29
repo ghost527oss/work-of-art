@@ -1,5 +1,4 @@
-// @node: F14.12
-// @node: F13.7 (the Design upgrade select)
+// @node: F14.12 (3B-2 F13.7: the Design upgrade select)
 // The Run panel of the Skeleton Crew screen (3B-3, R13): Start, the Deep Audit and code-lines ticks, Autopilot with its confirmation,
 // Resume run, the status line for every run status, the queue, Apply and Not now, Stop, Undo this run, Continue, and the summary.
 // Black and white wireframe: plain labelled buttons, ticks, and text. No icons, no colours, no motion. A countdown is text that

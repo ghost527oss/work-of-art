@@ -1,5 +1,4 @@
-// @node: F14.7
-// @node: F13.7 (a Design upgrade is judged by "nothing got worse", with no target problem of its own)
+// @node: F14.7 (3B-2 F13.7: a Design upgrade is judged by "nothing got worse", with no target problem of its own)
 // @node: F14.9 (undoRecipeEntry: the recipe stage's own undo of its newest entry)
 // Autopilot's one change (3B-3, design 7): apply the waiting proposal through the Approve code, re-scan, re-measure when it
 // applies, then keep the change or undo it. Every outside thing (the Sandbox measure, the clock, ids, timers) is injected, so the
@@ -8,7 +7,7 @@
 // Privacy: the Log gets fixed phrases, paths, and numbers only. No file text, quote, or AI text.
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
 import type { CrewItem, RecheckState } from '../engine/crewQueue';
-import { decideKeep, visualKeysOf, visualTargetIn, type FileFinding, type KeepItem, type KeepReason } from '../engine/runVerify';
+import { decideKeep, visualKeysOf, visualTargetIn, visualValuesOf, type FileFinding, type KeepItem, type KeepReason } from '../engine/runVerify';
 import { mergedFindings } from '../engine/scanView';
 import { DESIGN_SKILL_ID } from '../skillbook/scanSkills';
 import { problemKey } from '../preview/recipes';
@@ -23,6 +22,8 @@ export interface MeasureOutcome {
   status: 'done' | 'timeout' | 'unavailable';
   /** The problem keys of the measured layout (see `visualKeysOf`), or null when nothing was measured. */
   visualKeys: Set<string> | null;
+  /** The measured size of each problem (see `visualValuesOf`), when known. Used only to judge a Design upgrade. */
+  visualValues?: ReadonlyMap<string, number> | null;
 }
 
 export interface AutoApplyDeps {
@@ -125,18 +126,24 @@ export function currentKeys(state: StudioState): Set<string> | null {
   return l.status === 'done' && RECHECK_WIDTHS.every((w) => l.widths.includes(w)) ? visualKeysOf(l.findings) : null;
 }
 
+/** The measured sizes of the latest finished three-width check, or null. */
+export function currentValues(state: StudioState): ReadonlyMap<string, number> | null {
+  const l = state.preview.layout;
+  return l.status === 'done' && RECHECK_WIDTHS.every((w) => l.widths.includes(w)) ? visualValuesOf(l.findings) : null;
+}
+
 /** Waits for the re-measure, but never longer than `timeoutMs`. A rejection or a timeout is "not measured". Clears its timer. */
-async function measureWithTimeout(deps: AutoApplyDeps): Promise<Set<string> | null> {
+async function measureWithTimeout(deps: AutoApplyDeps): Promise<{ keys: Set<string>; values: ReadonlyMap<string, number> | null } | null> {
   const set = deps.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clear = deps.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
   const limit = deps.timeoutMs ?? CREW_RUN_LIMITS.recheckTimeoutMs;
   let handle: unknown;
   try {
     const timeout = new Promise<null>((resolve) => { handle = set(() => resolve(null), limit); });
-    const measured = (async (): Promise<Set<string> | null> => {
+    const measured = (async (): Promise<{ keys: Set<string>; values: ReadonlyMap<string, number> | null } | null> => {
       try {
         const r = await deps.measure(RECHECK_WIDTHS.slice());
-        return r && r.status === 'done' && r.visualKeys instanceof Set ? r.visualKeys : null;
+        return r && r.status === 'done' && r.visualKeys instanceof Set ? { keys: r.visualKeys, values: r.visualValues ?? null } : null;
       } catch {
         return null;
       }
@@ -185,6 +192,7 @@ async function apply({ store, deps, item, proposalId }: AutoApplyInput, progress
 
   const wantsMeasure = isHtmlOrCss(changedPath) && deps.canMeasure();
   const beforeKeys = wantsMeasure ? currentKeys(state) : null;
+  const beforeValues = wantsMeasure ? currentValues(state) : null;
   const beforeFindings = scanFindingsOf(state, changedPath);
   if (kind === 'scan') {
     if (target.path !== changedPath) return skipped(CREW_NOTES.proposalMismatch);
@@ -205,7 +213,12 @@ async function apply({ store, deps, item, proposalId }: AutoApplyInput, progress
 
   // ---- 3. Re-scan happened inside Approve. Re-measure when it applies. -------------------------------------------------
   let afterKeys: Set<string> | null = null;
-  if (wantsMeasure) afterKeys = await measureWithTimeout(deps);
+  let afterValues: ReadonlyMap<string, number> | null = null;
+  if (wantsMeasure) {
+    const r = await measureWithTimeout(deps);
+    afterKeys = r ? r.keys : null;
+    afterValues = r ? r.values : null;
+  }
   const measured = afterKeys !== null;
   const cutShort = wantsMeasure && !measured && deps.aborted?.() === true;
   const rechecked: RecheckState = measured && (kind === 'visual' || beforeKeys !== null) ? 'measured' : 'scanned';
@@ -217,8 +230,8 @@ async function apply({ store, deps, item, proposalId }: AutoApplyInput, progress
     item: target,
     diff,
     kind,
-    before: { findingsInFile: beforeFindings, visualKeys: beforeKeys },
-    after: { findingsInFile: scanFindingsOf(now, changedPath), visualKeys: afterKeys, timedOut: !scanOk || (kind === 'visual' && !measured) || cutShort },
+    before: { findingsInFile: beforeFindings, visualKeys: beforeKeys, visualValues: beforeValues },
+    after: { findingsInFile: scanFindingsOf(now, changedPath), visualKeys: afterKeys, visualValues: afterValues, timedOut: !scanOk || (kind === 'visual' && !measured) || cutShort },
   });
   progress.decided = true;
 

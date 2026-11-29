@@ -1,5 +1,4 @@
-// @node: F14.10
-// @node: F13.5 (each chunk request carries a Repo Map built around that chunk's file, only with the code-lines consent)
+// @node: F14.10 (3B-2 F13.5: each chunk request carries a Repo Map built around that chunk's file, only with the code-lines consent)
 // The Deep Audit stage of the crew run (3B-3, design 6.2, R16): at most 12 windows of key files go to the AI, one request each, and
 // every finding is checked against the CURRENT practice copy before it is kept. It never proposes a patch and never changes a file or
 // the History: it only adds "Possible (AI)" findings to the in-memory list (`state.audit.aiFindings`).

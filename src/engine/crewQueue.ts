@@ -1,5 +1,4 @@
-// @node: F14.5
-// @node: F13.7 (the Design upgrade item: last in the queue, its own note and guided reason)
+// @node: F14.5 (3B-2 F13.7: the Design upgrade item: last in the queue, its own note and guided reason)
 // @node: F14.12 (the notes name the Run panel's own code-lines consent tick, RUN_CONSENT_LABEL)
 // The queue of one autonomous crew run (3B-3). Pure and deterministic: the same findings and context always give the same
 // frozen result, in any input order. No store, no DOM, no network: every question about the world (is the AI live, is the
