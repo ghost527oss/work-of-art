@@ -41,7 +41,10 @@ describe('buildRepoMap: format', () => {
   it('shows links, names, routes, calls, and settings', () => {
     expect(r.text).toContain('index.html [frontend] -> css/app.css, js/app.js; title: Shop; ids: app; scripts 1');
     expect(r.text).toContain('js/app.js [frontend] -> js/util.js; names: init, render, onSave; calls: GET /api/items');
-    expect(r.text).toContain('server/routes.js [backend] -> express; names: getItems, addItem; routes: GET /api/items, POST /api/items; reads: PORT');
+    // Whole lines, not pieces: a setting is shown by its NAME only (never `PORT=1` or a value).
+    const lines = r.text.split('\n');
+    expect(lines).toContain('server/routes.js [backend] -> express; names: getItems, addItem; routes: GET /api/items, POST /api/items; reads: PORT');
+    expect(lines).toContain('index.html [frontend] -> css/app.css, js/app.js; title: Shop; ids: app; scripts 1');
     expect(r.text).toContain('css/app.css [frontend] rules 2; classes: card, btn');
   });
   it('leaves out files that are not code and not in a connection', () => {
@@ -86,6 +89,11 @@ describe('buildRepoMap: what it leaves out', () => {
     // A package name that looks like a token slips past the word filter only if the secret check on the whole text also fails.
     const r = buildRepoMap(input([file('a.js')], [edge({ kind: 'imports', from: 'a.js', target: `ghp_${'B'.repeat(36)}` })], { 'a.js': '' }));
     expect(r.text).not.toMatch(/ghp_B{36}/);
+  });
+  it('a page title that is a secret never reaches the map (the final redaction and check)', () => {
+    const key = 'AKIAIOSFODNN7EXAMPLE';
+    const r = buildRepoMap(input([file('index.html')], [], { 'index.html': `<title>${key}</title><p>x</p>` }));
+    expect(r.text).not.toContain(key);
   });
   it('gives an empty result and a note when there are no code files', () => {
     const r = buildRepoMap(input([file('README.md', ['documentation']), file('logo.png', ['assets'])], [], {}));
