@@ -1,0 +1,185 @@
+{
+  "pack": "servers",
+  "version": 1,
+  "entries": [
+    {
+      "id": "lib.small-server.secrets-and-input.hardcoded-secret",
+      "projectType": "small-server",
+      "pattern": "secrets-and-input",
+      "bug": "hardcoded-secret",
+      "level": "basic",
+      "title": "A secret written in the code",
+      "signs": "A key, password, or token sits in the source file, so anyone who reads the repository can use it.",
+      "fix": "Read it from a setting: process.env.API_KEY (Python: os.environ['API_KEY']). Keep the value in a .env file that git ignores, and replace the leaked key.",
+      "check": "Search the files. The key text is gone, and the app still starts with the setting.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.security.hardcoded-secret",
+          "scan.security.env-file"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "secret",
+        "key",
+        "password",
+        "env"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.small-server.secrets-and-input.input-not-validated",
+      "projectType": "small-server",
+      "pattern": "secrets-and-input",
+      "bug": "input-not-validated",
+      "level": "intermediate",
+      "title": "Using request data without checking it",
+      "signs": "The handler uses req.body or request.json values straight away.",
+      "fix": "Check type, length, and allowed values first, and answer 400 for bad input: if (typeof name !== 'string' || name.length > 80) return res.status(400).json({ error: 'Bad name' });",
+      "check": "Send an empty or huge value. The server answers 400 and does not crash.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.backend.input-validation"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "validate",
+        "input",
+        "body",
+        "request"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.small-server.secrets-and-input.sql-built-from-text",
+      "projectType": "small-server",
+      "pattern": "secrets-and-input",
+      "bug": "sql-built-from-text",
+      "level": "intermediate",
+      "title": "A database query built by joining text",
+      "signs": "A query string is made with + or a template string that includes user input.",
+      "fix": "Use placeholders and pass values apart: db.query('SELECT * FROM users WHERE id = ?', [id]). Python: cur.execute('... WHERE id = %s', (id,)).",
+      "check": "Send a value with a quote in it. The query still works and returns nothing odd.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.backend.sql-concat"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "sql",
+        "query",
+        "injection",
+        "placeholder"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.small-server.secrets-and-input.error-leaks-details",
+      "projectType": "small-server",
+      "pattern": "secrets-and-input",
+      "bug": "error-leaks-details",
+      "level": "basic",
+      "title": "Sending error details to the visitor",
+      "signs": "A catch block returns err.stack or err.message in the response.",
+      "fix": "Log the detail on the server and send a short message: console.error(err); res.status(500).json({ error: 'Something went wrong' });",
+      "check": "Cause an error. The browser shows only the short message.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.backend.error-leak"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "error",
+        "stack",
+        "leak",
+        "response"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.small-server.safety.cors-wildcard",
+      "projectType": "small-server",
+      "pattern": "safety",
+      "bug": "cors-wildcard",
+      "level": "basic",
+      "title": "Letting every website call your server",
+      "signs": "The server sends Access-Control-Allow-Origin: * on routes that use cookies or private data.",
+      "fix": "Allow only the sites you own: origin: 'https://myapp.example'. Keep * for public data only.",
+      "check": "Call the route from another site. The browser blocks it.",
+      "languages": [
+        "javascript",
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.security.cors-wildcard"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "cors",
+        "origin",
+        "wildcard"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.small-server.code-mistakes.route-never-answers",
+      "projectType": "small-server",
+      "pattern": "code-mistakes",
+      "bug": "route-never-answers",
+      "level": "intermediate",
+      "title": "A route that never replies",
+      "signs": "The browser waits and then times out. One path of a handler ends without res.send, res.json, or res.end.",
+      "fix": "Make every path reply: add return res.status(404).json({ error: 'Not found' }); to the else branch and to catch. In Express error flows call next(err).",
+      "check": "Call each path of the route. Every call gets an answer.",
+      "languages": [
+        "javascript"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "hangs",
+          "timeout",
+          "pending"
+        ],
+        "patterns": [
+          "app.get(",
+          "app.post(",
+          "router.post("
+        ]
+      },
+      "keywords": [
+        "route",
+        "reply",
+        "timeout",
+        "express"
+      ],
+      "related": []
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+{
+  "pack": "html",
+  "version": 1,
+  "entries": [
+    {
+      "id": "lib.static-page.page-structure.unclosed-tag",
+      "projectType": "static-page",
+      "pattern": "page-structure",
+      "bug": "unclosed-tag",
+      "level": "basic",
+      "title": "A tag that is never closed",
+      "signs": "The page looks wrong from one spot on, or the scan says a tag is not closed.",
+      "fix": "Add the missing closing tag where that part should end. Close inner tags first. Example: <div><p>Hi</div> becomes <div><p>Hi</p></div>.",
+      "check": "Scan again. The message about the tag is gone and the page keeps its shape.",
+      "languages": [
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.html-structure"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "tag",
+        "closing",
+        "unclosed",
+        "html"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.page-structure.duplicate-id",
+      "projectType": "static-page",
+      "pattern": "page-structure",
+      "bug": "duplicate-id",
+      "level": "basic",
+      "title": "Two elements with the same id",
+      "signs": "The scan lists an id used more than once. Scripts and links then find the wrong element.",
+      "fix": "Give each element its own id. Example: change the second id='box' to id='box-2', then update any script or link that points to it.",
+      "check": "Scan again. Each id appears once, and links to it still jump to the right place.",
+      "languages": [
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.html-id-duplicate"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "id",
+        "duplicate",
+        "unique",
+        "html"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.page-structure.image-missing-alt",
+      "projectType": "static-page",
+      "pattern": "page-structure",
+      "bug": "image-missing-alt",
+      "level": "basic",
+      "title": "A picture with no alt text",
+      "signs": "An img tag has no alt attribute, so screen readers say nothing useful.",
+      "fix": "Add alt text that says what the picture shows: <img src='cat.png' alt='A grey cat on a sofa'>. Use alt='' only for pure decoration.",
+      "check": "Scan again. Every img has an alt, and the text makes sense without seeing the picture.",
+      "languages": [
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.img-alt"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "alt",
+        "image",
+        "picture",
+        "accessibility"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.page-structure.button-without-name",
+      "projectType": "static-page",
+      "pattern": "page-structure",
+      "bug": "button-without-name",
+      "level": "basic",
+      "title": "A button with no name",
+      "signs": "A button holds only an icon or nothing, so a screen reader says just 'button'.",
+      "fix": "Put words inside it, or add aria-label: <button aria-label='Close'>X</button>. Then the button says what it does for everyone.",
+      "check": "Scan again. Each button has visible text or an aria-label that says what it does.",
+      "languages": [
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.button-name"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "button",
+        "label",
+        "name",
+        "accessibility"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.page-structure.link-new-tab-no-noopener",
+      "projectType": "static-page",
+      "pattern": "page-structure",
+      "bug": "link-new-tab-no-noopener",
+      "level": "basic",
+      "title": "A link that opens a new tab, unsafely",
+      "signs": "A link has target='_blank' but no rel='noopener'. The new page can reach back to yours.",
+      "fix": "Add rel: <a href='https://example.com' target='_blank' rel='noopener noreferrer'>. Newer browsers do this alone, older ones do not.",
+      "check": "Scan again. Every target='_blank' link has a rel with noopener.",
+      "languages": [
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.security.target-blank"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "link",
+        "target",
+        "blank",
+        "noopener"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.layout.missing-viewport-meta",
+      "projectType": "static-page",
+      "pattern": "layout",
+      "bug": "missing-viewport-meta",
+      "level": "basic",
+      "title": "No viewport line, so phones show a tiny page",
+      "signs": "On a phone the page looks like a shrunken desktop page and the text is very small.",
+      "fix": "In the head add: <meta name='viewport' content='width=device-width, initial-scale=1'>. Without it the phone pretends to be a wide screen.",
+      "check": "Open the page at 375 px wide. The text is readable without zooming.",
+      "languages": [
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "viewport",
+          "mobile",
+          "tiny",
+          "zoom"
+        ],
+        "patterns": []
+      },
+      "keywords": [
+        "viewport",
+        "mobile",
+        "phone",
+        "meta"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.page-structure.input-without-label",
+      "projectType": "static-page",
+      "pattern": "page-structure",
+      "bug": "input-without-label",
+      "level": "basic",
+      "title": "A form field with no label",
+      "signs": "A text box has no words tied to it. Screen readers say nothing, and tapping the words does nothing.",
+      "fix": "Tie a label to the field: <label for='email'>Email</label><input id='email'>. The for value must equal the input id.",
+      "check": "Click the label words. The cursor jumps into the field.",
+      "languages": [
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "label",
+          "form",
+          "input",
+          "textbox"
+        ],
+        "patterns": [
+          "<input"
+        ]
+      },
+      "keywords": [
+        "label",
+        "form",
+        "input",
+        "accessibility"
+      ],
+      "related": []
+    }
+  ]
+}

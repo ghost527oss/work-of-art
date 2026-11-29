@@ -152,7 +152,7 @@ A new pack file needs a row in `PACK_RULES` (in `libraryPacks.ts`, the one small
 | `web-framework.fastapi-blocking-call-in-async` | intermediate | patterns `async def`, `time.sleep(`, `requests.get(` |
 | `secrets-and-input.python-sql-format-string` | intermediate | patterns `execute(f"`, `execute("%`, `.format(`; skill `scan.backend.sql-concat` |
 
-Totals: html 7, css 8, javascript 12, servers 6, python 14 = **47** (inside the 40 to 50 target). 17 are tied to a scan skill; the other 30 are found by keywords or literal patterns. Skills left without an entry on purpose (they stay served by the playbook lesson cards): `html-attr-missing`, `route-mismatch`, `no-auth-limit`, `insecure-url`, and the AI-found-bug skill.
+Totals: html 7, css 8, javascript 12, servers 6, python 14 = **47** (inside the 40 to 50 target). 23 are tied to a scan skill; the other 24 are found by keywords or literal patterns. Skills left without an entry on purpose (they stay served by the playbook lesson cards): `html-attr-missing`, `route-mismatch`, `no-auth-limit`, `insecure-url`, and the AI-found-bug skill.
 
 ### 3.3 Writing rules (checked by the validation test)
 Plain English. `signs` starts with what you can see or the error text. `fix` has at most one before and one after line, in a short example that contains none of `<data`, `</data`, `[REDACTED`, or anything `containsSecret` flags. A fix never starts with "always". The word "fixed" is not used as a promise. The entry says "usually" or "often" where the fix depends on the project. Python examples use 4-space indentation and never contain a tab.

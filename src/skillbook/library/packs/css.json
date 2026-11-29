@@ -1,0 +1,246 @@
+{
+  "pack": "css",
+  "version": 1,
+  "entries": [
+    {
+      "id": "lib.static-page.layout.fixed-width-overflow",
+      "projectType": "static-page",
+      "pattern": "layout",
+      "bug": "fixed-width-overflow",
+      "level": "basic",
+      "title": "A fixed width makes the page scroll sideways",
+      "signs": "On a phone you can swipe the page left and right. A box has a width in px that is wider than the screen.",
+      "fix": "Use a limit instead of a fixed size: width:600px becomes max-width:100%, or width:100%;max-width:600px. Also check that margins do not push it out.",
+      "check": "Measure at 375 px. The page no longer scrolls sideways.",
+      "languages": [
+        "css",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.layout-overflow"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "overflow",
+        "width",
+        "scroll",
+        "sideways"
+      ],
+      "related": [
+        "lib.static-page.layout.image-too-wide"
+      ]
+    },
+    {
+      "id": "lib.static-page.layout.image-too-wide",
+      "projectType": "static-page",
+      "pattern": "layout",
+      "bug": "image-too-wide",
+      "level": "basic",
+      "title": "A picture wider than its box",
+      "signs": "A picture pushes the page wider, or looks stretched, because it has no size limit.",
+      "fix": "Add img{max-width:100%;height:auto}. For a picture with no size, also set width and height attributes so the page does not jump.",
+      "check": "Measure at 375 px. The picture fits inside its box and keeps its shape.",
+      "languages": [
+        "css",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.media-unsized"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "image",
+        "picture",
+        "width",
+        "size"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.layout.overlapping-elements",
+      "projectType": "static-page",
+      "pattern": "layout",
+      "bug": "overlapping-elements",
+      "level": "intermediate",
+      "title": "Two things sit on top of each other",
+      "signs": "Text or buttons cover other text. Often position:absolute or negative margins are used.",
+      "fix": "Let the boxes flow: remove position:absolute and negative margins, or stack them with .group{display:flex;flex-direction:column;gap:8px}. Keep absolute for small badges only.",
+      "check": "Measure at all three widths. The overlap finding is gone and nothing new appears.",
+      "languages": [
+        "css",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.layout-overlap"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "overlap",
+        "absolute",
+        "position",
+        "stack"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.layout.fixed-height-clips-text",
+      "projectType": "static-page",
+      "pattern": "layout",
+      "bug": "fixed-height-clips-text",
+      "level": "basic",
+      "title": "A set height cuts the text off",
+      "signs": "Text is cut at the bottom of a box, mostly on phones where the text wraps to more lines.",
+      "fix": "Replace height with min-height: height:120px becomes min-height:120px. Remove overflow:hidden unless you really need it.",
+      "check": "Make the window narrow. All the text is still visible.",
+      "languages": [
+        "css",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "clipped",
+          "cut",
+          "height",
+          "truncated"
+        ],
+        "patterns": [
+          "overflow:hidden",
+          "overflow: hidden"
+        ]
+      },
+      "keywords": [
+        "height",
+        "clipped",
+        "overflow",
+        "text"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.text-and-colour.low-contrast-text",
+      "projectType": "static-page",
+      "pattern": "text-and-colour",
+      "bug": "low-contrast-text",
+      "level": "basic",
+      "title": "Text that is hard to read",
+      "signs": "Light grey on white, or similar. The scan reports a contrast ratio under 4.5.",
+      "fix": "Darken the text or lighten the background until the ratio is at least 4.5 to 1. Example on white: color:#999 becomes color:#595959.",
+      "check": "Measure again. The contrast finding is gone.",
+      "languages": [
+        "css",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.contrast"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "contrast",
+        "color",
+        "readable",
+        "text"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.text-and-colour.text-too-small",
+      "projectType": "static-page",
+      "pattern": "text-and-colour",
+      "bug": "text-too-small",
+      "level": "basic",
+      "title": "Text too small to read on a phone",
+      "signs": "Body text is under about 12 px, so people must zoom in.",
+      "fix": "Set body text to at least 16px: body{font-size:16px}. Use rem or em so people can still scale it.",
+      "check": "Measure again at 375 px. No small-text finding.",
+      "languages": [
+        "css",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.text-small"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "font",
+        "size",
+        "small",
+        "text"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.text-and-colour.tap-target-too-small",
+      "projectType": "static-page",
+      "pattern": "text-and-colour",
+      "bug": "tap-target-too-small",
+      "level": "basic",
+      "title": "A button or link that is hard to tap",
+      "signs": "A button or link is smaller than about 44 by 44 px, so a thumb misses it.",
+      "fix": "Give it room: a,button{min-height:44px;min-width:44px;padding:8px 12px}. Space neighbours apart so a thumb hits only one.",
+      "check": "Measure again. No tap-size finding.",
+      "languages": [
+        "css",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.tap-target"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "tap",
+        "button",
+        "size",
+        "touch"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.static-page.page-structure.css-missing-brace",
+      "projectType": "static-page",
+      "pattern": "page-structure",
+      "bug": "css-missing-brace",
+      "level": "basic",
+      "title": "A style rule that is not closed",
+      "signs": "A closing brace is missing, so every rule after it is ignored by the browser.",
+      "fix": "Close the rule just before the first style that does not work: .card{color:red; becomes .card{color:red;}. Check that braces come in pairs.",
+      "check": "Scan again. The brace finding is gone and the later styles apply.",
+      "languages": [
+        "css"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.css-braces",
+          "scan.frontend.css-possible-invalid"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "brace",
+        "css",
+        "closing",
+        "rule"
+      ],
+      "related": []
+    }
+  ]
+}
