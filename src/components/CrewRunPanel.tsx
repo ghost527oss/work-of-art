@@ -1,4 +1,4 @@
-// @node: F14.12
+// @node: F14.12 (3B-2 F13.7: the Design upgrade select)
 // The Run panel of the Skeleton Crew screen (3B-3, R13): Start, the Deep Audit and code-lines ticks, Autopilot with its confirmation,
 // Resume run, the status line for every run status, the queue, Apply and Not now, Stop, Undo this run, Continue, and the summary.
 // Black and white wireframe: plain labelled buttons, ticks, and text. No icons, no colours, no motion. A countdown is text that
@@ -16,6 +16,8 @@ import { CREW_NOTES, currentItem, type CrewRunState } from '../store/crewRunStat
 import { offerLine, RESUME_CONSENT_HINT } from '../store/runResume';
 import type { Store } from '../store/useStudioStore';
 import { CrewRunSummary, ORIGIN_LABEL } from './CrewRunSummary';
+import { DesignUpgradePick } from './DesignUpgradePick';
+import { DESIGN_SKILL_ID } from '../skillbook/scanSkills';
 
 // ---------------------------------------------------------------------------
 // Fixed text
@@ -56,6 +58,7 @@ export const RUN_TEXT = {
   nextUp: 'Waiting for its turn.',
 } as const;
 
+export const DESIGN_ROW_LABEL = 'Design upgrade';
 const STAGE_LABEL = { fix: 'Free code fix', recipe: 'Free visual fix', ai: 'AI fix' } as const;
 const STATUS_LABEL: Record<CrewItem['status'], string> = {
   queued: 'queued', working: 'working', waiting: 'waiting', kept: 'kept', undone: 'undone', rejected: 'rejected', skipped: 'skipped', failed: 'failed',
@@ -122,6 +125,8 @@ export interface PanelLocal {
   confirming: boolean;
   /** Autopilot was confirmed before Start, so the next run starts in Autopilot. Never remembered after that run starts. */
   autopilotChosen: boolean;
+  /** 3B-2: the chosen template id for the Design upgrade, or '' for none. Never remembered after the run starts. */
+  design?: string;
   /** A plain reason a start, a mode change, or a resume was refused. */
   notice: string | null;
   /** The result of the last Undo this run click. */
@@ -133,6 +138,7 @@ export const INITIAL_LOCAL: PanelLocal = { deepAudit: false, consent: false, con
 export interface PanelHandlers {
   toggleDeepAudit(): void;
   toggleConsent(): void;
+  setDesign(templateId: string): void;
   askAutopilot(): void;
   confirmAutopilot(): void;
   cancelAutopilot(): void;
@@ -169,7 +175,12 @@ export function createPanelHandlers(deps: PanelHandlerDeps): PanelHandlers {
     toggleConsent() {
       const l = deps.getLocal();
       // Without the consent no code line may go to the AI, so the Deep Audit tick goes off with it.
-      patch({ consent: !l.consent, deepAudit: l.consent ? false : l.deepAudit });
+      patch({ consent: !l.consent, deepAudit: l.consent ? false : l.deepAudit, design: l.consent ? '' : l.design });
+    },
+    setDesign(templateId) {
+      const l = deps.getLocal();
+      if (!l.consent) return;
+      patch({ design: templateId });
     },
     toggleDeepAudit() {
       const l = deps.getLocal();
@@ -206,9 +217,10 @@ export function createPanelHandlers(deps: PanelHandlerDeps): PanelHandlers {
         ...(l.autopilotChosen ? { confirmed: true } : {}),
         deepAudit: l.deepAudit && consent,
         codeConsent: consent,
+        ...(consent && l.design ? { design: { templateId: l.design } } : {}),
       });
       // A started run forgets the Autopilot choice: it is never remembered between runs.
-      patch(r.ok ? { notice: null, undoNote: null, autopilotChosen: false, confirming: false } : { notice: r.reason ?? 'The run could not start.' });
+      patch(r.ok ? { notice: null, undoNote: null, autopilotChosen: false, confirming: false, design: '' } : { notice: r.reason ?? 'The run could not start.' });
     },
     stop() {
       deps.onStop();
@@ -294,11 +306,22 @@ function QueueRow({ item, current, recipeWaiting, on }: { item: CrewItem; curren
   return (
     <li className={current ? 'run-row run-current-row' : 'run-row'}>
       {current && <strong className="run-current">{RUN_TEXT.current}</strong>}{current && ' '}
-      <span>{`${STAGE_LABEL[item.stage]}. `}</span>
-      <code>{item.path}</code>
-      <span>{`, line ${item.line}. `}</span>
-      {item.origin === 'ai' ? <strong>{ORIGIN_LABEL.ai}</strong> : <span>{ORIGIN_LABEL[item.origin]}</span>}
-      <span>{`. Status: ${STATUS_LABEL[item.status]}. ${item.note}`}</span>
+      {item.skillId === DESIGN_SKILL_ID ? (
+        // 3B-2: the Design upgrade is not a finding of the page: it is named plainly and has no "measured" or "found" label.
+        <>
+          <span>{`${DESIGN_ROW_LABEL}. `}</span>
+          <code>{item.path}</code>
+          <span>{`. Status: ${STATUS_LABEL[item.status]}. ${item.note}`}</span>
+        </>
+      ) : (
+        <>
+          <span>{`${STAGE_LABEL[item.stage]}. `}</span>
+          <code>{item.path}</code>
+          <span>{`, line ${item.line}. `}</span>
+          {item.origin === 'ai' ? <strong>{ORIGIN_LABEL.ai}</strong> : <span>{ORIGIN_LABEL[item.origin]}</span>}
+          <span>{`. Status: ${STATUS_LABEL[item.status]}. ${item.note}`}</span>
+        </>
+      )}
       {recipeWaiting === item.id && (
         <span className="button-row">
           {' '}
@@ -351,6 +374,7 @@ export function CrewRunPanelView({ crew, stopReason, recipeWaiting, startState, 
         </label>
         <p className="note">{RUN_TEXT.deepAuditConsent}</p>
         {!local.consent && <p className="note">{RUN_TEXT.deepAuditNeedsConsent}</p>}
+        <DesignUpgradePick value={local.design ?? ''} disabled={active} consent={local.consent} onChange={on.setDesign} />
 
         <p className="run-autopilot">
           {autopilotOn ? (

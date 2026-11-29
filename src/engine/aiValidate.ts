@@ -1,11 +1,13 @@
 // @node: F2.1
 // @node: F11.1 (Phase 3A: skillId, connections, startLine, the `action` response, `meta`)
+// @node: F13.1 (`repoMap` and `templateId` rules)
 // @node: F14.3 (the `audit` task, the `audit_findings` response, the `measured` field)
 // Cross-field and byte-size validation for AIRequest and AIResult.
 // Messages name the field, never the value, so user-supplied text cannot
 // appear in an error response.
 import { AI_LIMITS } from '../config/aiLimits';
 import { AUDIT_LIMITS } from '../config/auditLimits';
+import { KNOWLEDGE_LIMITS, isTemplateId } from '../config/knowledgeLimits';
 import {
   AIRequestSchema,
   AIResultSchema,
@@ -16,6 +18,11 @@ import {
 import { scanSkillById } from '../skillbook';
 import { containsSecret } from './redact';
 import { isSafeRepoPath } from './repoUrl';
+
+/** The tasks whose requests may carry a Repo Map (never `act`). */
+const REPO_MAP_TASKS: ReadonlySet<string> = new Set(['explain', 'review_finding', 'suggest_change', 'audit']);
+/** Text that could close or open a prompt data block. */
+const DATA_TAG = /<\/?data\b/i;
 
 const encoder = new TextEncoder();
 function byteLen(s: string): number {
@@ -86,6 +93,17 @@ export function validateAIRequest(input: unknown): ValidateRequestResult {
   if (req.measured !== undefined) {
     if (containsSecret(req.measured)) return fail('invalid_request', 'measured contains text that matched a secret pattern.');
     if (req.taskType !== 'suggest_change') return fail('invalid_request', 'measured is allowed only for the suggest_change task.');
+  }
+  if (req.repoMap !== undefined) {
+    if (!REPO_MAP_TASKS.has(req.taskType)) return fail('invalid_request', 'repoMap is not allowed for this task.');
+    if (!req.repoMap.startsWith(KNOWLEDGE_LIMITS.repoMap.prefix)) return fail('invalid_request', 'repoMap does not start with the expected first line.');
+    if (DATA_TAG.test(req.repoMap)) return fail('invalid_request', 'repoMap contains text that could close a data block.');
+    if (containsSecret(req.repoMap)) return fail('invalid_request', 'repoMap contains text that matched a secret pattern.');
+  }
+  if (req.templateId !== undefined) {
+    if (req.taskType !== 'suggest_change') return fail('invalid_request', 'templateId is allowed only for the suggest_change task.');
+    if (req.selectedPaths.length !== 1) return fail('invalid_request', 'A template request needs exactly one selected path.');
+    if (!isTemplateId(req.templateId)) return fail('invalid_request', 'templateId is not a known template.');
   }
   if (req.taskType === 'audit') {
     if (req.selectedPaths.length !== 1) return fail('invalid_request', 'An audit request needs exactly one selected path.');

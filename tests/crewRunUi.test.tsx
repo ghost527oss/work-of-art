@@ -78,7 +78,7 @@ function crewIn(status: CrewRunStatus, over: Partial<CrewRunState> = {}): CrewRu
 }
 
 const noHandlers: PanelHandlers = {
-  toggleDeepAudit: noop, toggleConsent: noop, askAutopilot: noop, confirmAutopilot: noop, cancelAutopilot: noop, turnOffAutopilot: noop,
+  toggleDeepAudit: noop, toggleConsent: noop, setDesign: noop, askAutopilot: noop, confirmAutopilot: noop, cancelAutopilot: noop, turnOffAutopilot: noop,
   start: async () => undefined, stop: noop, undoRun: noop, applyRecipe: noop, rejectRecipe: noop, continueRun: noop,
   resume: async () => undefined, dismissResume: noop, dismissNotice: noop,
 };

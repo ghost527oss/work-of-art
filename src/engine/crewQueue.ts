@@ -1,4 +1,4 @@
-// @node: F14.5
+// @node: F14.5 (3B-2 F13.7: the Design upgrade item: last in the queue, its own note and guided reason)
 // @node: F14.12 (the notes name the Run panel's own code-lines consent tick, RUN_CONSENT_LABEL)
 // The queue of one autonomous crew run (3B-3). Pure and deterministic: the same findings and context always give the same
 // frozen result, in any input order. No store, no DOM, no network: every question about the world (is the AI live, is the
@@ -7,6 +7,7 @@
 // AI title, or AI note can enter, and a reason string from a predicate is accepted only if it is already one of the fixed ones.
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
 import { scanSkillById } from '../skillbook';
+import { DESIGN_SKILL_ID } from '../skillbook/scanSkills';
 import type { AreaId } from '../store/shellView';
 import type { Finding, Severity } from './scanFindingTypes';
 
@@ -98,6 +99,7 @@ export const QUEUE_NOTES = {
   fix: 'Free code fix built by PatchBay.',
   recipe: 'Free visual fix. The page is re-measured at 375, 768, and 1024 px afterwards.',
   ai: 'AI fix: one file, one request.',
+  design: 'Design upgrade: one file, one request. The page is re-measured at 375, 768, and 1024 px afterwards.',
   aiFound: 'Possible (AI) finding. A change always waits for your Approve; Autopilot never applies it.',
   skipMock: 'AI is in practice (mock) mode, so no AI fixes were tried.',
   skipConsent: `Tick '${RUN_CONSENT_LABEL}' in the Run panel to allow AI fixes.`,
@@ -119,6 +121,7 @@ export const GUIDED_REASONS = {
   visualNeedsMeasure: 'Visual findings need a measured preview. Open the Sandbox and press Check at all widths.',
   noRecipe: 'No free recipe exists for this visual finding, and an AI fix is not possible here.',
   oneFileOnly: 'The fix would need more than one file, and a run changes one file at a time.',
+  designNoTarget: 'No page or stylesheet that fits one file was found for the Design upgrade.',
 } as const;
 
 const KNOWN_REASONS: ReadonlySet<string> = new Set(Object.values(GUIDED_REASONS));
@@ -158,6 +161,7 @@ function decide(f: Finding, origin: CrewOrigin, ctx: CrewQueueCtx): Decision {
     }
     if (!ctx.measurable) return { kind: 'guided', reason: GUIDED_REASONS.visualNeedsMeasure };
     const e = ctx.aiEligible(f);
+    if (f.skillId === DESIGN_SKILL_ID) return e.ok ? aiDecision(ctx, QUEUE_NOTES.design) : { kind: 'guided', reason: KNOWN_REASONS.has(e.reason) && e.reason !== GUIDED_REASONS.noOneFileFix ? e.reason : GUIDED_REASONS.designNoTarget };
     return e.ok ? aiDecision(ctx, QUEUE_NOTES.ai) : { kind: 'guided', reason: e.reason === GUIDED_REASONS.noOneFileFix || !KNOWN_REASONS.has(e.reason) ? GUIDED_REASONS.noRecipe : e.reason };
   }
   const e = ctx.aiEligible(f);
@@ -192,7 +196,7 @@ export function buildCrewQueue(input: CrewQueueInput): CrewQueue {
   // 2. Items: stage, then severity (high to low), then path, line, id.
   const candidates = entries
     .filter((e): e is { f: Finding; origin: CrewOrigin; d: Extract<Decision, { kind: 'item' }> } => e.d.kind === 'item')
-    .sort((a, b) => STAGE_RANK[a.d.stage] - STAGE_RANK[b.d.stage] || SEVERITY_RANK[a.f.severity] - SEVERITY_RANK[b.f.severity] || cmp(a.f.path, b.f.path) || a.f.firstLine - b.f.firstLine || cmp(a.f.id, b.f.id));
+    .sort((a, b) => STAGE_RANK[a.d.stage] - STAGE_RANK[b.d.stage] || Number(a.f.skillId === DESIGN_SKILL_ID) - Number(b.f.skillId === DESIGN_SKILL_ID) || SEVERITY_RANK[a.f.severity] - SEVERITY_RANK[b.f.severity] || cmp(a.f.path, b.f.path) || a.f.firstLine - b.f.firstLine || cmp(a.f.id, b.f.id));
   // 3. Caps. At most `maxAiItems` AI items, then at most `maxItems` in all (the AI items sit last, so they are cut first).
   let aiCap = 0;
   let aiKept = 0;

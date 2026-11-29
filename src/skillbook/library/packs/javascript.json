@@ -1,0 +1,388 @@
+{
+  "pack": "javascript",
+  "version": 1,
+  "entries": [
+    {
+      "id": "lib.interactive-page.code-mistakes.syntax-mistake",
+      "projectType": "interactive-page",
+      "pattern": "code-mistakes",
+      "bug": "syntax-mistake",
+      "level": "basic",
+      "title": "A missing bracket, quote, or comma",
+      "signs": "The scan or the console says Unexpected token or Unexpected end of input at one line.",
+      "fix": "Look at the line before the reported one. Close every ( [ { and quote you opened: console.log('hi' becomes console.log('hi'). A missing comma between items is common too.",
+      "check": "Scan again. The syntax message is gone and the page runs.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.js-syntax",
+          "scan.frontend.balance"
+        ],
+        "keywords": [
+          "unexpected",
+          "syntaxerror"
+        ],
+        "patterns": []
+      },
+      "keywords": [
+        "syntax",
+        "bracket",
+        "quote",
+        "comma"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.startup-order.script-runs-before-page",
+      "projectType": "interactive-page",
+      "pattern": "startup-order",
+      "bug": "script-runs-before-page",
+      "level": "intermediate",
+      "title": "A script runs before the page is ready",
+      "signs": "The console says Cannot read properties of null. The script sits in the head and looks for an element that is not there yet.",
+      "fix": "Add defer: <script src='app.js' defer></script>, or move the script tag to just before the closing body tag.",
+      "check": "Reload. The null error is gone and the script finds its element.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "null",
+          "loaded",
+          "before"
+        ],
+        "patterns": [
+          "<script"
+        ]
+      },
+      "keywords": [
+        "script",
+        "defer",
+        "null",
+        "startup"
+      ],
+      "related": [
+        "lib.interactive-page.startup-order.query-selector-returns-null"
+      ]
+    },
+    {
+      "id": "lib.interactive-page.startup-order.query-selector-returns-null",
+      "projectType": "interactive-page",
+      "pattern": "startup-order",
+      "bug": "query-selector-returns-null",
+      "level": "basic",
+      "title": "A lookup that finds nothing",
+      "signs": "querySelector or getElementById returns null because the id or class is misspelled or not on the page.",
+      "fix": "Check the spelling against the HTML, then guard: const el = document.getElementById('save'); if (el) { el.onclick = run; }",
+      "check": "Reload. There is no null error and the button reacts.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "null",
+          "selector"
+        ],
+        "patterns": [
+          "querySelector(",
+          "getElementById("
+        ]
+      },
+      "keywords": [
+        "selector",
+        "null",
+        "element",
+        "dom"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.code-mistakes.loose-equality-comparison",
+      "projectType": "interactive-page",
+      "pattern": "code-mistakes",
+      "bug": "loose-equality-comparison",
+      "level": "basic",
+      "title": "== used instead of ===",
+      "signs": "A comparison uses == or !=, which changes types first: 0 == '' is true.",
+      "fix": "Use === and !==. Example: if (count == '0') becomes if (count === 0). Convert the value first when you compare text to a number.",
+      "check": "Run the page again. The comparison gives the answer you expect for text and numbers.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "equality",
+          "compare"
+        ],
+        "patterns": [
+          " == ",
+          " != "
+        ]
+      },
+      "keywords": [
+        "equality",
+        "compare",
+        "types"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.code-mistakes.forgot-await",
+      "projectType": "interactive-page",
+      "pattern": "code-mistakes",
+      "bug": "forgot-await",
+      "level": "intermediate",
+      "title": "A promise used like a finished value",
+      "signs": "You see Promise { <pending> } or undefined where data should be.",
+      "fix": "Put await in front of the call inside an async function: const res = await fetch(url); const data = await res.json();",
+      "check": "Log the value. It shows the data, not a Promise.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "promise",
+          "await",
+          "pending"
+        ],
+        "patterns": [
+          "fetch(",
+          "async "
+        ]
+      },
+      "keywords": [
+        "await",
+        "promise",
+        "async",
+        "fetch"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.events.listener-never-removed",
+      "projectType": "interactive-page",
+      "pattern": "events",
+      "bug": "listener-never-removed",
+      "level": "intermediate",
+      "title": "A listener that is never removed",
+      "signs": "addEventListener runs again and again, so one click runs the code many times, or memory grows.",
+      "fix": "Add it once. If the element is replaced, remove the old one: el.removeEventListener('click', onClick). Use the same function name for both.",
+      "check": "Click once. The code runs once.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.frontend.listener-cleanup"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "listener",
+        "event",
+        "remove",
+        "click"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.data-and-storage.fetch-without-ok-check",
+      "projectType": "interactive-page",
+      "pattern": "data-and-storage",
+      "bug": "fetch-without-ok-check",
+      "level": "intermediate",
+      "title": "A fetch that ignores errors",
+      "signs": "The code reads the answer without checking res.ok, so a 404 or 500 page is treated as data.",
+      "fix": "Check first: if (!res.ok) { throw new Error('Request failed: ' + res.status); } Then read the body. Show a plain message in a catch block.",
+      "check": "Point the url at a missing page. The user sees a clear message, not a crash.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.api.fetch-no-ok-check"
+        ],
+        "keywords": [],
+        "patterns": []
+      },
+      "keywords": [
+        "fetch",
+        "response",
+        "ok",
+        "error"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.data-and-storage.json-parse-crash",
+      "projectType": "interactive-page",
+      "pattern": "data-and-storage",
+      "bug": "json-parse-crash",
+      "level": "intermediate",
+      "title": "Reading saved text that is missing or broken",
+      "signs": "JSON.parse throws when the text is null, empty, or not valid JSON, and the whole script stops.",
+      "fix": "Wrap it: let data = []; try { data = JSON.parse(localStorage.getItem('items')) || []; } catch (e) { data = []; }",
+      "check": "Clear the saved data and reload. The page still starts.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "json",
+          "parse"
+        ],
+        "patterns": [
+          "JSON.parse(",
+          "localStorage"
+        ]
+      },
+      "keywords": [
+        "json",
+        "parse",
+        "storage",
+        "crash"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.safety.innerhtml-with-user-text",
+      "projectType": "interactive-page",
+      "pattern": "safety",
+      "bug": "innerhtml-with-user-text",
+      "level": "intermediate",
+      "title": "Putting text into innerHTML",
+      "signs": "innerHTML is set from typed or fetched text, so a script tag inside that text could run.",
+      "fix": "Use textContent for plain text: el.innerHTML = name becomes el.textContent = name. Build elements with createElement when you need markup.",
+      "check": "Type <b>x</b> in the input. It shows as text, not bold.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.security.dangerous-html"
+        ],
+        "keywords": [],
+        "patterns": [
+          "innerHTML"
+        ]
+      },
+      "keywords": [
+        "innerhtml",
+        "xss",
+        "text",
+        "safety"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.safety.eval-on-text",
+      "projectType": "interactive-page",
+      "pattern": "safety",
+      "bug": "eval-on-text",
+      "level": "basic",
+      "title": "eval runs text as code",
+      "signs": "eval(...) or new Function(...) runs any text it is given.",
+      "fix": "Do not run text as code. For data use JSON.parse. For maths pick the operator yourself: eval(a + op + b) becomes a switch on op.",
+      "check": "Scan again. There is no eval finding.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.security.eval"
+        ],
+        "keywords": [],
+        "patterns": [
+          "eval("
+        ]
+      },
+      "keywords": [
+        "eval",
+        "code",
+        "safety"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.code-mistakes.undefined-property-read",
+      "projectType": "interactive-page",
+      "pattern": "code-mistakes",
+      "bug": "undefined-property-read",
+      "level": "basic",
+      "title": "Reading a property of undefined",
+      "signs": "The console says Cannot read properties of undefined. A value was not set yet, or an array is empty.",
+      "fix": "Check that the value exists first: const name = user && user.name, or user?.name. Also wait for the data before you draw it.",
+      "check": "Reload with empty data. The page shows a plain empty state, not an error.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "undefined",
+          "cannot",
+          "properties"
+        ],
+        "patterns": []
+      },
+      "keywords": [
+        "undefined",
+        "property",
+        "error"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.interactive-page.code-mistakes.off-by-one-loop",
+      "projectType": "interactive-page",
+      "pattern": "code-mistakes",
+      "bug": "off-by-one-loop",
+      "level": "basic",
+      "title": "A loop that goes one step too far",
+      "signs": "A for loop uses <= with .length, so the last pass reads undefined.",
+      "fix": "Use < with length: for (let i = 0; i <= arr.length; i++) becomes for (let i = 0; i < arr.length; i++).",
+      "check": "Log the last item read. It is a real item, not undefined.",
+      "languages": [
+        "javascript",
+        "html"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "off-by-one",
+          "loop"
+        ],
+        "patterns": [
+          "<= arr.length",
+          "<= items.length",
+          "<= list.length"
+        ]
+      },
+      "keywords": [
+        "loop",
+        "length",
+        "index"
+      ],
+      "related": []
+    }
+  ]
+}

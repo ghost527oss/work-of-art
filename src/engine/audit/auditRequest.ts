@@ -1,4 +1,4 @@
-// @node: F14.4
+// @node: F14.4 (3B-2 F13.5: an optional Repo Map for the chunk's file; dropped, not fatal, if it is refused)
 // Deep Audit step 2: builds ONE audit request (one file, one window). Pure. Imports no React, no store, and nothing from engine/live.
 // What leaves the browser: the path, a fixed instruction for the area, and at most 100 numbered-by-startLine, redacted lines.
 import { AUDIT_LIMITS } from '../../config/auditLimits';
@@ -38,8 +38,8 @@ function fitLines(lines: readonly string[], maxBytes: number): number {
   return n;
 }
 
-export function buildAuditRequest(input: { chunk: AuditChunk; content: string; requestId: string }): AuditRequestResult {
-  const { chunk, content, requestId } = input;
+export function buildAuditRequest(input: { chunk: AuditChunk; content: string; requestId: string; repoMap?: string | undefined }): AuditRequestResult {
+  const { chunk, content, requestId, repoMap } = input;
   const instruction = AUDIT_INSTRUCTIONS[chunk.area];
   if (instruction === undefined) return { ok: false, reason: 'The audit area is not known.' };
   const all = normalizeEol(content).split('\n');
@@ -58,13 +58,16 @@ export function buildAuditRequest(input: { chunk: AuditChunk; content: string; r
   if (fit === 0) return { ok: false, reason: 'The first line of the window is too long to send.' };
   const text = redacted.slice(0, fit).join('\n');
   const window: AuditWindow = { startLine: start, endLine: start + fit - 1 };
-  const v = validateAIRequest({
+  const base = {
     requestId,
     instruction,
-    taskType: 'audit',
+    taskType: 'audit' as const,
     selectedPaths: [chunk.path],
     sourceContext: [{ filePath: chunk.path, content: text, startLine: start }],
-  });
+  };
+  // A map that is refused (for example it looks like it holds a secret) never stops the audit: the window goes without it.
+  let v = repoMap !== undefined ? validateAIRequest({ ...base, repoMap }) : validateAIRequest(base);
+  if (!v.ok && repoMap !== undefined) v = validateAIRequest(base);
   if (!v.ok) return { ok: false, reason: v.message };
   return { ok: true, request: v.request, window, redactions: r.count };
 }

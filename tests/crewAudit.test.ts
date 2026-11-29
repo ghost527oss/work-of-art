@@ -112,7 +112,7 @@ describe('a verified finding becomes "Possible (AI)"', () => {
     const reqs = auditReqs(w);
     expect(reqs.length).toBeGreaterThanOrEqual(2);
     for (const r of reqs) {
-      expect(Object.keys(r).sort()).toEqual(['instruction', 'requestId', 'selectedPaths', 'sourceContext', 'taskType']);
+      expect(Object.keys(r).sort()).toEqual(['instruction', 'repoMap', 'requestId', 'selectedPaths', 'sourceContext', 'taskType']);
       expect(r.selectedPaths).toHaveLength(1);
       expect(r.sourceContext).toHaveLength(1);
       expect(r.requestId).toMatch(/^[A-Za-z0-9_-]{1,64}$/);

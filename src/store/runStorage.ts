@@ -1,4 +1,4 @@
-// @node: F14.11
+// @node: F14.11 (3B-2: a saved design item id must be `design:<a known template id>`)
 // The run bookmark (patchbay.run.v1): a tiny saved record of an unfinished crew run, so a refresh can be followed by "Resume run".
 // It holds ids and numbers only: a run id, the repository key, a few counters, the ids of the findings still to do, and the
 // fingerprint of the newest History entry. Never file text, a quote, a title, an explanation, a diff, a note, a key, the mode, or Autopilot.
@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { CREW_RUN_LIMITS } from '../config/crewRunLimits';
 import { WORK_LIMITS } from '../config/workLimits';
+import { isTemplateId } from '../config/knowledgeLimits';
 import { containsSecret } from '../engine/redact';
 import { AI_FOUND_SKILL_ID } from '../skillbook';
 import type { CrewRunState } from './crewRunState';
@@ -41,7 +42,9 @@ export const RunBookmarkSchema = z
     // A hint for the Run panel only (the offer says the tick is needed again). Resume run never starts a run from this flag (A14 review fix 4).
     codeConsent: z.boolean(),
   })
-  .refine((b) => (b.tail.applied === 0) === (b.tail.afterHash === null), 'tail count and hash disagree');
+  .refine((b) => (b.tail.applied === 0) === (b.tail.afterHash === null), 'tail count and hash disagree')
+  // 3B-2: the only item id that starts with `design:` is `design:<a known template id>`. Anything else makes the bookmark damaged.
+  .refine((b) => b.remaining.every((id) => !id.startsWith('design:') || isTemplateId(id.slice('design:'.length))), 'unknown design item');
 
 export type RunBookmark = z.infer<typeof RunBookmarkSchema>;
 

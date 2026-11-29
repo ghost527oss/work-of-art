@@ -1,4 +1,4 @@
-// @node: F14.10
+// @node: F14.10 (3B-2 F13.5: each chunk request carries a Repo Map built around that chunk's file, only with the code-lines consent)
 // The Deep Audit stage of the crew run (3B-3, design 6.2, R16): at most 12 windows of key files go to the AI, one request each, and
 // every finding is checked against the CURRENT practice copy before it is kept. It never proposes a patch and never changes a file or
 // the History: it only adds "Possible (AI)" findings to the in-memory list (`state.audit.aiFindings`).
@@ -13,6 +13,7 @@ import { containsSecret } from '../engine/redact';
 import { applyCorrections } from '../engine/understandingView';
 import { offlineFindings } from '../engine/scanView';
 import { setAiFindings } from '../store/auditSlice';
+import { repoMapBuilderFor } from './repoMapForState';
 import { addAiRequest, aiRequestRefusal, setAudit, type CrewAuditInfo, type CrewNoteKey, type CrewRunState } from '../store/crewRunState';
 import type { Store, StudioState } from '../store/useStudioStore';
 import type { AIRequest, AIResult, ApiError } from '../types/contracts';
@@ -57,6 +58,8 @@ export interface AuditStageCtx {
   alive(): boolean;
   /** The practice copy of a file. */
   contentOf(path: string): string | undefined;
+  /** The run's code-lines consent. The Repo Map is added only when this is true. Absent means false. */
+  codeConsent?: boolean;
   /** Sends one queue-owned request (the assistant's `send`). */
   send(input: SendInput): string | null;
   /** The shared wait helper. `counters.waits` is this window's own wait count; the helper adds one when it returns `retry`. */
@@ -148,6 +151,17 @@ function requestOnce(ctx: AuditStageCtx, request: AIRequest, path: string): Prom
 
 type ChunkEnd = 'done' | 'quota' | 'declined' | 'stop' | 'cap' | 'busy' | 'full';
 
+/** The Repo Map for one chunk's file (that file is the focus), or undefined when no scan exists or the map is empty. Never throws. */
+function mapFor(ctx: AuditStageCtx, path: string): string | undefined {
+  try {
+    const build = repoMapBuilderFor(ctx.store.getState(), ctx.contentOf);
+    const made = build ? build([path]) : null;
+    return made && made.text !== '' ? made.text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** One window: up to a few sends (rate limits only), then it is done. Never throws. */
 async function auditOne(ctx: AuditStageCtx, chunk: AuditChunk): Promise<ChunkEnd> {
   const counters = { waits: 0 };
@@ -162,7 +176,7 @@ async function auditOne(ctx: AuditStageCtx, chunk: AuditChunk): Promise<ChunkEnd
     if (state.ai.status === 'pending') return 'busy';
     const content = ctx.contentOf(chunk.path);
     // Windows cut by the daily limit run later, on the practice copy as it is then: a file that now holds a likely secret is still never sent.
-    const built = content === undefined || containsSecret(content) ? null : buildAuditRequest({ chunk, content, requestId: requestIdOf(ctx.newId()) });
+    const built = content === undefined || containsSecret(content) ? null : buildAuditRequest({ chunk, content, requestId: requestIdOf(ctx.newId()), repoMap: ctx.codeConsent === true ? mapFor(ctx, chunk.path) : undefined });
     if (!built || !built.ok) { addDone(ctx, {}); return 'done'; }
 
     crewUpdate(ctx, (c) => addAiRequest(c, 'audit'));

@@ -1235,3 +1235,87 @@ Deviations from the spec text (details in `PHASE_3B3_REPORT.md`):
 - **Independent review: nine fixes** (Review wording for visual and AI-found items, AI-found lifecycle and re-verify, exact target line in `decideKeep`, Resume consent, Stop during re-measure, Undo while paused, replaced vs declined notice, bookmark ids, secret files in the audit).
 - Worst case for the saved record: 120 diffs of 4,000 characters fit (realistic escaping); a fully escaped adversarial record is skipped with the Log note and the old record stays.
 - Unverified: real provider headers and quotas, real AI audit quality, the 20-change cap in a browser (needs 20+ findings), sleeping tabs on real devices, phones, non-Chromium browsers.
+
+## F13 — Knowledge Library, Repo Map, and Visual Templates
+> plan_id: `P3B2-LIBRARY-MAP` — Phase 3, step 3B-2; spec `.kiro/specs/13-knowledge-library-repo-map-templates/`; overall plan `PHASE_3B_IMPLEMENTATION_PLAN.md`. Status: spec updated 2026-11-29; batch "Go" for W1 to W8 given by the user the same day. Black-and-white wireframe, no animation, `AI_MODE=mock` stays the default, no new runtime dependency, no new storage key. (The stale "Planned, not yet specified" line under F11 is left as history; F13 is now specified and F14 is built.)
+
+Contract: PatchBay holds a starter set of 47 written fix recipes in language-split JSON packs (html, css, javascript, servers, python; project type, pattern, bug, fix; each locked to its file languages and gated by trigger rules; packs loaded lazily in the browser) that are looked up with 0 AI tokens, shown next to a finding, and added (at most 2) to AI requests (including Deep Audit, never `act`) by the server; builds a plain-text Repo Map (at most 3,000 characters: files, links between them, routes, function, class, and component names in JavaScript and Python; never source lines or values) from the practice copy and sends it only when the code-lines consent is on; and holds 10 visual templates as data (every colour pair passes the 4.5:1 contrast rule) that the crew run can apply, through the AI and the normal patch path, as one optional last "Design upgrade" item that the 3B-1 Visual Linter re-measures at 375, 768, and 1024 px and that is undone automatically if any kind of problem gets worse. The AI never chooses library or template text, never approves, and never changes the run mode. No library, map, template, AI, or file text is stored or logged.
+
+### F13.1 — Limits, contract fields, validators, cache key
+- Inputs: requirements R6.1, R6.6, R9.5, R10
+- Outputs: `knowledgeLimits.ts`; optional `repoMap` and `templateId` on `AIRequest`; validator rules; cache key parts only when present
+- Invariants: keys without the new fields are byte-identical to before; `repoMap` only for `explain`, `review_finding`, `suggest_change`, starts with `REPO MAP v1`, no secret, no `<data`; `templateId` only for `suggest_change` with one path and a known id; limits provisional in one file
+- Files: `src/config/knowledgeLimits.ts`, `src/types/contracts.ts`, `src/engine/aiValidate.ts`, `src/engine/aiCache.ts`, `src/engine/aiAssistant.ts`, `tests/knowledgeLimits.test.ts`, `tests/contracts.test.ts`, `tests/aiContracts.test.ts`, `tests/aiValidate.test.ts`, `tests/aiCache.test.ts`, `tests/aiStatic.test.ts`
+- Depends on: F11.1, F14.3
+- verify: `npm run typecheck && npx vitest run tests/knowledgeLimits.test.ts tests/contracts.test.ts tests/aiContracts.test.ts tests/aiValidate.test.ts tests/aiCache.test.ts tests/aiStatic.test.ts`
+
+### F13.2 — The Knowledge Library: JSON packs, schema, language lock, triggers, lazy loading, validation, lookup
+- Inputs: requirements R1, R2
+- Outputs: five JSON packs with 47 starter entries (Python pack of 14); strict schema with `languages` (the lock) and `triggers`; `renderEntry` (at most 600 characters); `loadPacks` and `packsForPaths` (lazy, client); `libraryServer` (all packs, server); `pickEntries`; the validation test that checks every pack file found in the folder
+- Invariants: unique ids across packs; no duplicates; every skill id exists; pack and lock consistency; at most 2 picked, deterministic, score order skill tie then patterns then keywords; patterns are literal text; fail closed with no path; no `<data`, no secret-looking text; plain English; no network, no clock, no randomness; a pack for an absent language is never loaded
+- Files: `src/skillbook/library/librarySchema.ts`, `libraryPacks.ts`, `loadPacks.ts`, `libraryServer.ts`, `renderEntry.ts`, `libraryLookup.ts`, `index.ts`, `packs/*.json`, `packs/index.ts`, `src/hooks/useLibraryPacks.ts`, `src/skillbook/index.ts`, `tests/libraryValidation.test.ts`, `tests/libraryStarter.test.ts`, `tests/libraryLock.test.ts`, `tests/libraryLoad.test.ts`, `tests/libraryLookup.test.ts`, `tests/helpers/knowledgeFixtures.ts`
+- Depends on: F13.1, F9.1, F6.1
+- verify: `npm run typecheck && npx vitest run tests/libraryValidation.test.ts tests/libraryStarter.test.ts tests/libraryLock.test.ts tests/libraryLoad.test.ts tests/libraryLookup.test.ts tests/scanSkills.test.ts tests/lessons.test.ts`
+
+### F13.3 — Library in AI requests and the "Known recipe (no AI)" fold
+- Inputs: requirements R3, R4
+- Outputs: `LIBRARY` data block for `explain`, `review_finding`, `suggest_change`, `audit`; one rule sentence; new cut order; `LibraryRecipe` fold in the finding detail
+- Invariants: the server reads recipes from its own data; the browser sends none; none for `act`; an audit request gets recipes only through its own code window; `neutral()` applied; mock answers unchanged; the fold sends no request and shows only for a tied skill
+- Files: `src/engine/live/liveAssistant.ts`, `src/engine/live/promptBuilder.ts`, `src/components/LibraryRecipe.tsx`, `src/components/FindingDetail.tsx`, `tests/libraryPrompt.test.ts`, `tests/libraryRecipeUi.test.tsx`, `tests/promptBuilder.test.ts`, `tests/liveAssistant.test.ts`, `tests/mockAssistant.test.ts`
+- Depends on: F13.2, F11.2, F11.4
+- verify: `npm run typecheck && npx vitest run tests/libraryPrompt.test.ts tests/libraryRecipeUi.test.tsx tests/promptBuilder.test.ts tests/liveAssistant.test.ts tests/mockAssistant.test.ts tests/aiInjection.test.ts tests/aiStatic.test.ts`
+
+### F13.4 — Name reader and Repo Map builder
+- Inputs: requirement R5
+- Outputs: `readNames` (JavaScript family, Python top-level `def` and `class`, HTML, CSS); `buildRepoMap` (at most 40 files and 3,000 characters; focus files and neighbours first; `... and N more files`)
+- Invariants: pure, linear, deterministic; names from masked code only; at most 8 names; paths, route addresses, and identifiers only; secret-looking names dropped; unread files marked; Python lists top-level names only; never stored
+- Files: `src/engine/repoMap/readNames.ts`, `buildRepoMap.ts`, `index.ts`, `tests/readNames.test.ts`, `tests/repoMap.test.ts`, `tests/repoMapSamples.test.ts`, `tests/knowledgeHostile.test.ts`, `tests/helpers/knowledgeFixtures.ts`
+- Depends on: F13.1, F5.2, F5.5
+- verify: `npm run typecheck && npx vitest run tests/readNames.test.ts tests/repoMap.test.ts tests/repoMapSamples.test.ts tests/knowledgeHostile.test.ts tests/connectionMap.test.ts`
+
+### F13.5 — Repo Map in AI requests
+- Inputs: requirement R6
+- Outputs: lazy map builder in the context engine; `REPO MAP` data block; line-wise cut; user-facing notes
+- Invariants: built only with the code-lines consent (a Deep Audit chunk request gets a map with its file as focus); from the practice copy; never for `act`; not built without a scan; cut by whole lines from the end, keeping the first line and focus lines; `neutral()` applied; the crew AI stage gets it through the same send path
+- Files: `src/engine/contextEngine.ts`, `src/hooks/useAssistant.ts`, `src/engine/live/promptBuilder.ts`, `src/engine/aiAssistant.ts`, `src/engine/audit/auditRequest.ts`, `src/hooks/crewAuditStage.ts`, `src/hooks/useCrewRun.ts`, `tests/repoMapPrompt.test.ts`, `tests/contextEngine.test.ts`, `tests/promptBuilder.test.ts`, `tests/useAssistant.test.ts`, `tests/auditRequest.test.ts`, `tests/crewAudit.test.ts`
+- Depends on: F13.1, F13.4, F11.6
+- verify: `npm run typecheck && npx vitest run tests/repoMapPrompt.test.ts tests/contextEngine.test.ts tests/promptBuilder.test.ts tests/useAssistant.test.ts tests/crewAiStage.test.ts tests/auditRequest.test.ts tests/crewAudit.test.ts tests/aiPrivacy.test.ts`
+
+### F13.6 — The 10 templates: schema, data, CSS builder, contrast
+- Inputs: requirements R7, R8
+- Outputs: 10 templates (5 modern, 5 classic); fixed system font table; `templateCss` (at most 1,800 characters and 30 lines)
+- Invariants: strict schema; every contrast pair passes with the real `contrastRatio` (text 4.5, muted 4.5, onPrimary 4.5, text on both gradient ends and their average 4.5, primary and accent on bg 3, button height at least 44); the CSS contains no quote, backslash, angle bracket, `url(`, `@import`, or `expression(`; no template value reaches PatchBay's own CSS; no downloaded font
+- Files: `src/skillbook/templates/templateSchema.ts`, `templates.ts`, `fonts.ts`, `templateCss.ts`, `index.ts`, `tests/templateData.test.ts`, `tests/templateContrast.test.ts`, `tests/templateCss.test.ts`
+- Depends on: F13.1, F12.10 (`colors.ts`)
+- verify: `npm run typecheck && npx vitest run tests/templateData.test.ts tests/templateContrast.test.ts tests/templateCss.test.ts tests/colors.test.ts tests/cssCheck.test.ts`
+
+### F13.7 — Design upgrade item in the crew run
+- Inputs: requirement R9, design 6
+- Outputs: `designTarget`; skill `scan.frontend.design-upgrade` and one lesson card; origin `design` and one extra last AI item; a second request path with `templateId`; `TEMPLATE` data block; keep-or-undo rule for a design item; bookmark id rule; select in the Run panel
+- Invariants: last in the queue; counts toward the 15 AI items and 35 requests and is cut first; skipped in mock and without consent; Review waits for Approve; Autopilot keeps it only if no problem kind is higher at any of the three widths and the re-scan is clean; unmeasurable is never auto-kept; the 3-try cap holds and a rate limit is not a try; Undo this run removes it; one file only; the server (not the browser) supplies template text; hex colours shown as text only
+- Files: `src/engine/designTarget.ts`, `src/skillbook/scanSkills.ts`, `src/skillbook/playbook.ts`, `src/engine/crewQueue.ts`, `src/hooks/crewAiStage.ts`, `src/engine/runVerify.ts`, `src/hooks/useCrewRun.ts`, `src/store/crewRunState.ts`, `src/store/runStorage.ts`, `src/engine/live/promptBuilder.ts`, `src/engine/live/liveAssistant.ts`, `src/hooks/useAssistant.ts`, `src/components/DesignUpgradePick.tsx`, `src/components/CrewRunPanel.tsx`, `src/styles.css`, `tests/designTarget.test.ts`, `tests/designQueue.test.ts`, `tests/designRun.test.ts`, `tests/crewQueue.test.ts`, `tests/runVerify.test.ts`, `tests/runStorage.test.ts`, `tests/scanSkills.test.ts`, `tests/lessons.test.ts`, `tests/crewRunUi.test.tsx`
+- Depends on: F13.3, F13.5, F13.6, F14.5, F14.7, F14.9, F14.11
+- verify: `npm run typecheck && npx vitest run tests/designTarget.test.ts tests/designQueue.test.ts tests/designRun.test.ts tests/crewQueue.test.ts tests/runVerify.test.ts tests/runStorage.test.ts tests/crewRunUi.test.tsx tests/crewRun.test.ts tests/crewAiStage.test.ts tests/runUndo.test.ts tests/scanSkills.test.ts tests/lessons.test.ts`
+
+### F13.8 — Privacy, static, hostile, and exit-gate tests; mutation checks; browser run; review; docs
+- Inputs: requirements R11, R12, R13, section 5
+- Outputs: sentinel privacy tests; static tests (no new storage key, no new dependency, no network call, live engine out of the browser bundle, no template value in PatchBay CSS); hostile-input tests; `phase3b2Gate.test.ts`; about 41 mutation checks; real-browser run; independent review; README section; "F13 as built"; `PHASE_3B2_REPORT.md`
+- Invariants: no weakened assertion; every mutant killed or the redundant code removed; unverified items named in the report
+- Files: `tests/knowledgePrivacy.test.ts`, `tests/knowledgeStatic.test.ts`, `tests/knowledgeHostile.test.ts`, `tests/phase3b2Gate.test.ts`, `tests/helpers/knowledgeFixtures.ts`, `README.md`, `traceability/PLAN.md`, `PHASE_3B2_REPORT.md` (review fixes may touch any file in scope of F13.1 to F13.7)
+- Depends on: F13.1 to F13.7
+- verify: `npm run typecheck && npx vitest run && npm run build && npm audit`
+
+### F13 gate
+- verify: `npm run typecheck && npx vitest run && npm run build && npm audit`
+- 3B-2 gate (requirements section 5): all earlier tests pass again; schema and contrast tests pass; library entries reach only the right requests; the map is capped, deterministic, consent-gated and holds no source lines or values; the design item is last, measured, kept only when nothing gets worse, and removed by Undo this run; privacy and static tests pass
+- manual gate (Unverified until run): the headless-browser run (design 10), the about 41 mutation checks (design 11), and the independent review; real AI answer quality with recipes, maps, and templates, real provider limits, and phones are **Unverified**
+
+### F13 as built (3B-2)
+Deviations from the spec text (details in `PHASE_3B2_REPORT.md`):
+- **F13.2:** `projectType` and `pattern` are plain words (no code change for a new one); 47 starter recipes (the spec said 28 first, then 40 to 50 after the 2026-11-29 update); pack and lock rules in one table (`libraryPacks.ts`). `pickEntries` also takes `windows` (each code window carries its own path) so the lock applies per file (review fix 6).
+- **F13.3:** `libraryPicker.ts` (live engine only) chooses recipes; `libraryServer.ts` holds the static imports. For `audit` only the code window triggers a recipe.
+- **F13.5:** the audit cut order differs from other tasks (outline, then recipes, then the window), because a full window, a full outline, and two recipes are about 100 characters over the 12,000-character prompt cap. `repoMapBuilderFor` remembers up to 16 maps per project state (review fix 8).
+- **F13.6:** template CSS styles links, buttons, and form fields only when they have no `class` (found in the real-browser run: a classed white button plus the template's white text made a contrast problem and Autopilot undid it). The gradient is on `header:not([class])` (there is no `.pb-hero` class).
+- **F13.7:** the Design upgrade is a normal queue item (`design:<template id>`, origin `measured`, skill `scan.frontend.design-upgrade`, not in the scan skill list) with a stand-in finding built from the item and the current practice copy; `findCrewFinding` makes it. `designPatch.ts` refuses any template patch that changes more than style (review fix 1). `decideKeep` also compares measured sizes for a Design upgrade (review fix 2). Vendor stylesheets are never the target (review fix 3). The queue row says "Design upgrade" instead of "AI fix / Measured". The F14-only files carry the 3B-2 note inside their F14 tag (parenthetical) so the 3B-3 static tests that count F14-only files still hold.
+- **F13.8:** 72 mutation rows (4 of them combined, where two redundant layers are removed together) all killed on the final code; 70 browser checks in headless Chromium (live 65, mock 5), all passed.
+- Known limits: real AI answer quality with recipes, maps, and templates is Unverified (fakes only); the map's names come from a pattern scan, not a parser; a template cannot fix colours set by classes you wrote.

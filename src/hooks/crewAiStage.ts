@@ -1,4 +1,4 @@
-// @node: F14.9
+// @node: F14.9 (3B-2 F13.7: a Design upgrade item sends its fixed instruction and a template id; the server adds the template text)
 // The AI stage of the crew run (3B-3, design 6.5, R7): one single-file AI fix per item, for static findings, visual findings, and
 // AI-found bugs. It is a StageHandler: the run controller calls it with a StageContext and it returns the item's outcome.
 // What it does for one item: re-check the start conditions, then up to 3 tries in all for the finding (earlier AI Chat tries count):
@@ -14,6 +14,7 @@ import { reverifyAiFinding } from '../engine/audit/auditVerify';
 import { checkAIProposal } from '../engine/aiProposal';
 import { GUIDED_REASONS, originOf, type AiEligibility, type CrewItem } from '../engine/crewQueue';
 import type { Finding } from '../engine/scanFindingTypes';
+import { DESIGN_INSTRUCTION, isDesignFinding, templateIdOfDesignItem } from '../engine/designTarget';
 import { practiceContent } from '../engine/practiceScript';
 import { visualMeasuredLine } from '../engine/visualMeasured';
 import { AI_FOUND_SKILL_ID, scanSkillById } from '../skillbook';
@@ -76,7 +77,8 @@ export function cleanTitle(raw: string | undefined): string {
 }
 
 /** The instruction for a finding: the fixed sentence, plus (AI-found bugs only) the verified line and the cleaned AI title. */
-export function instructionFor(f: Pick<Finding, 'origin' | 'measure' | 'skillId' | 'firstLine' | 'aiTitle'>): string {
+export function instructionFor(f: Pick<Finding, 'id' | 'origin' | 'measure' | 'skillId' | 'firstLine' | 'aiTitle'>): string {
+  if (isDesignFinding(f)) return DESIGN_INSTRUCTION;
   if (originOf(f) !== 'ai') return AI_FIX_INSTRUCTION;
   const title = cleanTitle(f.aiTitle);
   return title ? `${AI_FIX_INSTRUCTION} A possible bug was reported on line ${f.firstLine}: ${title}.` : `${AI_FIX_INSTRUCTION} A possible bug was reported on line ${f.firstLine}.`;
@@ -126,6 +128,8 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
       if (!snapshot) return finish({ kind: 'unsent' });
       const visual = originOf(f) === 'measured';
       const measured = visual ? visualMeasuredLine(f) : null;
+      // 3B-2: a Design upgrade names its template by id only. The server looks the template up; the browser never sends its text.
+      const templateId = isDesignFinding(f) ? templateIdOfDesignItem(f.id) : null;
       const skillOk = f.skillId !== AI_FOUND_SKILL_ID && scanSkillById(f.skillId) !== undefined;
       const judge = (result: AIResult, request: AIRequest): AiAttempt => {
         const check = checkAIProposal(ctx.store.getState(), request, result, { findingId: f.id, newId: ctx.newId, queueOwned: true });
@@ -142,6 +146,7 @@ export function createAiStageHandler(deps: AiStageDeps): StageHandler {
           finding: { path: f.path, firstLine: f.firstLine, ...(skillOk ? { skillId: f.skillId } : {}) },
           findingId: f.id,
           ...(measured !== null ? { measured } : {}),
+          ...(templateId !== null ? { templateId } : {}),
           bypassCache: true,
           queueOwned: true,
           onResult: (result, request) => finish(judge(result, request)),

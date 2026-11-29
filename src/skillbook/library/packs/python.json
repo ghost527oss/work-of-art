@@ -1,0 +1,433 @@
+{
+  "pack": "python",
+  "version": 1,
+  "entries": [
+    {
+      "id": "lib.python-app.syntax-and-indentation.missing-colon",
+      "projectType": "python-app",
+      "pattern": "syntax-and-indentation",
+      "bug": "missing-colon",
+      "level": "basic",
+      "title": "A missing colon",
+      "signs": "SyntaxError: expected ':' or invalid syntax at the end of an if, for, def, or class line.",
+      "fix": "Put a colon at the end of the line that starts a block: if x > 3 becomes if x > 3:. The same goes for else, elif, for, while, def, class, and try.",
+      "check": "Run the file. The SyntaxError is gone.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "colon"
+        ],
+        "patterns": [
+          "SyntaxError",
+          "expected ':'"
+        ]
+      },
+      "keywords": [
+        "colon",
+        "syntax",
+        "block"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.syntax-and-indentation.indentation-error",
+      "projectType": "python-app",
+      "pattern": "syntax-and-indentation",
+      "bug": "indentation-error",
+      "level": "basic",
+      "title": "The lines are not lined up",
+      "signs": "IndentationError: unexpected indent, or expected an indented block.",
+      "fix": "Indent the body of every block by the same 4 spaces, and keep the lines of one block at the same level. An empty block needs the word pass.",
+      "check": "Run the file. There is no IndentationError.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "indentation",
+          "indent"
+        ],
+        "patterns": [
+          "IndentationError",
+          "unexpected indent",
+          "expected an indented block"
+        ]
+      },
+      "keywords": [
+        "indent",
+        "spaces",
+        "block"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.syntax-and-indentation.tabs-and-spaces-mixed",
+      "projectType": "python-app",
+      "pattern": "syntax-and-indentation",
+      "bug": "tabs-and-spaces-mixed",
+      "level": "basic",
+      "title": "Tabs and spaces mixed",
+      "signs": "TabError: inconsistent use of tabs and spaces in indentation.",
+      "fix": "Use spaces only. Set your editor to put 4 spaces when you press Tab, then re-indent the lines the error points to.",
+      "check": "Run the file. There is no TabError.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [],
+        "patterns": [
+          "TabError",
+          "inconsistent use of tabs"
+        ]
+      },
+      "keywords": [
+        "tab",
+        "spaces",
+        "indent"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.imports-and-types.module-not-found",
+      "projectType": "python-app",
+      "pattern": "imports-and-types",
+      "bug": "module-not-found",
+      "level": "basic",
+      "title": "A module that cannot be found",
+      "signs": "ModuleNotFoundError: No module named 'x'.",
+      "fix": "Install it in the same environment that runs the code: pip install x. For your own file, check the file name and folder, and run from the project root.",
+      "check": "Run the import in the same terminal. It works.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [],
+        "patterns": [
+          "ModuleNotFoundError",
+          "No module named"
+        ]
+      },
+      "keywords": [
+        "import",
+        "module",
+        "pip",
+        "install"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.imports-and-types.circular-import",
+      "projectType": "python-app",
+      "pattern": "imports-and-types",
+      "bug": "circular-import",
+      "level": "intermediate",
+      "title": "Two files that import each other",
+      "signs": "ImportError: cannot import name ... (most likely due to a circular import).",
+      "fix": "Move the shared part into a third file that both import, or import inside the function that needs it: def f(): from b import g.",
+      "check": "Start the app. The ImportError is gone.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [],
+        "patterns": [
+          "circular import",
+          "partially initialized module"
+        ]
+      },
+      "keywords": [
+        "import",
+        "circular",
+        "module"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.imports-and-types.str-int-concat",
+      "projectType": "python-app",
+      "pattern": "imports-and-types",
+      "bug": "str-int-concat",
+      "level": "basic",
+      "title": "Adding text and a number",
+      "signs": "TypeError: can only concatenate str (not 'int') to str.",
+      "fix": "Convert one side: 'Total: ' + str(count), or use an f-string: f'Total: {count}'. input() always gives text, so wrap it in int() for maths.",
+      "check": "Run the line. It prints the text with the number.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [],
+        "patterns": [
+          "can only concatenate str",
+          "unsupported operand type"
+        ]
+      },
+      "keywords": [
+        "type",
+        "str",
+        "int",
+        "concat"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.imports-and-types.none-attribute",
+      "projectType": "python-app",
+      "pattern": "imports-and-types",
+      "bug": "none-attribute",
+      "level": "basic",
+      "title": "A value that is None",
+      "signs": "AttributeError: 'NoneType' object has no attribute 'x'. A function returned nothing, or a search found nothing.",
+      "fix": "Check the value before using it: if result is None: handle it. Also check that the function has a return line on every path.",
+      "check": "Run it with data that finds nothing. It copes without an error.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "none",
+          "nonetype"
+        ],
+        "patterns": [
+          "'NoneType' object"
+        ]
+      },
+      "keywords": [
+        "none",
+        "attribute",
+        "return"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.imports-and-types.keyerror-on-dict",
+      "projectType": "python-app",
+      "pattern": "imports-and-types",
+      "bug": "keyerror-on-dict",
+      "level": "basic",
+      "title": "A dictionary key that is not there",
+      "signs": "KeyError: 'name'.",
+      "fix": "Use .get with a default, or check first: value = data.get('name', '') or if 'name' in data:. Check the spelling of the key too.",
+      "check": "Run with a dict that lacks the key. There is no KeyError.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "keyerror"
+        ],
+        "patterns": [
+          "KeyError"
+        ]
+      },
+      "keywords": [
+        "keyerror",
+        "dict",
+        "key"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.imports-and-types.mutable-default-argument",
+      "projectType": "python-app",
+      "pattern": "imports-and-types",
+      "bug": "mutable-default-argument",
+      "level": "intermediate",
+      "title": "A list used as a default value",
+      "signs": "A def has a default like items=[], and the list keeps growing between calls.",
+      "fix": "Use None and make the list inside: def add(x, items=None): items = [] if items is None else items; items.append(x); return items",
+      "check": "Call the function twice. The second call starts with an empty list.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [],
+        "patterns": [
+          "=[])",
+          "={})",
+          "=[],",
+          "={},"
+        ]
+      },
+      "keywords": [
+        "default",
+        "list",
+        "argument",
+        "mutable"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.web-framework.flask-debug-in-production",
+      "projectType": "python-app",
+      "pattern": "web-framework",
+      "bug": "flask-debug-in-production",
+      "level": "basic",
+      "title": "Flask debug mode left on",
+      "signs": "app.run(debug=True) is in code that is deployed. The debugger lets visitors run code.",
+      "fix": "Never run debug on a public server: app.run(debug=os.environ.get('FLASK_DEBUG') == '1'), and use a real server such as gunicorn in production.",
+      "check": "On the deployed site an error shows a plain page, not a stack.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "debug"
+        ],
+        "patterns": [
+          "debug=True",
+          "app.run("
+        ]
+      },
+      "keywords": [
+        "flask",
+        "debug",
+        "production"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.web-framework.flask-view-returns-nothing",
+      "projectType": "python-app",
+      "pattern": "web-framework",
+      "bug": "flask-view-returns-nothing",
+      "level": "basic",
+      "title": "A Flask view that returns nothing",
+      "signs": "TypeError: The view function did not return a valid response. Often one path has no return.",
+      "fix": "Make every path end in a return: return jsonify(items), 200 or return render_template('page.html'). Check the if and else branches.",
+      "check": "Visit each path. Each gives a page or JSON.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "flask",
+          "view"
+        ],
+        "patterns": [
+          "@app.route(",
+          "did not return a valid response"
+        ]
+      },
+      "keywords": [
+        "flask",
+        "view",
+        "return"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.web-framework.fastapi-body-needs-model",
+      "projectType": "python-app",
+      "pattern": "web-framework",
+      "bug": "fastapi-body-needs-model",
+      "level": "intermediate",
+      "title": "FastAPI answers 422 for a body",
+      "signs": "422 Unprocessable Entity when you post JSON. The function does not describe the body.",
+      "fix": "Describe the body with a model: class Item(BaseModel): name: str. Then def create(item: Item):. Send JSON with the same field names.",
+      "check": "Post the JSON. You get 200 and the fields arrive in item.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "unprocessable"
+        ],
+        "patterns": [
+          "@app.post(",
+          "422",
+          "Unprocessable"
+        ]
+      },
+      "keywords": [
+        "fastapi",
+        "422",
+        "model",
+        "body"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.web-framework.fastapi-blocking-call-in-async",
+      "projectType": "python-app",
+      "pattern": "web-framework",
+      "bug": "fastapi-blocking-call-in-async",
+      "level": "intermediate",
+      "title": "A slow call inside async def",
+      "signs": "One slow request freezes the others. An async function calls time.sleep or requests.",
+      "fix": "Use await asyncio.sleep(1) and an async client such as httpx.AsyncClient. Or make the function a plain def so FastAPI runs it in a thread.",
+      "check": "Open two requests at once. Neither waits for the other.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [],
+        "keywords": [
+          "fastapi",
+          "async",
+          "blocking"
+        ],
+        "patterns": [
+          "async def",
+          "time.sleep(",
+          "requests.get("
+        ]
+      },
+      "keywords": [
+        "async",
+        "blocking",
+        "fastapi"
+      ],
+      "related": []
+    },
+    {
+      "id": "lib.python-app.secrets-and-input.python-sql-format-string",
+      "projectType": "python-app",
+      "pattern": "secrets-and-input",
+      "bug": "python-sql-format-string",
+      "level": "intermediate",
+      "title": "A query built with an f-string",
+      "signs": "cur.execute(f'... {user_input}') or % formatting puts user text inside the query.",
+      "fix": "Pass values apart: cur.execute('SELECT * FROM users WHERE id = %s', (user_id,)). Use ? for sqlite3.",
+      "check": "Send a value with a quote. The query still works.",
+      "languages": [
+        "python"
+      ],
+      "triggers": {
+        "skillIds": [
+          "scan.backend.sql-concat"
+        ],
+        "keywords": [],
+        "patterns": [
+          "execute(f\"",
+          "execute(f'",
+          "execute(\"%",
+          ".format("
+        ]
+      },
+      "keywords": [
+        "sql",
+        "query",
+        "python",
+        "placeholder"
+      ],
+      "related": []
+    }
+  ]
+}

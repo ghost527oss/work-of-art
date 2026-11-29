@@ -1,3 +1,4 @@
+// @node: F13.7 (findCrewFinding builds the Design upgrade item's stand-in finding)
 // @node: F4.5
 // @node: F6.7 (crew runs: start crew, crew steps, re-check after changes)
 // @node: F8.5 (applyUserEdit)
@@ -13,6 +14,7 @@
 // text, file content, secrets, or diff bodies.
 import { ACTIONS, HELP_LINES, PANEL_WORDS, type ActionName, type CommandArg } from '../engine/commands';
 import { buildCrewScript, narrate } from '../engine/crewScript';
+import { designFinding, templateIdOfDesignItem } from '../engine/designTarget';
 import { buildFixProposal } from '../engine/scanFix';
 import type { Finding } from '../engine/scanFindingTypes';
 import { rescanPaths, scanFile } from '../engine/scanProject';
@@ -165,6 +167,9 @@ export function crewProposalFor(state: StudioState, finding: Finding, content?: 
 
 /** The live finding for a frozen queue item: same id, else the same skill, path, and line (ids can shift after a fix). */
 export function findCrewFinding(state: StudioState, item: { id: string; skillId: string; path: string; line: number }): Finding | undefined {
+  // 3B-2: the Design upgrade item is not found by a scan; its stand-in finding is built from the item and the CURRENT practice copy.
+  const templateId = templateIdOfDesignItem(item.id);
+  if (templateId !== null) return state.snapshot ? designFinding(templateId, item.path, practiceContent(state.snapshot, state.work.applied, item.path)) : undefined;
   const findings = mergedFindings(state);
   return findings.find((f) => f.id === item.id) ?? findings.find((f) => f.skillId === item.skillId && f.path === item.path && f.firstLine === item.line);
 }

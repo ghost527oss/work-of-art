@@ -1,9 +1,10 @@
-// @node: F14.7
+// @node: F14.7 (3B-2 F13.7: a Design upgrade is also undone when an existing problem got bigger: measured values, not only keys)
 // The keep-or-undo decision after a change made by the crew run (3B-3, R8). Pure and deterministic: no store, no DOM, no clock,
 // no network, and it never changes what it is given. Every `text` comes from a fixed table plus a skill title from the
 // skill-book or a width in pixels. No file text, quote, key, or AI text can enter it.
 // The words are "no longer found" and "still found". PatchBay never says "fixed" or "valid".
 import { scanSkillById } from '../skillbook';
+import { DESIGN_SKILL_ID } from '../skillbook/scanSkills';
 import { problemKey } from '../preview/recipes';
 import { ONE_AT_A_TIME_SKILLS } from './checks/syntaxFix';
 import type { Finding } from './scanFindingTypes';
@@ -20,6 +21,8 @@ export const KEEP_TEXT = {
   newLayoutUnknown: 'a new layout problem appeared',
   timeout: 'could not be re-checked in time',
   review: 'review required',
+  grewLayout: 'a layout problem got worse at {w} px',
+  grewLayoutUnknown: 'a layout problem got worse',
 } as const;
 
 /** The only part of a finding the decision reads. A full `Finding` fits. */
@@ -38,6 +41,8 @@ export interface KeepItem {
 export interface KeepSide {
   /** The findings of the changed file (the offline scan), read by skill and line. */
   readonly findingsInFile: readonly FileFinding[];
+  /** The measured size of each problem (`visualValuesOf`), read only for a Design upgrade. Null or absent: not known. */
+  readonly visualValues?: ReadonlyMap<string, number> | null;
   /** The problem keys of the measured layout (see `visualKeysOf`), or null when it was not measured. */
   readonly visualKeys: ReadonlySet<string> | null;
 }
@@ -75,6 +80,26 @@ export function visualKeysOf(findings: readonly Pick<Finding, 'skillId' | 'path'
   }
   return keys;
 }
+
+/** The measured size of each problem, by the same keys as `visualKeysOf` (a problem measured at several widths has one value per key). */
+export function visualValuesOf(findings: readonly Pick<Finding, 'skillId' | 'path' | 'firstLine' | 'measure' | 'extra'>[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const f of findings) {
+    const v = f.measure?.value;
+    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+    const base = problemKey(f);
+    const m = WIDTHS_IN_EXTRA.exec(f.extra ?? '');
+    const widths = m ? m[1]!.split(', ').map(Number).filter((w) => Number.isInteger(w) && w > 0) : [];
+    for (const key of widths.length === 0 ? [base] : widths.map((w) => `${base}@${w}`)) {
+      const old = out.get(key);
+      out.set(key, old === undefined ? v : Math.max(old, v));
+    }
+  }
+  return out;
+}
+
+/** For these kinds a SMALLER number is worse (a small tap target, small text, low contrast). For every other kind a bigger number is worse. */
+const SMALLER_IS_WORSE = new Set(['tap-target', 'text-small', 'contrast']);
 
 interface KeyParts { base: string; width: number | undefined; path: string; line: number; head: string; kind: string }
 
@@ -184,6 +209,22 @@ function shiftKey(key: string, diff: string, changedPath: string): string {
   return `${p.head}|${next}|${p.kind}${p.width === undefined ? '' : `@${p.width}`}`;
 }
 
+/** The first key (smallest width) whose measured size got worse, or undefined. Keys are matched after the line shift of the changed file. */
+function biggerProblem(before: ReadonlyMap<string, number>, after: ReadonlyMap<string, number>, diff: string, changedPath: string): { width: number | undefined } | undefined {
+  const shifted = new Map<string, number>();
+  for (const [k, v] of before) shifted.set(shiftKey(k, diff, changedPath), v);
+  const worse: Array<{ key: string; width: number | undefined }> = [];
+  for (const [k, v] of after) {
+    const b = shifted.get(k);
+    if (b === undefined) continue;
+    const kind = splitKey(k)?.kind ?? '';
+    const isWorse = SMALLER_IS_WORSE.has(kind) ? v < b - 1e-9 : v > b + 1e-9;
+    if (isWorse) worse.push({ key: k, width: splitKey(k)?.width });
+  }
+  worse.sort((x, y) => (x.width ?? 0) - (y.width ?? 0) || (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+  return worse[0] ? { width: worse[0].width } : undefined;
+}
+
 /** What is new in `after` compared with `before`, as the first (smallest) key and whether the same problem only spread to another width. */
 function firstNewKey(before: ReadonlySet<string>, after: ReadonlySet<string>): { width: number | undefined; worse: boolean } | undefined {
   const beforeBases = new Set([...before].map((k) => splitKey(k)?.base ?? k));
@@ -223,6 +264,11 @@ export function decideKeep(input: KeepInput): KeepDecision {
     if ([...after.visualKeys!].some((k) => isVisualTarget(k, item, targetKey, shiftedLine))) return decision(false, 'still_found', KEEP_TEXT.still);
     const fresh = firstNewKey(shiftedBefore, after.visualKeys!);
     if (fresh) return decision(false, fresh.worse ? 'worse_width' : 'new_layout', withWidth(fresh.width));
+    // A Design upgrade has no problem of its own, so it is also judged by SIZE: a problem that was already there must not get bigger.
+    if (item.skillId === DESIGN_SKILL_ID && before.visualValues && after.visualValues) {
+      const grew = biggerProblem(before.visualValues, after.visualValues, diff, changedPath);
+      if (grew) return decision(false, 'worse_width', grew.width === undefined ? KEEP_TEXT.grewLayoutUnknown : KEEP_TEXT.grewLayout.replace('{w}', String(grew.width)));
+    }
     // A change to the page text can also add an offline finding. Never leave one behind.
     const raised = raisedSkill(before.findingsInFile, after.findingsInFile);
     if (raised !== undefined) return decision(false, 'new_problem', withSkill(raised));

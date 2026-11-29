@@ -1,5 +1,6 @@
 // @node: F2.5
 // @node: F11.8 (Phase 3A: buildLiveRequest uses the Context Engine)
+// @node: F13.1 (buildLiveRequest carries an optional `templateId`)
 // @node: F14.3 (buildLiveRequest carries an optional `measured` line)
 // @node: F14.2 (AssistantError carries retryAfterSeconds and limit)
 // Client-side AI assistant service. All calls to /api/assistant come from here.
@@ -17,7 +18,7 @@ import {
   type RepoSnapshot,
 } from '../types/contracts';
 import { validateAIRequest, validateAIResult } from './aiValidate';
-import { buildContext, type FocusFinding } from './contextEngine';
+import { buildContext, type ContextInput, type FocusFinding } from './contextEngine';
 import type { Edge } from './understandTypes';
 import { redact } from './redact';
 
@@ -150,6 +151,10 @@ export interface BuildLiveRequestOptions extends BuildAIRequestOptions {
   contentOf?: ((path: string) => string | undefined) | undefined;
   /** 3B-3: a short measured-numbers line for a visual finding (suggest_change only). Redacted; checked again by `validateAIRequest`. */
   measured?: string | undefined;
+  /** 3B-2: a fixed template id for a Design upgrade request (suggest_change, one path). */
+  templateId?: string | undefined;
+  /** 3B-2: a lazy Repo Map builder, or null when no project scan exists. Used only with the code-lines consent; never for `act`. */
+  repoMap?: ContextInput['repoMap'];
 }
 
 export type LiveBuildResult = { ok: true; request: AIRequest; notes: string[] } | { ok: false; message: string };
@@ -177,6 +182,7 @@ export function buildLiveRequest(
     edges: options.taskType === 'act' ? undefined : options.edges,
     contentOf: options.contentOf,
     measured: options.measured,
+    repoMap: options.taskType === 'act' ? undefined : options.repoMap,
   });
   if (!built.ok) return { ok: false, message: built.message };
   const c = built.context;
@@ -189,6 +195,8 @@ export function buildLiveRequest(
     ...(c.skillId !== undefined ? { skillId: c.skillId } : {}),
     ...(c.connections !== undefined ? { connections: c.connections } : {}),
     ...(c.measured !== undefined ? { measured: c.measured } : {}),
+    ...(c.repoMap !== undefined ? { repoMap: c.repoMap } : {}),
+    ...(options.templateId !== undefined ? { templateId: options.templateId } : {}),
   };
   const v = validateAIRequest(req);
   if (!v.ok) return { ok: false, message: v.message };

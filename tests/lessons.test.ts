@@ -17,7 +17,8 @@ describe('the playbook', () => {
     expect(PLAYBOOK.cards.filter((c) => c.kind === 'concept').map((c) => c.id)).toEqual(concepts);
     expect(cardById('lesson.sorting.unsure')?.kind).toBe('sorting');
     expect(cardsForSkill('scan.ai.possible-bug').map((c) => c.id)).toEqual(['lesson.scan.ai.possible-bug']);
-    expect(PLAYBOOK.cards).toHaveLength(43);
+    expect(cardsForSkill('scan.frontend.design-upgrade').map((c) => c.id)).toEqual(['lesson.scan.frontend.design-upgrade']);
+    expect(PLAYBOOK.cards).toHaveLength(44);
   });
   it('the AI-found bug lesson says it is a guess, that the line exists, and that nothing changes without approval', () => {
     const c = cardById('lesson.scan.ai.possible-bug')!;
