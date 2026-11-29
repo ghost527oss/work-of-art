@@ -256,9 +256,10 @@ Builds a string of this shape (every value validated: colours by `^#[0-9a-f]{6}$
 :root{--pb-bg:#ffffff;--pb-surface:#f4f6f8;--pb-text:#1a1d21;--pb-muted:#4a5560;--pb-primary:#1f5fbf;--pb-on-primary:#ffffff;--pb-accent:#...;--pb-border:#...;--pb-radius:8px;--pb-space:8px;--pb-font:system-ui,...}
 body{margin:0;background:var(--pb-bg);color:var(--pb-text);font-family:var(--pb-font);line-height:1.5}
 h1,h2,h3{line-height:1.2}
-a{color:var(--pb-primary)}
-button,input,select,textarea{font:inherit;border-radius:var(--pb-radius)}
-button{min-height:44px;padding:0 calc(var(--pb-space)*2);background:var(--pb-primary);color:var(--pb-on-primary);border:0;font-weight:500}
+small{color:var(--pb-muted)}
+a:not([class]){color:var(--pb-primary)}
+button:not([class]){font:inherit;min-height:44px;padding:0 calc(var(--pb-space)*2);background:var(--pb-primary);color:var(--pb-on-primary);border:0;font-weight:500;border-radius:var(--pb-radius)}
+input:not([class]),select:not([class]),textarea:not([class]){font:inherit;min-height:44px;padding:0 var(--pb-space);border:1px solid var(--pb-border);border-radius:var(--pb-radius);background:var(--pb-surface);color:var(--pb-text)}
 .pb-hero{background:linear-gradient(135deg,#e8f0fb,#f4f6f8);padding:calc(var(--pb-space)*4)}
 ```
 One rule per line, at most 30 lines and 1,800 characters. `shape` changes `border-radius` of `button` (`0`, `var(--pb-radius)`, `999px`). No `url(`, no `@import`, no `expression(`, no quote, no backslash, no angle bracket, no `;` inside a value. A fuzz test builds CSS from random valid templates and checks these rules, and a second test runs the output through the 3B-1 CSS check (`cssCheck`) and expects no brace or invalid-rule finding.

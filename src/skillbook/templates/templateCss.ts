@@ -17,15 +17,16 @@ export function templateCss(input: Template): string {
     `--pb-on-primary:${p.onPrimary}`, `--pb-accent:${p.accent}`, `--pb-border:${p.border}`, `--pb-radius:${t.radiusPx}px`,
     `--pb-space:${t.spacingPx}px`, `--pb-font:${FONT_STACKS[t.font]}`,
   ].join(';');
+  // Element rules for ELEMENTS WITHOUT A CLASS only (found in the real-browser run): a class you wrote yourself keeps its whole look, so a
+  // button of yours never ends up with the template's text colour on your own background. Page-wide rules are body, headings, and small text.
   const lines = [
     `:root{${root}}`,
     'body{margin:0;background:var(--pb-bg);color:var(--pb-text);font-family:var(--pb-font);line-height:1.5}',
-    'h1,h2,h3{line-height:1.2;color:var(--pb-text)}',
+    'h1,h2,h3{line-height:1.2}',
     'small{color:var(--pb-muted)}',
-    'a{color:var(--pb-primary)}',
-    'button,input,select,textarea{font:inherit}',
-    `button{min-height:${t.button.minHeightPx}px;padding:0 calc(var(--pb-space)*2);background:var(--pb-primary);color:var(--pb-on-primary);border:0;font-weight:${t.button.weight};border-radius:${BUTTON_RADIUS[t.button.shape]}}`,
-    `input,select,textarea{min-height:${t.button.minHeightPx}px;padding:0 var(--pb-space);border:1px solid var(--pb-border);border-radius:var(--pb-radius);background:var(--pb-surface);color:var(--pb-text)}`,
+    'a:not([class]){color:var(--pb-primary)}',
+    `button:not([class]){font:inherit;min-height:${t.button.minHeightPx}px;padding:0 calc(var(--pb-space)*2);background:var(--pb-primary);color:var(--pb-on-primary);border:0;font-weight:${t.button.weight};border-radius:${BUTTON_RADIUS[t.button.shape]}}`,
+    `input:not([class]),select:not([class]),textarea:not([class]){font:inherit;min-height:${t.button.minHeightPx}px;padding:0 var(--pb-space);border:1px solid var(--pb-border);border-radius:var(--pb-radius);background:var(--pb-surface);color:var(--pb-text)}`,
     `.pb-hero{background:linear-gradient(${t.gradient.angle}deg,${t.gradient.from},${t.gradient.to});padding:calc(var(--pb-space)*4)}`,
   ];
   return lines.join('\n');

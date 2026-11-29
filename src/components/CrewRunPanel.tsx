@@ -18,6 +18,7 @@ import { offerLine, RESUME_CONSENT_HINT } from '../store/runResume';
 import type { Store } from '../store/useStudioStore';
 import { CrewRunSummary, ORIGIN_LABEL } from './CrewRunSummary';
 import { DesignUpgradePick } from './DesignUpgradePick';
+import { DESIGN_SKILL_ID } from '../skillbook/scanSkills';
 
 // ---------------------------------------------------------------------------
 // Fixed text
@@ -58,6 +59,7 @@ export const RUN_TEXT = {
   nextUp: 'Waiting for its turn.',
 } as const;
 
+export const DESIGN_ROW_LABEL = 'Design upgrade';
 const STAGE_LABEL = { fix: 'Free code fix', recipe: 'Free visual fix', ai: 'AI fix' } as const;
 const STATUS_LABEL: Record<CrewItem['status'], string> = {
   queued: 'queued', working: 'working', waiting: 'waiting', kept: 'kept', undone: 'undone', rejected: 'rejected', skipped: 'skipped', failed: 'failed',
@@ -305,11 +307,22 @@ function QueueRow({ item, current, recipeWaiting, on }: { item: CrewItem; curren
   return (
     <li className={current ? 'run-row run-current-row' : 'run-row'}>
       {current && <strong className="run-current">{RUN_TEXT.current}</strong>}{current && ' '}
-      <span>{`${STAGE_LABEL[item.stage]}. `}</span>
-      <code>{item.path}</code>
-      <span>{`, line ${item.line}. `}</span>
-      {item.origin === 'ai' ? <strong>{ORIGIN_LABEL.ai}</strong> : <span>{ORIGIN_LABEL[item.origin]}</span>}
-      <span>{`. Status: ${STATUS_LABEL[item.status]}. ${item.note}`}</span>
+      {item.skillId === DESIGN_SKILL_ID ? (
+        // 3B-2: the Design upgrade is not a finding of the page: it is named plainly and has no "measured" or "found" label.
+        <>
+          <span>{`${DESIGN_ROW_LABEL}. `}</span>
+          <code>{item.path}</code>
+          <span>{`. Status: ${STATUS_LABEL[item.status]}. ${item.note}`}</span>
+        </>
+      ) : (
+        <>
+          <span>{`${STAGE_LABEL[item.stage]}. `}</span>
+          <code>{item.path}</code>
+          <span>{`, line ${item.line}. `}</span>
+          {item.origin === 'ai' ? <strong>{ORIGIN_LABEL.ai}</strong> : <span>{ORIGIN_LABEL[item.origin]}</span>}
+          <span>{`. Status: ${STATUS_LABEL[item.status]}. ${item.note}`}</span>
+        </>
+      )}
       {recipeWaiting === item.id && (
         <span className="button-row">
           {' '}

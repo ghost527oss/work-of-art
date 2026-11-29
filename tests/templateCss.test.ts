@@ -39,6 +39,16 @@ describe('templateCss', () => {
       expect(block).toMatch(/Layout: max width \d+px, \d column/);
     });
   }
+  it('styles only elements without a class, so a class you wrote keeps its whole look', () => {
+    for (const t of TEMPLATES) {
+      const css = templateCss(t);
+      expect(css).toContain('button:not([class]){');
+      expect(css).toContain('a:not([class]){');
+      expect(css).toContain('input:not([class]),select:not([class]),textarea:not([class]){');
+      // no bare element rule for a control or a link
+      expect(css.split('\n').filter((l) => /^(?:a|button|input|select|textarea)[{,]/.test(l))).toEqual([]);
+    }
+  });
   it('is deterministic', () => {
     for (const t of TEMPLATES) expect(templateCss(t)).toBe(templateCss(t));
   });
