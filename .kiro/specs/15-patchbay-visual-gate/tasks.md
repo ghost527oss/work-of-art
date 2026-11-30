@@ -7,6 +7,6 @@
 - [x] T5 `lib/budget.mjs` (R6).
 - [x] T6 `.kiro/settings/mcp.json`, root script `test:mcp`, `build-phases.md` phase line (R1, R7).
 - [x] T7 Tests, then `node --test`, `npm test`, `tsc --noEmit`, `vite build`, `npm audit` (R8).
-- [ ] T8 README note, push branch, open PR into `main`.
+- [x] T8 README note, push branch, open PR into `main`.
 
 Verify: `npm run test:mcp && npm test && npm run typecheck && npm run build && npm audit`
