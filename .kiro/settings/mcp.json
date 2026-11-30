@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "patchbay-visual-gate": {
+      "command": "node",
+      "args": ["tools/patchbay-mcp/index.mjs"],
+      "env": {},
+      "disabled": false,
+      "autoApprove": [
+        "audit_animation_performance",
+        "verify_wcag_palette",
+        "check_asset_budget"
+      ]
+    }
+  }
+}

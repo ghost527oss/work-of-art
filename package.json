@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:mcp": "npm --prefix tools/patchbay-mcp test"
   },
   "dependencies": {
     "acorn": "^8.19.0",
