@@ -98,20 +98,34 @@ The mutation checks found two **test gaps**: a "setting line shows a value" bug 
 - Recipes: `src/skillbook/library/packs/*.json`. Outline: `src/engine/repoMap/`. Templates: `src/skillbook/templates/`. Design upgrade: `src/engine/designTarget.ts`, `designPatch.ts`, and the Run panel.
 - Throw-away tools (outside the repo): `/projects/sandbox/p3b2-tools/` (`gen_packs.py`, `mutate.mjs`, `run3b2.mjs`, `server3b2.mjs`, the logs `mutation-final.txt`, `browser-results-live.json`, `browser-results-mock.json`, and screenshots in `shots/`). Review file: `/projects/sandbox/semantic-review/2026-11-29-070855-pr-local-3b2.md`.
 
-## Addendum: the 998 uploaded recipes (`jsonfiles/`)
+## Addendum: the 998 uploaded recipes (PR #10)
 
-- The five files in `jsonfiles/` (css 215, html 174, javascript 336, python 158, servers 115) pass the strict recipe format, with no duplicate ids. They are now in `src/skillbook/library/packs/` next to the 47 starter recipes (1,045 in total). The starter recipes were kept because they are the only ones tied to a scan check; none of the 998 has a scan-check tie, so replacing the starter set would have removed "Known recipe (no AI)" from findings.
-- **One lookup rule added:** a bare short word or tag (under 6 characters, like `let`, `null`, `<p>`) can no longer bring a recipe by itself. Before this, any plain code such as `a + b` pulled in a "block-scoped variable" recipe.
-- **Download size:** the five packs grew from 4–9 kB each to 106–282 kB each (23–55 kB gzipped). The main file is unchanged (926.07 kB). Packs still load only for the languages in the opened project.
-- **Known weakness (not fixed):** many of the uploaded trigger texts match code that is correct. On the three sample projects, 14 of 23 files got a recipe, for example `<body>` brings "missing body element" on a page that has a body, and `.js` brings an API fallback recipe on every `.js` file. This costs extra prompt text and can point the AI at the wrong thing. It needs better trigger texts in the data (texts that show the bug, not the feature) or a rule that asks for two kinds of evidence.
+**What is in it.** The 998 uploaded recipes (css 215, html 174, javascript 336, python 158, servers 115) sit in `src/skillbook/library/packs/` next to the 47 hand-written starter recipes: **1,045 recipes**, every id unique, every recipe still present. The starter recipes come first in each file because they are the only ones tied to a scan check.
 
-### Update: ranking fix and trigger-text audit
+**Two lookup rules (code).**
+- A bare short word or tag (under 6 characters, like `let`, `null`, `<p>`) cannot bring a recipe by itself.
+- What the user asked ranks first: a trigger text found in the question scores 10, a question keyword 3, and a trigger text found only in a code window 2.
 
-- **Ranking fix.** A trigger text found only in a code window now scores 2 points, below one question keyword (3) and far below a trigger text found in the question (10). Before this, a question about the viewport got two unrelated recipes (`<script`, `<body>` are in almost every page) instead of the viewport recipe. The real-browser run that failed 1 of 65 live checks now passes 65 of 65 (mock 5 of 5).
-- **Data cleanup (done in part, see next bullet).** Superseded text follows:  `RECIPE_TRIGGER_RULES.md` explains how to write trigger texts that show the bug, not the feature. `node scripts/auditRecipeTriggers.mjs <packs> <bug-free-code>` lists the weak ones (on the three sample projects it flags 67 of 2,576 texts, including `<body>`, `<title>`, `<head>`, `<script`, `lang`, `async`). The uploaded recipes are unchanged.
+**Trigger cleanup (data).** Rebuilt from the original upload plus the starter set, then checked against the three sample projects and against a scratch set of working code (1,511 JavaScript, 2,202 Python, 391 HTML, 782 CSS files from installed libraries, Python's standard library, and public CSS frameworks and Python web frameworks; kept outside the repo).
+- 406 trigger texts removed: found in a sample file, found in 2 or more working files of the recipe's language, a tag every page has, a bare short word, or valid normal code (a feature or the fix).
+- 5 tightened (`=[])` to `=[]):`, `={})` to `={}):`, `innerHTML` to `innerHTML = `), 30 added (the printed error form, such as `KeyError: '`, plus the visible symptom for three starter recipes, such as `Promise { <pending> }`), 30 error names moved to question keywords (such as `keyerror`).
+- 2,513 question keywords removed: language and tool names, generic words, broad category words. The starter recipes' hand-written keywords were kept, except language names.
+- 11 texts kept on purpose because they are the mistake itself (`eval(`, `shell=True`, bare `except:`, and others; see `RECIPE_TRIGGER_RULES.md`).
+- Every change and its reason is in `RECIPE_TRIGGER_CHANGES.json`.
 
-### Update: weak trigger texts removed from the uploaded recipes
+**Before and after.** Before is the PR #10 branch before the cleanup.
 
-- I removed **100 weak trigger texts from 85 of the 998 uploaded recipes** (69 bare short words, 17 used by 3 or more recipes, 6 tags every page has, 3 file extensions, 5 found in half or more of a bug-free corpus). I added no new text. Seven recipes now have no trigger text left and are found by their question keywords only. The 47 starter recipes and the originals in `jsonfiles/` are untouched. Every removed text is listed in `RECIPE_TRIGGER_REMOVED.json`, so any of them can be put back.
-- Checks after the cleanup: 208 files / 9,278 tests pass, typecheck 0, build ok, `npm audit` 0, real browser 70/70 (live 65, mock 5).
-- **What this did not fix.** On the three sample projects, 12 of 23 files still get a recipe (14 before). Most of the rest come from texts that are normal code, such as `getElementById(`, `fetch(`, `async `, `next()`, `express.json()`, `<main>` and `<input`. A script cannot tell these from bug texts. Fixing them needs someone to decide, recipe by recipe, which text shows the bug. Several of the remaining ones belong to my own starter recipes, which were written to match code in audit windows.
+| Measure | Before | After |
+|---|---|---|
+| Sample files (23) that got a recipe with no bug present (Deep Audit or "explain") | 12 files, 17 recipes | **0** |
+| Neutral questions (56: 14 questions on `.html`, `.css`, `.js`, `.py`) that got a recipe | 33 questions, 62 recipes | **0** |
+| Real bugs (22 cases) that found the right recipe | 21 | **22** |
+| Audit script flags (working-code set) | 300 (original data) | **0** |
+| Pack files on disk (css / html / javascript / python / servers, kB) | 266 / 215 / 416 / 200 / 153 | 255 / 204 / 395 / 193 / 146 |
+| Pack downloads after build (kB, gzip) | 180 / 145 / 282 / 135 / 106 (35.0 / 28.3 / 55.3 / 27.3 / 22.8) | 174 / 140 / 272 / 132 / 103 (34.9 / 28.2 / 54.9 / 27.2 / 22.7) |
+
+The main file is unchanged (926.07 kB, 292.44 kB gzip). Packs still load only for the languages in the opened project.
+
+**Checks (after the last edit).** `npx vitest run`: 209 files, 9,307 tests pass (new: `tests/libraryNoise.test.ts`, 29 tests). `npx tsc --noEmit`: 0 errors. `npx vite build`: ok. `npm audit`: 0 vulnerabilities. `node scripts/auditRecipeTriggers.mjs`: 0 flagged on the samples and on the working-code set. Real browser (headless Chromium, fake Gemini): 70 of 70 (live 65, mock 5).
+
+**Not verified.** Answer quality with real Gemini; the quality of the 998 recipes' fix text itself (only the triggers were checked); trigger texts that are valid code but absent from the working-code set: I read the 190 pure-code texts it never contained one by one, and only skimmed the longer phrase-like ones.

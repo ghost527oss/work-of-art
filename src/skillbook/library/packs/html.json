@@ -194,9 +194,7 @@
           "input",
           "textbox"
         ],
-        "patterns": [
-          "<input"
-        ]
+        "patterns": []
       },
       "keywords": [
         "label",
@@ -222,15 +220,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
-          "html5",
           "doctype",
-          "starts",
-          "html"
+          "starts"
         ],
         "patterns": [
-          "<!DOCTYPE html>",
           "Missing HTML5 doctype"
         ]
       },
@@ -260,12 +253,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
-          "html",
-          "root",
-          "no",
-          "element"
+          "root"
         ],
         "patterns": [
           "Missing HTML root"
@@ -298,12 +286,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
-          "head",
-          "element",
-          "no",
-          "html"
+          "head"
         ],
         "patterns": [
           "Missing head element"
@@ -335,12 +318,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
-          "body",
-          "element",
-          "no",
-          "html"
+          "body"
         ],
         "patterns": [
           "Missing body element"
@@ -372,11 +350,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
           "title",
-          "no",
-          "inside",
           "head"
         ],
         "patterns": [
@@ -410,8 +384,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
           "character",
           "encoding",
           "head",
@@ -451,10 +423,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
           "viewport",
-          "configuration",
           "head",
           "meta"
         ],
@@ -492,12 +461,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
           "duplicate",
-          "element",
-          "ids",
-          "or"
+          "ids"
         ],
         "patterns": [
           "duplicate id attribute HTML",
@@ -533,12 +498,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
-          "invalid",
-          "element",
-          "nesting",
-          "html"
+          "nesting"
         ],
         "patterns": [
           "invalid HTML element nesting",
@@ -573,12 +533,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
           "unclosed",
-          "non-void",
-          "element",
-          "as"
+          "non-void"
         ],
         "patterns": [
           "unclosed HTML tag",
@@ -614,11 +570,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
-          "invalid",
           "closing-tag",
-          "order",
           "overlapping"
         ],
         "patterns": [
@@ -655,11 +607,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
           "block",
-          "element",
-          "inside",
           "paragraph"
         ],
         "patterns": [
@@ -694,15 +642,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
           "multiple",
           "main",
           "landmarks",
           "simultaneously"
         ],
         "patterns": [
-          "<main>",
           "Multiple main landmarks"
         ]
       },
@@ -734,11 +679,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "document",
-          "structure",
-          "language",
           "root",
-          "html",
           "valid"
         ],
         "patterns": []
@@ -770,10 +711,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "metadata",
           "meta",
           "description",
-          "or",
           "empty",
           "seo"
         ],
@@ -811,9 +750,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "metadata",
           "duplicate",
-          "document",
           "titles",
           "multiple",
           "title"
@@ -850,15 +787,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "internal",
           "anchor",
           "target",
-          "href",
-          "about"
+          "href"
         ],
         "patterns": [
-          "href=\"#about\"",
           "Internal anchor target missing"
         ]
       },
@@ -890,12 +824,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "relative",
           "link",
           "path",
-          "linked",
-          "page"
+          "linked"
         ],
         "patterns": [
           "Incorrect relative link path"
@@ -929,11 +861,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "directory",
           "index",
           "assumption",
-          "an",
           "href"
         ],
         "patterns": [
@@ -970,15 +900,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "empty",
           "anchor",
           "destination",
-          "href",
-          "html"
+          "href"
         ],
         "patterns": [
-          "<a href=\"\">",
           "Empty anchor destination"
         ]
       },
@@ -1008,15 +935,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "placeholder",
           "anchor",
-          "interaction",
           "href",
           "performs"
         ],
         "patterns": [
-          "<a href=\"#\">",
           "Placeholder anchor used for interaction"
         ]
       },
@@ -1048,18 +972,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "new-tab",
           "opener",
           "protection",
-          "legacy",
-          "browser"
+          "legacy"
         ],
-        "patterns": [
-          "target=\"_blank\"",
-          "noopener",
-          "window.opener"
-        ]
+        "patterns": []
       },
       "keywords": [
         "navigation",
@@ -1089,11 +1007,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "download",
           "link",
-          "references",
-          "file",
           "points"
         ],
         "patterns": [
@@ -1129,11 +1044,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "navigation",
           "fragment",
           "hidden",
           "behind",
-          "fixed",
           "header"
         ],
         "patterns": [
@@ -1170,12 +1083,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "input",
-          "no",
           "accessible",
-          "label",
-          "an"
+          "label"
         ],
         "patterns": [
           "<input> missing <label for>",
@@ -1211,10 +1120,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "label",
-          "references",
-          "input",
           "differs",
           "intended"
         ],
@@ -1250,12 +1156,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "input",
-          "name",
-          "form",
-          "field",
-          "no"
+          "field"
         ],
         "patterns": [
           "Missing input name"
@@ -1289,11 +1190,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "disabled",
           "field",
           "omitted",
-          "form",
           "submission"
         ],
         "patterns": [
@@ -1330,15 +1229,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "readonly",
           "field",
-          "submitted",
-          "input",
-          "is"
+          "submitted"
         ],
         "patterns": [
-          "readonly",
           "Readonly field unexpectedly submitted"
         ]
       },
@@ -1370,12 +1265,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "unintended",
-          "form",
           "submission",
-          "button",
-          "inside"
+          "button"
         ],
         "patterns": [
           "<button> without type=\"button\"",
@@ -1411,12 +1303,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "submit",
           "button",
-          "outside",
-          "intended",
-          "form"
+          "intended"
         ],
         "patterns": [
           "submit button outside <form>",
@@ -1452,15 +1341,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "native",
-          "validation",
           "bypassed",
           "submit",
           "button"
         ],
         "patterns": [
-          "formnovalidate",
           "Native validation bypassed"
         ]
       },
@@ -1492,11 +1378,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "autocomplete",
           "hint",
-          "an",
-          "input",
           "email"
         ],
         "patterns": [
@@ -1533,11 +1416,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "password",
           "confirmation",
           "label",
-          "or",
           "suitable"
         ],
         "patterns": [
@@ -1574,11 +1455,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "radio",
           "buttons",
-          "cannot",
-          "form",
           "group"
         ],
         "patterns": [
@@ -1613,12 +1491,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "button",
           "represented",
-          "by",
-          "link",
-          "no"
+          "link"
         ],
         "patterns": [
           "Button represented by a link"
@@ -1652,10 +1527,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "link",
           "represented",
-          "by",
           "button",
           "onclick"
         ],
@@ -1693,10 +1566,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "generic",
-          "container",
-          "navigation",
           "links",
           "grouped"
         ],
@@ -1732,15 +1602,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "article",
-          "content",
           "heading",
-          "no",
           "identifying"
         ],
         "patterns": [
-          "<article>",
           "Article content lacks a heading"
         ]
       },
@@ -1772,15 +1638,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "section",
-          "no",
           "identifiable",
           "thematic",
           "purpose"
         ],
         "patterns": [
-          "<section>",
           "Section has no identifiable thematic"
         ]
       },
@@ -1812,11 +1675,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "footer",
           "placed",
-          "inside",
-          "structure",
           "site-wide"
         ],
         "patterns": [
@@ -1853,12 +1713,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "heading",
           "level",
-          "match",
-          "document",
-          "structure"
+          "match"
         ],
         "patterns": [
           "heading tag used for font size",
@@ -1894,11 +1751,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "heading",
           "contains",
-          "invalid",
-          "interactive",
           "nesting"
         ],
         "patterns": [
@@ -1935,12 +1789,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "empty",
           "link",
-          "accessible",
-          "name",
-          "an"
+          "accessible"
         ],
         "patterns": [
           "empty <a href> accessible name",
@@ -1976,12 +1827,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "decorative",
-          "image",
           "unnecessary",
-          "alternative",
-          "text"
+          "alternative"
         ],
         "patterns": [
           "decorative <img> non-empty alt",
@@ -2017,12 +1865,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "image",
-          "text",
           "duplicates",
-          "adjacent",
-          "content"
+          "adjacent"
         ],
         "patterns": [
           "img alt duplicates figcaption",
@@ -2058,9 +1902,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "accessible",
-          "name",
           "overridden",
           "aria-label",
           "replaces"
@@ -2097,12 +1939,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "aria",
-          "attribute",
-          "is",
-          "invalid",
-          "element"
+          "attribute"
         ],
         "patterns": [
           "invalid aria-* attribute",
@@ -2138,15 +1976,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "aria",
-          "state",
           "reflect",
-          "interaction",
           "aria-expanded"
         ],
         "patterns": [
-          "aria-expanded",
           "ARIA state does not reflect interaction"
         ]
       },
@@ -2178,9 +2012,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "hidden",
-          "content",
           "remains",
           "keyboard",
           "accessible"
@@ -2219,7 +2051,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "required",
           "field",
           "accessible",
@@ -2260,15 +2091,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "message",
-          "is",
-          "associated",
-          "input",
-          "validation"
+          "associated"
         ],
         "patterns": [
-          "aria-describedby",
           "Error message is not associated with"
         ]
       },
@@ -2300,9 +2126,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "form",
-          "no",
           "announcement",
           "mechanism",
           "dynamic"
@@ -2341,12 +2164,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "data-table",
           "header",
           "relationships",
-          "ambiguous",
-          "data"
+          "ambiguous"
         ],
         "patterns": [
           "<table> td missing th scope",
@@ -2382,12 +2203,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "layout",
           "table",
-          "is",
-          "exposed",
-          "as"
+          "exposed"
         ],
         "patterns": [
           "<table> used for page layout",
@@ -2423,12 +2240,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "fieldset",
           "related",
-          "controls",
-          "input",
-          "type"
+          "controls"
         ],
         "patterns": [
           "radio group missing <fieldset>",
@@ -2464,12 +2278,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "multiple",
           "submit",
-          "actions",
-          "cannot",
-          "be"
+          "actions"
         ],
         "patterns": [
           "multiple submit buttons no value",
@@ -2505,7 +2316,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "password",
           "autocomplete",
           "token",
@@ -2546,15 +2356,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "email",
-          "input",
           "accepts",
           "unintended",
           "multiple"
         ],
         "patterns": [
-          "multiple",
           "Email input accepts unintended multiple"
         ]
       },
@@ -2586,12 +2393,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "numeric",
           "field",
-          "required",
-          "input",
-          "behavior"
+          "required"
         ],
         "patterns": [
           "numeric field uses type=\"text\"",
@@ -2627,15 +2431,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "pattern",
-          "validation",
           "rejects",
-          "valid",
-          "input"
+          "valid"
         ],
         "patterns": [
-          "pattern",
           "Pattern validation rejects valid input"
         ]
       },
@@ -2667,12 +2467,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "minimum",
           "maximum",
           "constraints",
-          "conflict",
-          "input"
+          "conflict"
         ],
         "patterns": []
       },
@@ -2704,12 +2502,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "form",
           "fields",
           "unintentionally",
-          "excluded",
-          "inputs"
+          "excluded"
         ],
         "patterns": [
           "Form fields are unintentionally excluded"
@@ -2743,12 +2538,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "hidden",
-          "input",
-          "exposed",
-          "as",
-          "security"
+          "exposed"
         ],
         "patterns": [
           "hidden input trusted for authorization",
@@ -2784,16 +2575,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
-          "image",
-          "intrinsic",
           "dimensions",
-          "img",
-          "no"
+          "img"
         ],
-        "patterns": [
-          "height"
-        ]
+        "patterns": []
       },
       "keywords": [
         "media",
@@ -2823,15 +2608,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "lazy-loaded",
           "above-the-fold",
-          "image",
           "main",
           "hero"
         ],
         "patterns": [
-          "loading=\"lazy\"",
           "Lazy-loaded above-the-fold image"
         ]
       },
@@ -2863,10 +2645,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "suitable",
           "off-screen",
-          "images",
           "load",
           "eagerly"
         ],
@@ -2904,10 +2684,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
-          "responsive",
-          "image",
-          "source",
           "selection",
           "high-resolution"
         ],
@@ -2945,11 +2721,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
           "stylesheet",
           "link",
-          "uses",
           "relation"
         ],
         "patterns": [
@@ -2984,12 +2757,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
-          "module",
-          "script",
-          "relies",
-          "on"
+          "relies"
         ],
         "patterns": [
           "module script expects global scope",
@@ -3025,12 +2793,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "image",
           "button",
-          "no",
-          "accessible",
-          "name"
+          "accessible"
         ],
         "patterns": [
           "<button><img src=\"...\"></button>",
@@ -3065,15 +2829,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "svg",
           "icon",
-          "is",
-          "announced",
-          "as"
+          "announced"
         ],
         "patterns": [
-          "aria-hidden=\"true\"",
           "SVG icon is announced as meaningless"
         ]
       },
@@ -3105,12 +2865,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "interactive",
           "svg",
-          "no",
-          "accessible",
-          "name"
+          "accessible"
         ],
         "patterns": [
           "SVG-only <button> no aria-label",
@@ -3146,15 +2902,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "tab",
-          "order",
           "follows",
-          "visual",
           "positive"
         ],
         "patterns": [
-          "tabindex",
           "Tab order follows incorrect visual order"
         ]
       },
@@ -3186,10 +2938,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "focusable",
-          "content",
-          "inside",
           "inert",
           "region"
         ],
@@ -3225,12 +2974,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "custom",
           "modal",
           "restore",
-          "focus",
-          "to"
+          "focus"
         ],
         "patterns": [
           "modal close loses focus to body",
@@ -3266,12 +3012,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "modal",
           "expose",
-          "dialog",
-          "semantics",
-          "custom"
+          "dialog"
         ],
         "patterns": [
           "custom modal missing role=\"dialog\"",
@@ -3307,12 +3050,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "modal",
           "allows",
           "background",
-          "keyboard",
-          "interaction"
+          "keyboard"
         ],
         "patterns": [
           "modal background still tabbable",
@@ -3348,15 +3089,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "disclosure",
           "control",
-          "references",
           "panel",
           "button"
         ],
         "patterns": [
-          "aria-controls",
           "Disclosure control references the wrong"
         ]
       },
@@ -3388,12 +3126,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "icon-only",
           "control",
           "ambiguous",
-          "purpose",
-          "an"
+          "purpose"
         ],
         "patterns": [
           "icon-only <button> no aria-label",
@@ -3429,15 +3165,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "tabindex",
-          "static",
-          "content",
           "focusable",
           "noninteractive"
         ],
         "patterns": [
-          "tabindex=\"0\"",
           "Incorrect tabindex makes static content"
         ]
       },
@@ -3469,15 +3201,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "disabled",
           "control",
           "remains",
-          "in",
           "tab"
         ],
         "patterns": [
-          "aria-disabled",
           "Disabled control remains in tab sequence"
         ]
       },
@@ -3509,10 +3238,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "language",
-          "change",
-          "is",
           "identified",
           "inline"
         ],
@@ -3548,12 +3273,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "unfamiliar",
           "abbreviation",
-          "is",
-          "explained",
-          "an"
+          "explained"
         ],
         "patterns": [
           "<abbr> missing title attribute",
@@ -3589,11 +3311,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "heading",
           "levels",
           "misrepresent",
-          "content",
           "hierarchy"
         ],
         "patterns": [
@@ -3630,11 +3350,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "form",
           "control",
-          "no",
-          "visible",
           "label"
         ],
         "patterns": [
@@ -3671,7 +3387,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "placeholder",
           "disappears",
           "typing",
@@ -3712,7 +3427,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "required",
           "attribute",
           "conflicts",
@@ -3720,7 +3434,6 @@
           "field"
         ],
         "patterns": [
-          "required",
           "Required attribute conflicts with"
         ]
       },
@@ -3752,10 +3465,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "required",
           "select",
-          "no",
           "deliberate",
           "initial"
         ],
@@ -3793,7 +3504,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "multiple",
           "select",
           "submission",
@@ -3834,15 +3544,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "submit",
           "button",
-          "uses",
-          "form",
           "encoding"
         ],
         "patterns": [
-          "enctype=\"multipart/form-data\"",
           "Submit button uses incorrect form"
         ]
       },
@@ -3874,15 +3580,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "form",
           "submission",
           "target",
-          "opens",
-          "page"
+          "opens"
         ],
         "patterns": [
-          "target",
           "Form submission target opens unexpected"
         ]
       },
@@ -3914,12 +3616,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "enter",
           "key",
           "submits",
-          "unintended",
-          "form"
+          "unintended"
         ],
         "patterns": [
           "Enter key triggers wrong submit",
@@ -3955,12 +3655,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "form",
           "reset",
           "restore",
-          "expected",
-          "values"
+          "expected"
         ],
         "patterns": [
           "reset button missing type=\"reset\"",
@@ -3996,12 +3693,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "form-associated",
-          "custom",
           "control",
-          "excluded",
-          "element"
+          "excluded"
         ],
         "patterns": [
           "custom element missing FormData",
@@ -4037,15 +3731,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "date",
-          "input",
           "displays",
           "locale-dependent",
           "format"
         ],
         "patterns": [
-          "YYYY-MM-DD",
           "Date input displays locale-dependent"
         ]
       },
@@ -4077,11 +3768,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "required",
           "checkbox",
           "group",
-          "is",
           "validated"
         ],
         "patterns": [
@@ -4118,15 +3807,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "autocomplete",
-          "is",
           "disabled",
           "autofill",
           "required"
         ],
         "patterns": [
-          "autocomplete=\"off\"",
           "Autocomplete is disabled when autofill"
         ]
       },
@@ -4158,12 +3844,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "video",
-          "no",
-          "fallback",
-          "content",
-          "element"
+          "fallback"
         ],
         "patterns": [
           "<video> missing fallback content",
@@ -4199,11 +3881,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "video",
           "autoplay",
           "rejected",
-          "element",
           "muted"
         ],
         "patterns": [
@@ -4240,12 +3920,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "audio",
           "controls",
-          "inaccessible",
-          "an",
-          "element"
+          "inaccessible"
         ],
         "patterns": [
           "<audio> missing controls attr",
@@ -4281,12 +3958,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "iframe",
           "descriptive",
           "title",
-          "embedded",
-          "no"
+          "embedded"
         ],
         "patterns": [
           "Iframe lacks descriptive title"
@@ -4320,7 +3995,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "iframe",
           "receives",
           "excessive",
@@ -4359,11 +4033,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
           "preload",
-          "uses",
-          "type",
           "preloaded"
         ],
         "patterns": [
@@ -4398,11 +4068,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
           "font",
           "preload",
-          "uses",
           "mismatched"
         ],
         "patterns": [
@@ -4439,11 +4106,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "tables",
           "table",
           "column",
           "headers",
-          "need",
           "explicit"
         ],
         "patterns": [
@@ -4480,7 +4145,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "tables",
           "row",
           "header",
           "identified",
@@ -4521,7 +4185,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "tables",
           "complex",
           "table",
           "associations",
@@ -4562,12 +4225,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "tables",
-          "data",
           "table",
-          "no",
-          "programmatic",
-          "name"
+          "programmatic"
         ],
         "patterns": [
           "caption placed outside table",
@@ -4603,17 +4262,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "tables",
           "table",
           "parser",
           "repair",
           "breaks",
           "direct-child"
         ],
-        "patterns": [
-          "<table>",
-          "<tbody>"
-        ]
+        "patterns": []
       },
       "keywords": [
         "tables",
@@ -4643,15 +4298,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "tables",
           "column",
-          "sizing",
           "targets",
           "nonexistent",
           "columns"
         ],
         "patterns": [
-          "<colgroup>",
           "Column sizing targets nonexistent"
         ]
       },
@@ -4683,11 +4335,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "tables",
           "empty",
           "table",
           "header",
-          "creates",
           "confusing"
         ],
         "patterns": [
@@ -4724,11 +4374,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "main",
-          "content",
           "hidden",
-          "inside",
           "complementary"
         ],
         "patterns": [
@@ -4763,12 +4410,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
-          "navigation",
           "landmark",
-          "no",
-          "distinguishing",
-          "name"
+          "distinguishing"
         ],
         "patterns": [
           "multiple <nav> without aria-label",
@@ -4804,11 +4447,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "search",
           "landmark",
           "implemented",
-          "as",
           "generic"
         ],
         "patterns": [
@@ -4845,15 +4486,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "address",
-          "element",
           "contains",
-          "non-contact",
-          "content"
+          "non-contact"
         ],
         "patterns": [
-          "<address>",
           "Address element contains non-contact"
         ]
       },
@@ -4885,17 +4522,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "figure",
           "caption",
           "associated",
-          "figcaption",
-          "appears"
+          "figcaption"
         ],
-        "patterns": [
-          "<figcaption>",
-          "<figure>"
-        ]
+        "patterns": []
       },
       "keywords": [
         "semantics",
@@ -4925,11 +4557,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "description",
-          "list",
-          "uses",
-          "invalid",
           "child"
         ],
         "patterns": []
@@ -4962,17 +4590,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "time",
-          "text",
           "needs",
           "machine-readable",
           "datetime"
         ],
-        "patterns": [
-          "<time>",
-          "datetime"
-        ]
+        "patterns": []
       },
       "keywords": [
         "semantics",
@@ -5002,15 +4625,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "semantics",
           "mark",
-          "element",
-          "as",
-          "visual",
           "highlight"
         ],
         "patterns": [
-          "<mark>",
           "Mark element used as visual highlight"
         ]
       },
@@ -5042,7 +4660,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "live",
           "region",
           "added",
@@ -5083,7 +4700,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "live",
           "region",
           "announces",
@@ -5124,10 +4740,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "status",
           "message",
-          "uses",
           "alert",
           "ordinary"
         ],
@@ -5165,12 +4779,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "alert",
           "role",
           "persistent",
-          "instructions",
-          "static"
+          "instructions"
         ],
         "patterns": [
           "role=\"alert\" on static content",
@@ -5206,11 +4818,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "revealed",
           "panel",
           "breaks",
-          "logical",
           "keyboard"
         ],
         "patterns": [
@@ -5247,15 +4857,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "hidden",
           "attribute",
           "overridden",
-          "by",
           "display"
         ],
         "patterns": [
-          "hidden",
           "Hidden attribute overridden by display"
         ]
       },
@@ -5287,15 +4894,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "aria-hidden",
           "ancestor",
           "contains",
-          "focused",
-          "element"
+          "focused"
         ],
         "patterns": [
-          "aria-hidden=\"true\"",
           "Aria-hidden ancestor contains focused"
         ]
       },
@@ -5327,15 +4931,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "accessible",
           "description",
-          "references",
-          "id",
           "aria-describedby"
         ],
         "patterns": [
-          "aria-describedby",
           "Accessible description references"
         ]
       },
@@ -5367,12 +4967,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "multiple",
           "controls",
           "share",
-          "accessible",
-          "id"
+          "accessible"
         ],
         "patterns": [
           "duplicate id in aria-labelledby",
@@ -5408,11 +5006,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "custom",
           "checkbox",
           "mixed",
-          "state",
           "tri-state"
         ],
         "patterns": [
@@ -5449,12 +5044,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "multiple",
-          "accidentally",
-          "nested",
-          "form",
-          "is"
+          "accidentally"
         ],
         "patterns": [
           "nested <form> inside <form>",
@@ -5490,15 +5081,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "submit",
           "button",
           "overrides",
-          "form",
           "action"
         ],
         "patterns": [
-          "formaction",
           "Submit button overrides wrong form"
         ]
       },
@@ -5530,11 +5118,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "form",
-          "method",
           "defaults",
-          "to",
           "get"
         ],
         "patterns": [
@@ -5571,11 +5155,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "search",
-          "form",
           "submits",
-          "to",
           "query"
         ],
         "patterns": [
@@ -5610,12 +5191,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "textarea",
           "initial",
-          "content",
-          "placed",
-          "in"
+          "placed"
         ],
         "patterns": [
           "Textarea initial content placed in"
@@ -5649,11 +5227,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "select",
           "option",
           "submits",
-          "value",
           "violates"
         ],
         "patterns": [
@@ -5690,11 +5266,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "picture",
-          "element",
-          "source",
-          "order",
           "selects"
         ],
         "patterns": [
@@ -5731,12 +5303,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
-          "source",
           "condition",
           "matches",
-          "expression",
-          "uses"
+          "expression"
         ],
         "patterns": [
           "Source media condition never matches"
@@ -5770,12 +5339,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "track",
           "captions",
-          "unsupported",
-          "language",
-          "code"
+          "unsupported"
         ],
         "patterns": [
           "<track> invalid srclang code",
@@ -5811,8 +5377,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
           "preload",
           "fetch",
           "priority",
@@ -5852,12 +5416,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "custom",
           "tab",
-          "interface",
-          "semantics",
-          "ui"
+          "interface"
         ],
         "patterns": [
           "tabs missing role=\"tablist\"",
@@ -5893,10 +5453,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "manual",
           "tabs",
-          "change",
           "selection",
           "activation"
         ],
@@ -5934,15 +5492,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "tab",
           "panel",
-          "no",
-          "relationship",
-          "to"
+          "relationship"
         ],
         "patterns": [
-          "aria-labelledby",
           "Tab panel has no relationship to active"
         ]
       },
@@ -5974,15 +5528,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "accordion",
           "button",
           "expose",
-          "expanded",
-          "state"
+          "expanded"
         ],
         "patterns": [
-          "aria-expanded",
           "Accordion button does not expose"
         ]
       },
@@ -6014,12 +5565,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "accordion",
           "heading",
           "contains",
-          "unrelated",
-          "interactive"
+          "unrelated"
         ],
         "patterns": [
           "button inside accordion <button>",
@@ -6055,15 +5604,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "breadcrumb",
-          "navigation",
           "current-page",
           "identification",
           "current"
         ],
         "patterns": [
-          "aria-current=\"page\"",
           "Breadcrumb navigation lacks"
         ]
       },
@@ -6095,15 +5641,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "pagination",
           "current",
-          "page",
           "announced",
           "active"
         ],
         "patterns": [
-          "aria-current=\"page\"",
           "Pagination current page not announced"
         ]
       },
@@ -6135,12 +5678,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "progress",
           "indicator",
-          "no",
-          "accessible",
-          "value"
+          "accessible"
         ],
         "patterns": [
           "progress bar missing aria-valuenow",
@@ -6176,12 +5716,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "meter",
           "confused",
           "progress",
-          "indicator",
-          "static"
+          "indicator"
         ],
         "patterns": [
           "progress used for static measurement",
@@ -6217,11 +5755,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "custom",
           "tooltip",
           "inaccessible",
-          "to",
           "keyboard"
         ],
         "patterns": [
@@ -6258,12 +5793,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "tooltip",
           "disappears",
           "pointer",
-          "reaches",
-          "it"
+          "reaches"
         ],
         "patterns": [
           "tooltip closes on mouseleave",
@@ -6299,8 +5832,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "custom",
           "popover",
           "remains",
           "open",
@@ -6340,11 +5871,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "disclosure",
           "panel",
           "remains",
-          "interactive",
           "closed"
         ],
         "patterns": [
@@ -6381,12 +5910,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
-          "custom",
           "listbox",
           "option",
-          "selection",
-          "semantics"
+          "selection"
         ],
         "patterns": [
           "custom list missing role=\"listbox\"",
@@ -6422,11 +5948,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "accessibility",
           "combobox",
           "popup",
           "relationship",
-          "an",
           "autocomplete"
         ],
         "patterns": [
@@ -6463,12 +5987,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "fieldset",
           "legend",
-          "placed",
-          "outside",
-          "or"
+          "placed"
         ],
         "patterns": [
           "<legend> outside <fieldset>",
@@ -6504,12 +6025,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "search",
-          "form",
-          "performs",
-          "navigation",
-          "an"
+          "performs"
         ],
         "patterns": [
           "search input submits page unexpectedly",
@@ -6545,10 +6062,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "multiple",
-          "file",
-          "input",
           "selection",
           "replaces"
         ],
@@ -6586,15 +6100,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "file",
-          "input",
           "accepts",
           "category",
           "accept"
         ],
         "patterns": [
-          "accept",
           "File input accepts wrong file category"
         ]
       },
@@ -6626,11 +6136,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "native",
-          "validation",
           "feedback",
-          "is",
           "actually"
         ],
         "patterns": [
@@ -6667,11 +6174,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "minlength",
           "counts",
           "utf-16",
-          "code",
           "units"
         ],
         "patterns": [
@@ -6708,10 +6213,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "pattern",
           "attribute",
-          "uses",
           "unintended",
           "regex"
         ],
@@ -6749,8 +6252,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "input",
           "step",
           "rejects",
           "valid-looking",
@@ -6788,11 +6289,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "submitter",
           "bypasses",
-          "validation",
-          "on",
           "path"
         ],
         "patterns": [
@@ -6829,15 +6327,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "custom",
-          "validation",
           "message",
           "remains",
           "stale"
         ],
         "patterns": [
-          "setCustomValidity()",
           "Custom validation message remains stale"
         ]
       },
@@ -6869,12 +6363,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "autofocus",
           "steals",
           "focus",
-          "intended",
-          "interaction"
+          "intended"
         ],
         "patterns": [
           "multiple autofocus attributes HTML",
@@ -6910,9 +6402,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "audio",
-          "source",
           "selection",
           "ignores",
           "supported"
@@ -6951,10 +6441,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "video",
           "poster",
-          "as",
           "persistent",
           "overlay"
         ],
@@ -6992,9 +6480,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "track",
-          "default",
           "attribute",
           "activates",
           "conflicting"
@@ -7033,11 +6519,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "media",
           "embedded",
-          "content",
           "blocked",
-          "by",
           "sandbox"
         ],
         "patterns": [
@@ -7074,9 +6557,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
-          "script",
           "defer",
           "misunderstood",
           "inline"
@@ -7113,12 +6593,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
-          "async",
-          "scripts",
-          "execute",
-          "in"
+          "execute"
         ],
         "patterns": [
           "Async scripts execute in unpredictable"
@@ -7152,11 +6627,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "metadata",
           "canonical",
           "url",
           "points",
-          "to",
           "development"
         ],
         "patterns": [
@@ -7193,12 +6666,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "metadata",
           "open",
           "graph",
-          "image",
-          "url",
-          "in"
+          "url"
         ],
         "patterns": [
           "og:image relative path fails",

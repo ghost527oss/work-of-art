@@ -167,11 +167,7 @@
           "timeout",
           "pending"
         ],
-        "patterns": [
-          "app.get(",
-          "app.post(",
-          "router.post("
-        ]
+        "patterns": []
       },
       "keywords": [
         "route",
@@ -197,12 +193,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
           "middleware",
           "registered",
           "route",
-          "required",
-          "app"
+          "required"
         ],
         "patterns": [
           "app.use(express.json()) after route",
@@ -238,12 +232,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
-          "response",
           "sent",
           "once",
-          "err",
-          "http"
+          "err"
         ],
         "patterns": [
           "ERR_HTTP_HEADERS_SENT",
@@ -278,10 +269,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
-          "fastapi",
-          "application",
-          "startup",
           "target",
           "command"
         ],
@@ -320,11 +307,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "cors",
           "preflight",
           "options",
-          "request",
           "rejected"
         ],
         "patterns": [
@@ -360,12 +345,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "configuration",
-          "environment",
-          "variable",
           "unavailable",
-          "at",
-          "startup"
+          "none"
         ],
         "patterns": []
       },
@@ -398,12 +379,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "get",
-          "route",
-          "changes",
-          "server",
-          "state"
+          "route"
         ],
         "patterns": [
           "GET route mutates database",
@@ -440,9 +417,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "creation",
-          "endpoint",
           "violates",
           "documented",
           "success-status"
@@ -482,12 +457,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "put",
           "patch",
-          "behavior",
-          "confused",
-          "endpoint"
+          "confused"
         ],
         "patterns": [
           "PATCH replaces entire resource",
@@ -524,12 +496,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "delete",
-          "endpoint",
-          "returns",
-          "inconsistent",
-          "response"
+          "inconsistent"
         ],
         "patterns": [
           "204 No Content with response body",
@@ -565,17 +533,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "route",
           "parameter",
           "treated",
-          "as",
           "query"
         ],
-        "patterns": [
-          "req.query.id",
-          "/users/:id"
-        ]
+        "patterns": []
       },
       "keywords": [
         "http",
@@ -606,12 +569,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "query",
           "parameters",
           "validated",
-          "req",
-          "page"
+          "req"
         ],
         "patterns": [
           "req.query.limit NaN or negative",
@@ -648,11 +609,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
-          "request",
           "body",
           "exceeds",
-          "server",
           "limit"
         ],
         "patterns": [
@@ -689,12 +647,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "malformed",
-          "json",
-          "is",
-          "reported",
-          "as"
+          "reported"
         ],
         "patterns": [
           "Unexpected token in JSON",
@@ -731,11 +685,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
-          "content",
           "negotiation",
-          "handling",
-          "client",
           "sends"
         ],
         "patterns": [
@@ -773,10 +723,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
-          "content",
           "length",
-          "handling",
           "manually",
           "set"
         ],
@@ -814,10 +761,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
-          "api",
           "prefix",
-          "is",
           "applied",
           "twice"
         ],
@@ -853,15 +797,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
           "middleware",
           "call",
           "next",
-          "request",
           "remains"
         ],
         "patterns": [
-          "next()",
           "Middleware does not call next"
         ]
       },
@@ -893,12 +834,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
           "middleware",
           "registered",
           "routes",
-          "argument",
-          "app"
+          "argument"
         ],
         "patterns": [
           "(err, req, res, next) before routes",
@@ -934,11 +873,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
-          "static",
           "directory",
           "resolves",
-          "working",
           "resources"
         ],
         "patterns": [
@@ -973,12 +909,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
-          "route",
-          "endpoint",
-          "returns",
-          "json",
-          "type"
+          "route"
         ],
         "patterns": [
           "did not return a valid response",
@@ -1014,9 +945,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
           "development",
-          "server",
           "exposed",
           "unintentionally",
           "starts"
@@ -1054,16 +983,8 @@
       ],
       "triggers": {
         "skillIds": [],
-        "keywords": [
-          "flask",
-          "request",
-          "data",
-          "read",
-          "source",
-          "form"
-        ],
+        "keywords": [],
         "patterns": [
-          "request.json",
           "Request data read using wrong source"
         ]
       },
@@ -1095,9 +1016,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "creation",
-          "endpoint",
           "violates",
           "documented",
           "status"
@@ -1134,12 +1053,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "pydantic",
           "optional",
           "field",
           "interpreted",
-          "as"
+          "none"
         ],
         "patterns": [
           "Pydantic optional field interpreted as"
@@ -1173,15 +1091,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "dependency",
           "declared",
-          "function",
-          "is",
           "called"
         ],
         "patterns": [
-          "Depends()",
           "Dependency declared incorrectly"
         ]
       },
@@ -1216,9 +1130,7 @@
         "keywords": [
           "authentication",
           "protected",
-          "endpoint",
           "authorization",
-          "check",
           "sensitive"
         ],
         "patterns": [
@@ -1258,7 +1170,6 @@
           "authentication",
           "password",
           "stored",
-          "in",
           "plaintext",
           "user"
         ],
@@ -1301,14 +1212,12 @@
           "sessions",
           "session",
           "cookie",
-          "security",
-          "flags"
+          "flags",
+          "httponly",
+          "secure",
+          "samesite"
         ],
-        "patterns": [
-          "HttpOnly",
-          "Secure",
-          "SameSite"
-        ]
+        "patterns": []
       },
       "keywords": [
         "cookies",
@@ -1347,7 +1256,6 @@
           "fetch"
         ],
         "patterns": [
-          "Access-Control-Allow-Credentials",
           "credentials: 'include' CORS",
           "Access-Control-Allow-Origin: *"
         ]
@@ -1381,7 +1289,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "file",
           "uploads",
           "uploaded",
           "filename",
@@ -1424,8 +1331,6 @@
         "keywords": [
           "authentication",
           "password",
-          "comparison",
-          "uses",
           "plaintext",
           "assumptions"
         ],
@@ -1508,13 +1413,11 @@
         "keywords": [
           "authentication",
           "middleware",
-          "reads",
           "header",
           "format",
           "authorization"
         ],
         "patterns": [
-          "Authorization",
           "Authentication middleware reads wrong"
         ]
       },
@@ -1548,7 +1451,6 @@
         "keywords": [
           "authentication",
           "self-service",
-          "endpoint",
           "trusts",
           "client-supplied",
           "account"
@@ -1591,7 +1493,6 @@
           "authentication",
           "login",
           "failure",
-          "responses",
           "reveal",
           "account"
         ],
@@ -1713,7 +1614,6 @@
           "sessions",
           "logout",
           "leaves",
-          "server",
           "session",
           "active"
         ],
@@ -1836,8 +1736,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "validation",
-          "server",
           "trusts",
           "frontend-only",
           "backend",
@@ -1878,17 +1776,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "validation",
           "numeric",
-          "input",
           "accepts",
           "nan",
           "parseint"
         ],
         "patterns": [
-          "parseInt()",
-          "Number()",
-          "Number.isFinite()"
+          "parseInt()"
         ]
       },
       "keywords": [
@@ -1920,11 +1814,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "validation",
           "optional",
           "field",
           "treated",
-          "as",
           "required"
         ],
         "patterns": [
@@ -1961,10 +1853,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "validation",
           "unknown",
-          "request",
-          "properties",
           "silently",
           "enter"
         ],
@@ -2002,11 +1891,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "validation",
           "oversized",
-          "string",
           "accepted",
-          "api",
           "accepts"
         ],
         "patterns": [
@@ -2044,10 +1930,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "cookie-authenticated",
-          "state",
-          "change",
           "csrf",
           "protection"
         ],
@@ -2086,15 +1969,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "reflected",
           "origin",
           "accepted",
-          "in",
           "cors"
         ],
         "patterns": [
-          "Origin",
           "Reflected origin accepted in CORS"
         ]
       },
@@ -2126,11 +2006,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
-          "sql",
           "query",
           "built",
-          "string",
           "concatenation"
         ],
         "patterns": [
@@ -2168,8 +2045,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
-          "response",
           "exposes",
           "internal",
           "stack",
@@ -2210,9 +2085,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "sensitive",
-          "endpoint",
           "abuse-rate",
           "controls",
           "login"
@@ -2252,12 +2125,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "file",
           "uploads",
           "uploaded",
-          "mime",
-          "type",
-          "is"
+          "mime"
         ],
         "patterns": [
           "file.mimetype spoofed upload",
@@ -2294,7 +2164,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "file",
           "uploads",
           "upload",
           "path",
@@ -2334,16 +2203,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "static",
-          "hosting",
-          "api",
           "fallback",
-          "serves",
-          "html"
+          "serves"
         ],
-        "patterns": [
-          "index.html"
-        ]
+        "patterns": []
       },
       "keywords": [
         "static",
@@ -2374,15 +2237,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "integration",
           "frontend",
-          "expects",
-          "json",
-          "but",
-          "server"
+          "expects"
         ],
         "patterns": [
-          "response.json()",
           "Frontend expects JSON but server"
         ]
       },
@@ -2415,15 +2273,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "integration",
           "backend",
           "port",
           "differs",
-          "frontend",
-          "api"
+          "frontend"
         ],
         "patterns": [
-          "localhost:3000",
           "Backend port differs from frontend API"
         ]
       },
@@ -2455,11 +2310,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
-          "async",
           "route",
           "rejection",
-          "is",
           "forwarded"
         ],
         "patterns": [
@@ -2496,11 +2348,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
           "malformed",
           "route",
           "parameter",
-          "is",
           "returned"
         ],
         "patterns": [
@@ -2537,10 +2387,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
           "router",
           "route",
-          "is",
           "unreachable",
           "catch-all"
         ],
@@ -2576,12 +2424,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
           "middleware",
-          "function",
-          "signature",
-          "an",
-          "handler"
+          "signature"
         ],
         "patterns": [
           "(err, req, res, next)",
@@ -2616,15 +2460,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
-          "json",
           "body",
           "parser",
           "limit",
           "rejects"
         ],
         "patterns": [
-          "express.json()",
           "413 PayloadTooLargeError"
         ]
       },
@@ -2656,8 +2497,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
-          "static",
           "middleware",
           "exposes",
           "unintended",
@@ -2697,12 +2536,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "express",
-          "router",
-          "returns",
-          "html",
-          "of",
-          "json"
+          "router"
         ],
         "patterns": [
           "Cannot GET /api/ HTML response",
@@ -2738,16 +2572,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
           "blueprint",
-          "endpoint",
-          "name",
           "collision",
           "assertionerror"
         ],
         "patterns": [
-          "AssertionError",
-          "Blueprint endpoint name collision"
+          "Blueprint endpoint name collision",
+          "AssertionError: '"
         ]
       },
       "keywords": [
@@ -2778,11 +2609,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
-          "request",
-          "context",
           "unavailable",
-          "in",
           "background"
         ],
         "patterns": [
@@ -2818,15 +2645,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
           "session",
           "modification",
           "detected",
-          "mutating",
-          "nested"
+          "mutating"
         ],
         "patterns": [
-          "session.modified = True",
           "Flask nested session not saved",
           "Flask session mutation ignored"
         ]
@@ -2859,12 +2683,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
           "route",
           "accepts",
-          "unintended",
-          "http",
-          "methods"
+          "unintended"
         ],
         "patterns": [
           "@app.route methods too broad",
@@ -2900,9 +2721,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
-          "response",
-          "model",
           "strips",
           "fields",
           "route"
@@ -2941,15 +2759,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "dependency",
           "override",
           "remains",
-          "active",
-          "in"
+          "active"
         ],
         "patterns": [
-          "app.dependency_overrides.clear()",
           "dependency_overrides leaks tests",
           "FastAPI mock dependency persists"
         ]
@@ -2982,12 +2797,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "background",
-          "task",
-          "cannot",
-          "change",
-          "response"
+          "task"
         ],
         "patterns": [
           "BackgroundTasks.add_task exception",
@@ -3023,11 +2834,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "upload",
           "parameter",
           "declared",
-          "as",
           "ordinary"
         ],
         "patterns": [
@@ -3065,12 +2874,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
-          "api",
-          "returns",
           "failed",
-          "operation",
-          "endpoint"
+          "operation"
         ],
         "patterns": [
           "200 OK with error JSON payload",
@@ -3107,12 +2912,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
-          "api",
-          "returns",
-          "response",
-          "body",
-          "client"
+          "body"
         ],
         "patterns": [
           "API returns 204 with a response body"
@@ -3147,12 +2947,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "cache",
           "serves",
           "private",
-          "user",
-          "response"
+          "user"
         ],
         "patterns": [
           "Cache-Control: public private data",
@@ -3189,7 +2987,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "conditional",
           "get",
           "evaluate",
@@ -3197,7 +2994,6 @@
           "etag"
         ],
         "patterns": [
-          "If-None-Match",
           "304 Not Modified"
         ]
       },
@@ -3230,12 +3026,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "http",
           "redirect",
-          "changes",
-          "post",
-          "behavior",
-          "server"
+          "post"
         ],
         "patterns": [
           "301 302 redirect turns POST to GET",
@@ -3271,10 +3063,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "hosting",
-          "server",
           "binds",
-          "to",
           "loopback",
           "interface"
         ],
@@ -3313,10 +3102,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "hosting",
           "production",
-          "server",
-          "uses",
           "development",
           "reload"
         ],
@@ -3355,7 +3141,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "hosting",
           "reverse",
           "proxy",
           "headers",
@@ -3363,7 +3148,6 @@
           "configured"
         ],
         "patterns": [
-          "app.set('trust proxy', 1)",
           "X-Forwarded-Proto: https ignored",
           "req.protocol http behind proxy"
         ]
@@ -3397,12 +3181,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "hosting",
           "health",
-          "check",
-          "uses",
-          "protected",
-          "endpoint"
+          "protected"
         ],
         "patterns": [
           "health check returns 401 403",
@@ -3439,11 +3219,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "hosting",
           "dynamically",
           "assigned",
           "port",
-          "is",
           "ignored"
         ],
         "patterns": [
@@ -3481,11 +3259,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "raw",
-          "model",
-          "response",
           "exposes"
         ],
         "patterns": [
@@ -3523,17 +3297,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "field",
           "naming",
           "differs",
           "frontend"
         ],
-        "patterns": [
-          "userName",
-          "user_name"
-        ]
+        "patterns": []
       },
       "keywords": [
         "api",
@@ -3564,12 +3333,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
-          "resource",
-          "treated",
-          "as",
-          "server"
+          "treated"
         ],
         "patterns": [
           "Missing resource treated as server error"
@@ -3604,10 +3368,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
-          "create",
-          "endpoint",
           "violates",
           "documented"
         ],
@@ -3646,8 +3406,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "partial",
           "update",
           "overwrites",
@@ -3688,12 +3446,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "offset",
           "pagination",
-          "skips",
-          "or"
+          "skips"
         ],
         "patterns": [
           "OFFSET pagination duplicates rows",
@@ -3730,8 +3485,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "pagination",
           "limit",
           "accepts",
@@ -3771,8 +3524,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "sorting",
           "parameter",
           "allows",
@@ -3813,10 +3564,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "search",
-          "endpoint",
           "interprets",
           "empty"
         ],
@@ -3855,12 +3603,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "date",
           "filter",
-          "silently",
-          "uses"
+          "silently"
         ],
         "patterns": [
           "date filter uses server timezone",
@@ -3897,12 +3642,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
-          "returns",
           "inconsistent",
-          "schema",
-          "different"
+          "schema"
         ],
         "patterns": [
           "inconsistent API error JSON shape",
@@ -3939,12 +3680,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
-          "request",
-          "correlation",
-          "id",
-          "is"
+          "correlation"
         ],
         "patterns": [
           "X-Request-Id missing in logs",
@@ -3981,9 +3717,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
-          "validation",
           "reports",
           "internal",
           "field"
@@ -4023,12 +3756,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "idempotency",
           "key",
-          "ignored",
-          "on"
+          "ignored"
         ],
         "patterns": [
           "Idempotency-Key header ignored",
@@ -4065,8 +3795,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "api",
-          "design",
           "concurrent",
           "updates",
           "overwrite",
@@ -4107,12 +3835,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "connection",
           "remains",
-          "open",
-          "request"
+          "open"
         ],
         "patterns": [
           "client.release() missing finally",
@@ -4149,12 +3874,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "pool",
           "contention",
-          "measured",
-          "request"
+          "measured"
         ],
         "patterns": [
           "QueuePool limit of size reached",
@@ -4191,11 +3913,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "failed",
           "transaction",
-          "is",
           "rolled"
         ],
         "patterns": [
@@ -4233,8 +3952,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "transaction",
           "committed",
           "dependent",
@@ -4274,12 +3991,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "query",
           "runs",
-          "synchronously",
-          "in"
+          "synchronously"
         ],
         "patterns": [
           "sync DB query in async def",
@@ -4315,12 +4029,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "selected",
-          "json",
-          "encoder",
-          "cannot"
+          "encoder"
         ],
         "patterns": [
           "is not JSON serializable",
@@ -4356,12 +4066,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
-          "list",
-          "endpoint",
-          "performs",
-          "an"
+          "performs"
         ],
         "patterns": [
           "N+1 query in list endpoint",
@@ -4398,10 +4103,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "connection",
-          "string",
           "contains",
           "unescaped"
         ],
@@ -4440,12 +4142,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
-          "app",
-          "serves",
-          "requests",
-          "is"
+          "serves"
         ],
         "patterns": [
           "ECONNREFUSED 5432 on startup",
@@ -4482,8 +4179,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "database",
-          "integration",
           "migration",
           "step",
           "runs",
@@ -4524,12 +4219,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "password",
           "reset",
           "token",
-          "reusable",
-          "endpoint"
+          "reusable"
         ],
         "patterns": [
           "reset token reusable after use",
@@ -4566,11 +4259,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "password",
           "reset",
           "token",
-          "no",
           "expiry"
         ],
         "patterns": [
@@ -4608,10 +4299,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "password",
           "reset",
-          "response",
           "leaks",
           "account"
         ],
@@ -4650,11 +4339,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "role",
           "ownership",
           "authorization",
-          "is",
           "enforced"
         ],
         "patterns": [
@@ -4692,10 +4379,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
-          "file",
           "download",
-          "endpoint",
           "trusts",
           "user-supplied"
         ],
@@ -4734,11 +4418,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "secrets",
           "committed",
           "example",
-          "configuration",
           "real"
         ],
         "patterns": [
@@ -4775,8 +4457,6 @@
         "skillIds": [],
         "keywords": [
           "deployment",
-          "environment",
-          "variable",
           "differs",
           "development",
           "production"
@@ -4862,8 +4542,7 @@
           "graceful",
           "shutdown",
           "abandons",
-          "active",
-          "requests"
+          "active"
         ],
         "patterns": [
           "SIGTERM drops active requests",
@@ -4904,7 +4583,6 @@
           "critical",
           "background",
           "task",
-          "is",
           "lost"
         ],
         "patterns": [

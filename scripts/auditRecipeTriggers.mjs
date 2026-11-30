@@ -1,43 +1,53 @@
-// Finds recipe trigger texts that are too weak. Not part of the app or the tests; run it by hand.
+// Finds recipe trigger texts that would match correct code. Not part of the app or of `npm test`; run it by hand after editing recipes.
 // Usage: node scripts/auditRecipeTriggers.mjs [packs-folder] [clean-code-folder]
-//   packs-folder      default: src/skillbook/library/packs
-//   clean-code-folder optional: a folder of code that has NO bugs (a sample project). A trigger text found in many clean files is noise.
+//   packs-folder       default: src/skillbook/library/packs
+//   clean-code-folder  optional: a folder of WORKING code (any mix of .html .css .js .jsx .ts .tsx .py). A trigger text found in 2 or
+//                      more files of the recipe's own language there describes a feature, not the bug.
+// Exit code: 0 when nothing is flagged, 1 when something is (so it can be used as a check). See RECIPE_TRIGGER_RULES.md.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, extname } from 'node:path';
 
 const packsDir = process.argv[2] ?? 'src/skillbook/library/packs';
 const cleanDir = process.argv[3];
+
 const BARE = /^(?:<\/?|\/)?[A-Za-z0-9_-]+>?$/;
+const EVERY_PAGE = new Set(['<html>', '<head>', '<body>', '<title>', '<script', '<link', '<meta', '<div>', '<p>', '<a>', '<img>', '<form>', '<span>', '<input', '<main>', '<!DOCTYPE html>']);
+// Texts that ARE the mistake: working code sometimes uses them on purpose, so a few hits are expected (see RECIPE_TRIGGER_RULES.md).
+const KEEP = new Set(['innerHTML = ', '=[]):', '={}):', 'eval(', 'shell=True', 'except:', 'debug=True', 'execute(f"', 'Invalid hook call', 'Rules of Hooks', 'is not JSON serializable']);
+const EXT = { '.html': 'html', '.htm': 'html', '.css': 'css', '.js': 'javascript', '.mjs': 'javascript', '.cjs': 'javascript', '.jsx': 'javascript', '.ts': 'javascript', '.tsx': 'javascript', '.py': 'python' };
 
-const entries = readdirSync(packsDir).filter((f) => f.endsWith('.json') && f !== 'index.json')
-  .flatMap((f) => JSON.parse(readFileSync(join(packsDir, f), 'utf8')).entries.map((e) => ({ ...e, file: f })));
+const entries = readdirSync(packsDir).filter((f) => f.endsWith('.json'))
+  .flatMap((f) => JSON.parse(readFileSync(join(packsDir, f), 'utf8')).entries);
 
-const files = [];
-const walk = (d) => { for (const n of readdirSync(d)) { const p = join(d, n); if (n === 'node_modules' || n.startsWith('.')) continue; statSync(p).isDirectory() ? walk(p) : ['.html', '.css', '.js', '.jsx', '.ts', '.tsx', '.py'].includes(extname(p)) && files.push({ ext: extname(p), text: readFileSync(p, 'utf8') }); } };
+const byLang = { html: [], css: [], javascript: [], python: [] };
+const walk = (d) => {
+  for (const n of readdirSync(d)) {
+    if (n === 'node_modules' || n.startsWith('.')) continue;
+    const p = join(d, n);
+    if (statSync(p).isDirectory()) walk(p);
+    else if (EXT[extname(p)]) byLang[EXT[extname(p)]].push(readFileSync(p, 'utf8'));
+  }
+};
 if (cleanDir) walk(cleanDir);
 
-const byText = new Map();
-for (const e of entries) for (const p of e.triggers.patterns) { const m = byText.get(p) ?? []; m.push(e.id); byText.set(p, m); }
-
-const rows = [];
-for (const [text, ids] of byText) {
-  const reasons = [];
-  if (text.length < 6 && BARE.test(text)) reasons.push('bare short word or tag');
-  if (ids.length >= 3) reasons.push(`used by ${ids.length} recipes`);
-  // Clean code that has no bugs should not trigger a bug recipe: flag a text found in at least half of the clean files of one type (2 or more files).
-  for (const ext of new Set(files.map((f) => f.ext))) {
-    const same = files.filter((f) => f.ext === ext);
-    const hit = same.filter((f) => f.text.includes(text)).length;
-    if (same.length >= 2 && hit >= 2 && hit / same.length >= 0.5) reasons.push(`found in ${hit} of ${same.length} clean ${ext} files`);
+const flagged = [];
+for (const e of entries) {
+  for (const text of e.triggers.patterns) {
+    const reasons = [];
+    if (EVERY_PAGE.has(text)) reasons.push('a tag every page has');
+    if (text.length < 6 && BARE.test(text)) reasons.push('bare short word or tag');
+    if (cleanDir && !KEEP.has(text)) {
+      const files = e.languages.flatMap((l) => byLang[l]);
+      const hit = files.filter((c) => c.includes(text)).length;
+      if (hit >= 2) reasons.push(`found in ${hit} of ${files.length} working ${e.languages.join('/')} files`);
+    }
+    if (reasons.length) flagged.push({ id: e.id, text, reasons });
   }
-  if (reasons.length) rows.push({ text, reasons, ids });
 }
-// A recipe whose every pattern is weak, and that has no keyword or skill tie, can only fire on noise.
-const weak = new Set(rows.map((r) => r.text));
-const hopeless = entries.filter((e) => e.triggers.skillIds.length === 0 && e.triggers.patterns.length > 0 && e.triggers.patterns.every((p) => weak.has(p)));
+const noTrigger = entries.filter((e) => e.triggers.skillIds.length + e.triggers.keywords.length + e.triggers.patterns.length === 0);
 
-console.log(`recipes: ${entries.length}, distinct trigger texts: ${byText.size}, weak trigger texts: ${rows.length}`);
-for (const r of rows.sort((a, b) => b.ids.length - a.ids.length).slice(0, 60)) console.log(`  ${JSON.stringify(r.text)}  <- ${r.reasons.join('; ')}`);
-console.log(`recipes whose every trigger text is weak: ${hopeless.length}`);
-for (const e of hopeless.slice(0, 20)) console.log(`  ${e.id}`);
-if (cleanDir) console.log(`(clean corpus: ${files.length} files)`);
+console.log(`recipes: ${entries.length}, trigger texts: ${entries.reduce((n, e) => n + e.triggers.patterns.length, 0)}, flagged: ${flagged.length}, recipes with no trigger: ${noTrigger.length}`);
+if (cleanDir) console.log(`working code: ${Object.entries(byLang).map(([l, v]) => `${l} ${v.length}`).join(', ')} files`);
+for (const f of flagged.slice(0, 80)) console.log(`  ${JSON.stringify(f.text)}  ${f.id}  <- ${f.reasons.join('; ')}`);
+for (const e of noTrigger) console.log(`  no trigger: ${e.id}`);
+process.exitCode = flagged.length + noTrigger.length > 0 ? 1 : 0;

@@ -57,7 +57,7 @@
           "before"
         ],
         "patterns": [
-          "<script"
+          "Cannot read properties of null"
         ]
       },
       "keywords": [
@@ -91,8 +91,7 @@
           "selector"
         ],
         "patterns": [
-          "querySelector(",
-          "getElementById("
+          "Cannot read properties of null"
         ]
       },
       "keywords": [
@@ -123,10 +122,7 @@
           "equality",
           "compare"
         ],
-        "patterns": [
-          " == ",
-          " != "
-        ]
+        "patterns": []
       },
       "keywords": [
         "equality",
@@ -157,8 +153,8 @@
           "pending"
         ],
         "patterns": [
-          "fetch(",
-          "async "
+          "Promise { <pending> }",
+          "[object Promise]"
         ]
       },
       "keywords": [
@@ -244,13 +240,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "json",
           "parse"
         ],
-        "patterns": [
-          "JSON.parse(",
-          "localStorage"
-        ]
+        "patterns": []
       },
       "keywords": [
         "json",
@@ -280,7 +272,7 @@
         ],
         "keywords": [],
         "patterns": [
-          "innerHTML"
+          "innerHTML = "
         ]
       },
       "keywords": [
@@ -402,10 +394,8 @@
         "keywords": [
           "syntax",
           "token",
-          "in",
           "expression",
-          "syntaxerror",
-          "javascript"
+          "syntaxerror"
         ],
         "patterns": [
           "SyntaxError: Unexpected token",
@@ -442,8 +432,7 @@
           "closing",
           "delimiter",
           "syntaxerror",
-          "end",
-          "of"
+          "end"
         ],
         "patterns": [
           "SyntaxError: Unexpected end of input",
@@ -480,10 +469,7 @@
         "keywords": [
           "syntax",
           "unterminated",
-          "string",
-          "syntaxerror",
-          "invalid",
-          "or"
+          "syntaxerror"
         ],
         "patterns": [
           "SyntaxError: Invalid or unexpected token",
@@ -519,9 +505,7 @@
         "skillIds": [],
         "keywords": [
           "syntax",
-          "object",
           "property",
-          "uses",
           "assignment",
           "literal"
         ],
@@ -560,7 +544,6 @@
         "keywords": [
           "syntax",
           "arrow",
-          "function",
           "expression",
           "parser",
           "throws"
@@ -599,12 +582,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "variables",
-          "variable",
           "accessed",
           "initialization",
-          "referenceerror",
-          "cannot"
+          "referenceerror"
         ],
         "patterns": [
           "ReferenceError: Cannot access 'x'",
@@ -639,12 +619,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "variables",
-          "variable",
-          "is",
           "defined",
-          "referenceerror",
-          "javascript"
+          "referenceerror"
         ],
         "patterns": [
           "ReferenceError: x is not defined",
@@ -677,11 +653,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "variables",
           "assignment",
-          "to",
           "constant",
-          "variable",
           "typeerror"
         ],
         "patterns": [
@@ -716,15 +689,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "variables",
-          "variable",
           "shadowing",
-          "routes",
-          "read",
-          "or"
+          "routes"
         ],
         "patterns": [
-          "no-shadow",
           "let/const shadows outer",
           "inner variable shadows"
         ]
@@ -757,15 +725,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "variables",
           "accidental",
           "global",
-          "variable",
-          "assigning",
-          "to"
+          "assigning"
         ],
         "patterns": [
-          "is not defined",
           "implicit global window.",
           "undeclared variable assignment"
         ]
@@ -798,11 +762,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
-          "cannot",
-          "read",
           "property",
-          "of",
           "undefined"
         ],
         "patterns": [
@@ -838,11 +798,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
-          "cannot",
-          "read",
           "property",
-          "of",
           "null"
         ],
         "patterns": [
@@ -878,12 +834,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "calling",
           "non-function",
-          "value",
-          "typeerror",
-          "is"
+          "typeerror"
         ],
         "patterns": [
           "TypeError: x is not a function",
@@ -918,11 +871,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "loose",
           "equality",
           "coerces",
-          "values",
           "contrary"
         ],
         "patterns": [
@@ -958,15 +909,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "nan",
           "propagates",
           "calculation",
-          "number",
           "isnan"
         ],
         "patterns": [
-          "Number.isNaN(result)",
           "NaN propagates through calculation"
         ]
       },
@@ -998,12 +946,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "floating-point",
           "equality",
           "mismatch",
-          "evaluates",
-          "to"
+          "evaluates"
         ],
         "patterns": [
           "0.1 + 0.2 === 0.3",
@@ -1038,10 +984,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "undefined",
           "returned",
-          "object",
           "property",
           "accessing"
         ],
@@ -1079,12 +1023,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "objects",
-          "object",
           "spread",
-          "order",
-          "gives",
-          "value"
+          "gives"
         ],
         "patterns": [
           "object spread overwrites",
@@ -1120,12 +1060,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "objects",
           "shallow",
-          "object",
           "copy",
-          "shares",
-          "nested"
+          "shares"
         ],
         "patterns": [
           "Object.assign shallow copy",
@@ -1161,12 +1098,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "arrays",
-          "array",
-          "index",
-          "is",
-          "out",
-          "of"
+          "index"
         ],
         "patterns": [
           "i <= arr.length",
@@ -1202,16 +1134,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "selector",
-          "returns",
           "null",
-          "queryselector",
-          "javascript"
+          "queryselector"
         ],
-        "patterns": [
-          "querySelector()"
-        ]
+        "patterns": []
       },
       "keywords": [
         "dom",
@@ -1239,8 +1166,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
-          "id",
           "selector",
           "argument",
           "getelementbyid",
@@ -1278,11 +1203,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
-          "script",
           "executes",
           "creation",
-          "document",
           "queryselector"
         ],
         "patterns": [
@@ -1319,16 +1241,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "domcontentloaded",
           "listener",
           "registered",
-          "late",
-          "document"
+          "late"
         ],
         "patterns": [
           "DOMContentLoaded never fires",
-          "document.readyState === 'complete'",
           "DOMContentLoaded async script"
         ]
       },
@@ -1360,15 +1279,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "queryselectorall",
           "result",
-          "treated",
-          "as",
-          "element"
+          "treated"
         ],
         "patterns": [
-          "querySelectorAll()",
           "querySelectorAll result treated as"
         ]
       },
@@ -1400,12 +1315,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "dynamic",
-          "element",
-          "event",
-          "listener",
-          "elements"
+          "listener"
         ],
         "patterns": [
           "dynamic element addEventListener",
@@ -1441,15 +1352,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "innerhtml",
           "destroys",
           "existing",
-          "listeners",
-          "interactive"
+          "listeners"
         ],
         "patterns": [
-          "innerHTML",
+          "innerHTML = ",
           "innerHTML destroys existing listeners"
         ]
       },
@@ -1481,12 +1390,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "innerhtml",
           "plain",
-          "text",
-          "assigning",
-          "to"
+          "assigning"
         ],
         "patterns": [
           "el.innerHTML = text",
@@ -1522,11 +1428,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
-          "element",
           "property",
           "calling",
-          "el",
           "setattribute"
         ],
         "patterns": [
@@ -1563,12 +1466,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "duplicate",
           "ids",
-          "lookup",
-          "or",
-          "id"
+          "lookup"
         ],
         "patterns": [
           "Duplicate IDs make a DOM lookup or ID"
@@ -1602,10 +1502,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "event",
-          "handler",
-          "is",
           "called",
           "registration"
         ],
@@ -1643,8 +1539,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "event",
           "listener",
           "registered",
           "repeatedly",
@@ -1684,15 +1578,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "event",
           "listener",
           "removal",
           "removeeventlistener",
           "receives"
         ],
         "patterns": [
-          "removeEventListener()",
           "Event listener removal fails"
         ]
       },
@@ -1724,11 +1615,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "form",
           "submission",
           "reloads",
-          "page",
           "submit"
         ],
         "patterns": [
@@ -1765,15 +1653,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "bubbled",
           "child",
-          "event",
-          "triggers",
-          "an"
+          "triggers"
         ],
         "patterns": [
-          "e.stopPropagation()",
           "click bubbles to parent",
           "child click triggers parent"
         ]
@@ -1806,15 +1690,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "browser",
-          "default",
           "action",
-          "conflicts",
-          "custom"
+          "conflicts"
         ],
         "patterns": [
-          "event.preventDefault()",
           "anchor href jumps page",
           "prevent native default action"
         ]
@@ -1847,15 +1726,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "event",
           "target",
-          "selected",
-          "handler",
-          "uses"
+          "selected"
         ],
         "patterns": [
-          "event.target",
           "Incorrect event target selected"
         ]
       },
@@ -1887,15 +1761,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "click",
-          "outside",
           "modal",
-          "close",
-          "it"
+          "close"
         ],
         "patterns": [
-          "e.target === e.currentTarget",
           "modal backdrop click close",
           "!modal.contains(e.target)"
         ]
@@ -1928,7 +1798,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "keyboard",
           "activation",
           "attaching",
@@ -1937,8 +1806,7 @@
         ],
         "patterns": [
           "div onClick keyboard",
-          "onKeyDown Enter Space",
-          "role=\"button\" tabIndex"
+          "onKeyDown Enter Space"
         ]
       },
       "keywords": [
@@ -1969,7 +1837,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "repeated",
           "submission",
           "sends",
@@ -1978,7 +1845,6 @@
         ],
         "patterns": [
           "double submit fetch",
-          "disabled={isSubmitting}",
           "duplicate POST on click"
         ]
       },
@@ -2010,11 +1876,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "promise",
           "resolution",
           "reading",
-          "properties",
           "directly"
         ],
         "patterns": [
@@ -2051,12 +1915,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
-          "function",
-          "is",
           "awaited",
-          "later",
-          "work"
+          "later"
         ],
         "patterns": [
           "missing await async",
@@ -2092,11 +1952,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "await",
-          "outside",
           "supported",
-          "context",
           "syntaxerror"
         ],
         "patterns": [
@@ -2132,12 +1989,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "unhandled",
           "promise",
           "rejection",
-          "unhandledrejection",
-          "event"
+          "unhandledrejection"
         ],
         "patterns": [
           "unhandledrejection",
@@ -2172,11 +2027,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "foreach",
           "await",
           "asynchronous",
-          "callbacks",
           "followed"
         ],
         "patterns": [
@@ -2212,12 +2065,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "independent",
-          "requests",
           "serialized",
-          "unnecessarily",
-          "do"
+          "unnecessarily"
         ],
         "patterns": [
           "sequential await waterfall",
@@ -2253,16 +2103,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "promise",
           "partial",
           "results",
-          "must",
-          "be"
+          "must"
         ],
         "patterns": [
           "Promise.all rejects all",
-          "Promise.allSettled(",
           "one rejection breaks Promise.all"
         ]
       },
@@ -2294,8 +2141,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
-          "loading",
           "indicator",
           "resets",
           "calling",
@@ -2335,12 +2180,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "older",
-          "request",
           "overwrites",
-          "newer",
-          "state"
+          "newer"
         ],
         "patterns": [
           "race condition stale fetch",
@@ -2376,9 +2218,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
-          "request",
-          "no",
           "enforced",
           "timeout",
           "bounded"
@@ -2417,15 +2256,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "fetch",
           "result",
-          "parsed",
-          "as",
-          "json"
+          "parsed"
         ],
         "patterns": [
-          "response.json()",
           "Fetch result not parsed as JSON"
         ]
       },
@@ -2457,10 +2292,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "http",
           "treated",
-          "as",
           "successful",
           "fetch"
         ],
@@ -2496,14 +2328,7 @@
       ],
       "triggers": {
         "skillIds": [],
-        "keywords": [
-          "networking",
-          "api",
-          "endpoint",
-          "request",
-          "returns",
-          "an"
-        ],
+        "keywords": [],
         "patterns": [
           "Incorrect API endpoint"
         ]
@@ -2536,12 +2361,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "cors",
           "policy",
-          "blocks",
-          "browser",
-          "request"
+          "blocks"
         ],
         "patterns": [
           "blocked by CORS policy",
@@ -2576,15 +2398,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "json",
           "body",
-          "sent",
-          "as",
-          "object"
+          "sent"
         ],
         "patterns": [
-          "body: JSON.stringify(",
           "[object Object] fetch body",
           "POST body raw object"
         ]
@@ -2617,15 +2434,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "content-type",
           "header",
-          "json",
           "body",
           "sent"
         ],
         "patterns": [
-          "text/plain",
           "Incorrect Content-Type header"
         ]
       },
@@ -2657,12 +2471,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "request",
-          "method",
-          "match",
-          "api",
-          "server"
+          "match"
         ],
         "patterns": [
           "405 Method Not Allowed",
@@ -2697,9 +2506,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "fetch",
-          "response",
           "body",
           "consumed",
           "twice"
@@ -2737,12 +2544,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "api",
-          "response",
           "empty",
-          "body",
-          "json"
+          "body"
         ],
         "patterns": [
           "API response has unexpected empty body"
@@ -2776,10 +2579,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "network",
-          "request",
-          "uses",
           "stale",
           "cached"
         ],
@@ -2817,15 +2617,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
-          "or",
           "malformed",
-          "stored",
-          "json",
-          "is"
+          "stored"
         ],
         "patterns": [
-          "localStorage.getItem()",
           "JSON.parse(null)"
         ]
       },
@@ -2857,17 +2652,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
-          "object",
           "stored",
-          "as",
           "localstorage",
           "getitem"
         ],
-        "patterns": [
-          "localStorage.getItem()",
-          "[object Object]"
-        ]
+        "patterns": []
       },
       "keywords": [
         "storage",
@@ -2897,7 +2686,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "key",
           "mismatch",
           "setitem",
@@ -2905,8 +2693,7 @@
           "followed"
         ],
         "patterns": [
-          "setItem(\"user\", ...)",
-          "getItem(\"users\")"
+          "setItem(\"user\", ...)"
         ]
       },
       "keywords": [
@@ -2937,11 +2724,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "quota",
           "exceeded",
-          "quotaexceedederror",
-          "javascript"
+          "quotaexceedederror"
         ],
         "patterns": [
           "QuotaExceededError",
@@ -2973,11 +2758,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "unavailable",
-          "in",
           "restricted",
-          "context",
           "securityerror"
         ],
         "patterns": [
@@ -3013,15 +2795,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "local",
-          "changes",
-          "do",
           "update",
           "tab"
         ],
         "patterns": [
-          "addEventListener('storage'",
           "localStorage cross-tab sync",
           "storage event other tab"
         ]
@@ -3054,7 +2832,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "session",
           "mistaken",
           "shared",
@@ -3095,11 +2872,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "long-lived",
           "credentials",
           "exposed",
-          "to",
           "same-origin"
         ],
         "patterns": [
@@ -3136,15 +2911,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "untrusted",
-          "html",
           "inserted",
-          "dom",
           "user-controlled"
         ],
         "patterns": [
-          "innerHTML",
+          "innerHTML = ",
           "Untrusted HTML inserted into DOM"
         ]
       },
@@ -3176,11 +2948,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "untrusted",
           "url",
-          "input",
-          "is",
           "scheme"
         ],
         "patterns": [
@@ -3217,7 +2986,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "unsafe",
           "redirect",
           "destination",
@@ -3225,7 +2993,6 @@
           "location"
         ],
         "patterns": [
-          "location.href",
           "Unsafe redirect destination"
         ]
       },
@@ -3257,15 +3024,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "clipboard",
           "write",
           "loses",
           "user"
         ],
         "patterns": [
-          "navigator.clipboard.writeText",
           "NotAllowedError clipboard",
           "clipboard user activation"
         ]
@@ -3298,12 +3062,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "geolocation",
           "permission",
-          "denial",
-          "is"
+          "denial"
         ],
         "patterns": [
           "GeolocationPositionError.PERMISSION_DENI",
@@ -3338,12 +3099,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "resource",
-          "loading",
-          "silently",
-          "image"
+          "silently"
         ],
         "patterns": [
           "Resource loading fails silently"
@@ -3377,15 +3133,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "timer",
           "continues",
-          "component",
           "removal"
         ],
         "patterns": [
-          "setInterval()",
           "Timer continues after component removal"
         ]
       },
@@ -3417,10 +3169,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "fundamentals",
-          "custom",
-          "component",
           "starts",
           "lowercase"
         ],
@@ -3457,12 +3205,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
           "key",
-          "in",
-          "mapped",
-          "list"
+          "mapped"
         ],
         "patterns": [
           "Each child in a list should have a",
@@ -3497,11 +3241,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
           "duplicate",
           "keys",
-          "in",
           "mapped"
         ],
         "patterns": [
@@ -3538,11 +3279,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
-          "array",
           "index",
-          "as",
           "unstable"
         ],
         "patterns": [
@@ -3579,8 +3316,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "direct",
           "mutation",
           "mutating",
@@ -3620,10 +3355,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "stale",
-          "in",
           "multiple",
           "updates"
         ],
@@ -3661,8 +3393,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "setter",
           "called",
           "render",
@@ -3702,12 +3432,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "update",
           "overwrites",
-          "unrelated",
-          "properties"
+          "unrelated"
         ],
         "patterns": [
           "setState overwrites object",
@@ -3743,10 +3470,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "derived",
-          "becomes",
           "inconsistent",
           "storing"
         ],
@@ -3784,12 +3508,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
-          "input",
           "switches",
-          "uncontrolled",
-          "to"
+          "uncontrolled"
         ],
         "patterns": [
           "A component is changing an uncontrolled",
@@ -3824,12 +3544,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
-          "input",
           "switches",
-          "controlled",
-          "to"
+          "controlled"
         ],
         "patterns": [
           "A component is changing a controlled",
@@ -3864,10 +3580,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "checkbox",
-          "uses",
           "controlled",
           "property"
         ],
@@ -3903,16 +3616,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
-          "form",
-          "input",
           "cannot",
-          "be"
+          "form"
         ],
-        "patterns": [
-          "onChange"
-        ]
+        "patterns": []
       },
       "keywords": [
         "react",
@@ -3942,11 +3649,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "effect",
           "runs",
-          "on",
           "render"
         ],
         "patterns": [
@@ -3983,12 +3687,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "effect",
           "dependency",
-          "infinite",
-          "loop"
+          "infinite"
         ],
         "patterns": [
           "Maximum update depth exceeded",
@@ -4024,8 +3725,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "effect",
           "dependency",
           "react-hooks",
@@ -4064,10 +3763,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "unstable",
-          "object",
           "triggers",
           "effect"
         ],
@@ -4105,10 +3801,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "effect",
-          "uses",
           "stale",
           "captured"
         ],
@@ -4146,8 +3839,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "effect",
           "cleanup",
           "useeffect",
@@ -4187,8 +3878,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "cleanup",
           "removes",
           "listener",
@@ -4228,10 +3917,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "timer",
-          "creates",
           "duplicate",
           "executions"
         ],
@@ -4269,12 +3955,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
-          "async",
-          "effect",
-          "callback",
-          "invalid"
+          "effect"
         ],
         "patterns": [
           "useEffect(async () => ...)",
@@ -4309,10 +3990,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "lifecycle",
           "obsolete",
-          "request",
           "updates",
           "unmounted"
         ],
@@ -4350,7 +4028,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "hooks",
           "hook",
           "called",
@@ -4390,12 +4067,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "hooks",
           "hook",
-          "called",
-          "inside",
-          "callback"
+          "called"
         ],
         "patterns": [
           "Invalid hook call",
@@ -4431,12 +4105,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "props",
-          "component",
           "treats",
-          "whole",
-          "object"
+          "whole"
         ],
         "patterns": [
           "function Comp(prop) vs ({ prop })",
@@ -4472,17 +4143,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "props",
-          "component",
           "drops",
           "children",
           "required"
         ],
-        "patterns": [
-          "props.children",
-          "{children}"
-        ]
+        "patterns": []
       },
       "keywords": [
         "react",
@@ -4512,8 +4178,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
           "conditional",
           "expression",
           "renders",
@@ -4551,14 +4215,7 @@
       ],
       "triggers": {
         "skillIds": [],
-        "keywords": [
-          "react",
-          "rendering",
-          "return",
-          "in",
-          "component",
-          "function"
-        ],
+        "keywords": [],
         "patterns": [
           "Nothing was returned from render",
           "arrow component missing return",
@@ -4593,8 +4250,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
           "multiple",
           "jsx",
           "roots",
@@ -4633,9 +4288,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
-          "event",
           "prop",
           "capitalization",
           "jsx"
@@ -4673,15 +4325,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "context",
           "consumed",
-          "outside",
           "provider",
           "usecontext"
         ],
         "patterns": [
-          "useContext()",
           "Context consumed outside provider"
         ]
       },
@@ -4713,10 +4361,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "context",
           "provider",
-          "value",
           "recreated",
           "unnecessarily"
         ],
@@ -4754,12 +4399,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "routing",
-          "direct",
-          "navigation",
-          "to",
-          "nested"
+          "direct"
         ],
         "patterns": [
           "/dashboard",
@@ -4794,11 +4435,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "routing",
           "link",
           "full",
-          "page",
           "reload"
         ],
         "patterns": [
@@ -4837,8 +4476,6 @@
         "keywords": [
           "scope",
           "var",
-          "loop",
-          "callbacks",
           "share",
           "changing"
         ],
@@ -4873,11 +4510,7 @@
         "skillIds": [],
         "keywords": [
           "scope",
-          "deferred",
-          "callback",
-          "reads",
-          "variable",
-          "it"
+          "deferred"
         ],
         "patterns": [
           "stale closure JavaScript",
@@ -4914,10 +4547,8 @@
         "skillIds": [],
         "keywords": [
           "scope",
-          "function",
           "declaration",
           "shadows",
-          "nested",
           "foo"
         ],
         "patterns": [
@@ -4956,13 +4587,12 @@
         "keywords": [
           "scope",
           "block-scoped",
-          "variable",
           "unavailable",
-          "outside",
-          "block"
+          "block",
+          "referenceerror"
         ],
         "patterns": [
-          "ReferenceError"
+          "Uncaught ReferenceError"
         ]
       },
       "keywords": [
@@ -4995,15 +4625,12 @@
         "keywords": [
           "scope",
           "global",
-          "behavior",
           "detaching",
-          "method",
           "const"
         ],
         "patterns": [
           "detached method loses this",
-          "this is undefined callback",
-          "obj.method.bind(obj)"
+          "this is undefined callback"
         ]
       },
       "keywords": [
@@ -5034,12 +4661,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "arrow",
-          "callback",
           "captures",
-          "lexical",
-          "an"
+          "lexical"
         ],
         "patterns": [
           "arrow function this undefined",
@@ -5075,12 +4699,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "instance",
-          "method",
-          "passed",
-          "as",
-          "callback"
+          "passed"
         ],
         "patterns": [
           "Instance method passed as callback"
@@ -5114,11 +4734,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
-          "callback",
           "argument",
-          "order",
-          "is",
           "swaps"
         ],
         "patterns": [
@@ -5155,12 +4771,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
-          "default",
           "parameter",
           "handle",
-          "null",
-          "function"
+          "null"
         ],
         "patterns": [
           "Default parameter does not handle null"
@@ -5194,12 +4807,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
-          "function",
-          "returns",
-          "asynchronous",
-          "work",
-          "return"
+          "asynchronous"
         ],
         "patterns": [
           "Function returns before asynchronous"
@@ -5233,9 +4841,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "recursive",
-          "function",
           "termination",
           "condition",
           "repeated"
@@ -5273,11 +4879,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "recursive",
           "call",
           "reduce",
-          "function",
           "calls"
         ],
         "patterns": [
@@ -5314,12 +4918,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
-          "callback",
           "invoked",
           "once",
-          "completion",
-          "cb"
+          "completion"
         ],
         "patterns": [
           "if (err) cb(err) missing return",
@@ -5355,17 +4956,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
-          "function",
           "result",
-          "is",
-          "supplied",
-          "callback"
+          "supplied"
         ],
-        "patterns": [
-          "fn()",
-          "() => fn()"
-        ]
+        "patterns": []
       },
       "keywords": [
         "functions",
@@ -5395,11 +4989,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "rest",
           "parameter",
           "placing",
-          "function",
           "args"
         ],
         "patterns": [
@@ -5436,11 +5028,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "event",
-          "loop",
           "timer",
           "assumed",
-          "to",
           "run"
         ],
         "patterns": [
@@ -5476,15 +5065,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "event",
-          "loop",
           "promise",
-          "callback",
           "runs",
           "synchronous"
         ],
         "patterns": [
-          ".then()",
           "Promise callback runs after synchronous"
         ]
       },
@@ -5516,8 +5101,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "event",
-          "loop",
           "long",
           "synchronous",
           "freezes",
@@ -5557,12 +5140,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "event",
-          "loop",
           "microtask",
           "queue",
-          "delays",
-          "rendering"
+          "delays"
         ],
         "patterns": [
           "queueMicrotask starves render",
@@ -5598,11 +5178,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
-          "event",
-          "handler",
           "rejection",
-          "is",
           "caught"
         ],
         "patterns": [
@@ -5637,15 +5213,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "promise",
           "chain",
           "drops",
-          "returned",
-          "value"
+          "returned"
         ],
         "patterns": [
-          ".then()",
           "Promise chain drops returned value"
         ]
       },
@@ -5677,7 +5250,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "promise",
           "chain",
           "continues",
@@ -5718,10 +5290,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "promise",
           "settles",
-          "new",
           "resolve",
           "reject"
         ],
@@ -5759,11 +5329,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "promise",
           "executor",
           "marked",
-          "new",
           "resolve"
         ],
         "patterns": [
@@ -5799,11 +5367,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "cancellable",
           "operation",
           "receive",
-          "or",
           "observe"
         ],
         "patterns": [
@@ -5840,16 +5406,15 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "abort",
           "displayed",
-          "as",
           "ordinary",
-          "failure"
+          "failure",
+          "aborterror"
         ],
         "patterns": [
-          "AbortError",
-          "Abort error displayed as ordinary"
+          "Abort error displayed as ordinary",
+          "Uncaught AbortError"
         ]
       },
       "keywords": [
@@ -5880,7 +5445,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "async",
           "concurrent",
           "writes",
           "overwrite",
@@ -5921,15 +5485,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "sorting",
-          "changes",
-          "original",
-          "array"
+          "original"
         ],
         "patterns": [
-          ".sort()",
           "Sorting changes original array"
         ]
       },
@@ -5961,11 +5520,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "object",
-          "comparison",
-          "uses",
           "reference"
         ],
         "patterns": [
@@ -6000,15 +5554,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "array",
-          "includes",
-          "object",
-          "by"
+          "includes"
         ],
         "patterns": [
-          "includes()",
           "Array includes object by value"
         ]
       },
@@ -6040,15 +5588,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "array",
           "filtering",
           "result",
           "discarded"
         ],
         "patterns": [
-          ".filter()",
           "Array filtering result discarded"
         ]
       },
@@ -6080,8 +5624,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "reduce",
           "starts",
           "accumulator",
@@ -6121,12 +5663,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "map",
-          "callback",
-          "accidentally",
-          "returns"
+          "accidentally"
         ],
         "patterns": [
           "Map callback accidentally returns"
@@ -6160,15 +5698,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "json",
           "serialization",
           "loses",
           "unsupported"
         ],
         "patterns": [
-          "JSON.stringify()",
           "JSON serialization loses unsupported"
         ]
       },
@@ -6200,12 +5734,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "circular",
-          "object",
-          "cannot",
-          "be"
+          "circular"
         ],
         "patterns": [
           "TypeError: Converting circular",
@@ -6240,12 +5769,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "modules",
           "named",
           "export",
-          "imported",
-          "as",
-          "default"
+          "imported"
         ],
         "patterns": [
           "does not provide an export named",
@@ -6281,11 +5807,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "modules",
-          "default",
           "export",
           "imported",
-          "as",
           "named"
         ],
         "patterns": [
@@ -6322,10 +5845,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "modules",
-          "import",
           "path",
-          "uses",
           "filename",
           "case"
         ],
@@ -6363,12 +5883,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "modules",
           "circular",
           "imports",
           "produce",
-          "incomplete",
-          "values"
+          "incomplete"
         ],
         "patterns": [
           "Cannot access before initialization",
@@ -6404,11 +5922,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "modules",
-          "module",
-          "script",
           "loaded",
-          "as",
           "classic"
         ],
         "patterns": [
@@ -6444,12 +5958,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "modules",
-          "file",
-          "extension",
-          "in",
-          "browser",
-          "module"
+          "extension"
         ],
         "patterns": [
           "Missing file extension in browser"
@@ -6483,11 +5992,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "resizeobserver",
           "repeated",
-          "layout",
           "updates"
         ],
         "patterns": [
@@ -6524,12 +6030,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "mutationobserver",
-          "disconnected",
-          "new",
-          "cb"
+          "disconnected"
         ],
         "patterns": [
           "MutationObserver disconnect()",
@@ -6565,10 +6067,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "intersectionobserver",
-          "callback",
           "assumes",
           "entry"
         ],
@@ -6606,15 +6105,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "requestanimationframe",
-          "loop",
           "stops",
           "recursive"
         ],
         "patterns": [
-          "cancelAnimationFrame(",
           "requestAnimationFrame leak",
           "rAF loop runs after unmount"
         ]
@@ -6647,15 +6142,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "object",
           "url",
-          "is",
           "released"
         ],
         "patterns": [
-          "URL.createObjectURL()",
           "Object URL is never released"
         ]
       },
@@ -6687,16 +6177,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "file",
           "reader",
           "result",
           "accessed"
         ],
-        "patterns": [
-          "FileReader.result"
-        ]
+        "patterns": []
       },
       "keywords": [
         "browser",
@@ -6726,11 +6211,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "canvas",
           "drawing",
-          "uses",
           "dimensions"
         ],
         "patterns": [
@@ -6767,11 +6249,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "canvas",
-          "content",
-          "becomes",
           "blurry"
         ],
         "patterns": [
@@ -6808,17 +6286,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "web",
-          "storage",
-          "event",
           "fired"
         ],
-        "patterns": [
-          "storage",
-          "setItem()"
-        ]
+        "patterns": []
       },
       "keywords": [
         "browser",
@@ -6848,12 +6318,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "performance",
           "unnecessary",
           "child",
-          "rerenders",
-          "an"
+          "rerenders"
         ],
         "patterns": [
           "React.memo child rerenders",
@@ -6889,10 +6356,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "performance",
           "memoized",
-          "component",
           "rerenders",
           "memo"
         ],
@@ -6930,11 +6394,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "performance",
           "usememo",
           "dependency",
-          "is",
           "incomplete"
         ],
         "patterns": [
@@ -6971,12 +6432,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "performance",
           "usecallback",
-          "stabilize",
-          "function",
-          "fn"
+          "stabilize"
         ],
         "patterns": [
           "useCallback unstable deps",
@@ -7012,11 +6469,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "vite",
           "dependency",
           "pre-bundling",
           "dev",
-          "server",
           "esbuild"
         ],
         "patterns": [
@@ -7053,15 +6508,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "delegated",
           "click",
-          "handler",
-          "account",
-          "nested"
+          "account"
         ],
         "patterns": [
-          "event.target.matches(...)",
           "Delegated click handler does not"
         ]
       },
@@ -7093,12 +6544,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "delegated",
-          "event",
           "listener",
-          "attached",
-          "to"
+          "attached"
         ],
         "patterns": [
           "event delegation e.target.closest",
@@ -7134,10 +6582,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "dynamically",
           "inserted",
-          "script",
           "executes",
           "inserting"
         ],
@@ -7175,15 +6621,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
-          "element",
           "removed",
           "asynchronous",
-          "update",
-          "an"
+          "update"
         ],
         "patterns": [
-          "el.isConnected",
           "update detached DOM element",
           "parentNode is null async"
         ]
@@ -7216,12 +6658,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "duplicate",
-          "component",
           "initialization",
-          "widget",
-          "or"
+          "widget"
         ],
         "patterns": [
           "duplicate DOM elements init",
@@ -7257,15 +6696,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
-          "document",
           "query",
           "runs",
           "against",
           "running"
         ],
         "patterns": [
-          "iframe.contentDocument",
           "querySelector inside iframe null",
           "wrong document context iframe"
         ]
@@ -7298,15 +6734,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
           "shadow",
-          "content",
           "inaccessible",
           "ordinary",
           "selector"
         ],
         "patterns": [
-          "document.querySelector()",
           "Shadow DOM content inaccessible through"
         ]
       },
@@ -7338,16 +6771,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "dom",
-          "document",
           "fragment",
           "assumed",
-          "to",
           "remain"
         ],
         "patterns": [
           "DocumentFragment empty after append",
-          "fragment.childNodes.length === 0",
           "DocumentFragment consumed"
         ]
       },
@@ -7379,7 +6808,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "passive",
           "listener",
           "attempts",
@@ -7419,11 +6847,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "pointer",
-          "interaction",
           "breaks",
-          "on",
           "touch"
         ],
         "patterns": [
@@ -7460,16 +6885,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "pointer",
           "drag",
-          "state",
-          "is",
           "cleared"
         ],
         "patterns": [
-          "setPointerCapture",
-          "releasePointerCapture",
           "pointercancel release capture"
         ]
       },
@@ -7501,15 +6921,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "mouse",
           "coordinates",
-          "interpreted",
-          "as",
-          "page"
+          "interpreted"
         ],
         "patterns": [
-          "clientX",
           "Mouse coordinates interpreted as page"
         ]
       },
@@ -7541,7 +6957,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "keyboard",
           "shortcut",
           "fires",
@@ -7550,7 +6965,6 @@
         ],
         "patterns": [
           "keydown inside input",
-          "event.target.isContentEditable",
           "shortcut fires while typing"
         ]
       },
@@ -7582,15 +6996,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "repeated",
           "keydown",
-          "creates",
           "duplicate",
           "actions"
         ],
         "patterns": [
-          "repeat",
           "Repeated keydown creates duplicate"
         ]
       },
@@ -7622,11 +7033,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "event",
           "listener",
           "relies",
-          "on",
           "obsolete"
         ],
         "patterns": [
@@ -7662,11 +7070,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
-          "form",
-          "validation",
           "runs",
-          "custom",
           "field"
         ],
         "patterns": [
@@ -7703,12 +7107,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "submit",
-          "handler",
-          "attached",
-          "to",
-          "event"
+          "attached"
         ],
         "patterns": [
           "button click instead of submit",
@@ -7744,12 +7144,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "events",
           "enter",
           "key",
           "bypasses",
-          "intended",
-          "custom"
+          "intended"
         ],
         "patterns": [
           "Enter key default form submit",
@@ -7785,15 +7183,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
-          "page",
           "visibility",
-          "change",
           "leaves"
         ],
         "patterns": [
-          "document.hidden",
           "Page visibility change leaves animation"
         ]
       },
@@ -7825,15 +7218,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
           "beforeunload",
-          "handler",
           "blocks",
           "normal"
         ],
         "patterns": [
-          "beforeunload",
           "Beforeunload handler blocks normal"
         ]
       },
@@ -7865,12 +7254,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "url",
           "query",
           "parameter",
-          "encoded",
-          "string"
+          "encoded"
         ],
         "patterns": [
           "URLSearchParams encoding",
@@ -7906,11 +7293,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "urlsearchparams",
-          "value",
-          "becomes",
-          "string",
           "prototype"
         ],
         "patterns": [
@@ -7947,7 +7330,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "cross-origin",
           "fetch",
           "omits",
@@ -7988,12 +7370,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "preflight",
           "triggered",
-          "by",
-          "unnecessary",
-          "custom"
+          "unnecessary"
         ],
         "patterns": [
           "CORS preflight OPTIONS",
@@ -8029,12 +7408,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "json",
-          "response",
-          "parsed",
-          "html",
-          "page"
+          "parsed"
         ],
         "patterns": [
           "SyntaxError: Unexpected token '<'",
@@ -8069,15 +7443,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "api",
-          "returns",
-          "different",
           "shape",
           "expected"
         ],
         "patterns": [
-          "data.results",
           "API returns different shape than"
         ]
       },
@@ -8109,12 +7478,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "empty",
-          "array",
-          "is",
-          "mistaken",
-          "data"
+          "mistaken"
         ],
         "patterns": [
           "if (!results)",
@@ -8149,12 +7514,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "api",
           "pagination",
           "stops",
-          "prematurely",
-          "loop"
+          "prematurely"
         ],
         "patterns": [
           "next_page_token ignored",
@@ -8190,8 +7552,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "request",
           "sends",
           "stale",
           "authentication",
@@ -8231,11 +7591,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "repeated",
-          "requests",
           "caused",
-          "by",
           "retry"
         ],
         "patterns": [
@@ -8272,16 +7629,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "number",
-          "input",
-          "returns",
-          "string",
           "typeof"
         ],
         "patterns": [
-          "typeof input.value === \"string\"",
-          "type=\"number\""
+          "typeof input.value === \"string\""
         ]
       },
       "keywords": [
@@ -8312,15 +7663,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "checkbox",
-          "value",
           "mistaken",
-          "checked",
-          "state"
+          "checked"
         ],
         "patterns": [
-          "checkbox.value",
           "Checkbox value mistaken for checked"
         ]
       },
@@ -8352,12 +7699,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "formdata",
           "omits",
-          "unnamed",
-          "input",
-          "value"
+          "unnamed"
         ],
         "patterns": [
           "new FormData(form)",
@@ -8392,12 +7736,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "formdata",
           "excludes",
           "disabled",
-          "fields",
-          "new"
+          "fields"
         ],
         "patterns": [
           "FormData missing disabled input",
@@ -8433,11 +7775,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "file",
-          "input",
-          "cannot",
-          "be",
           "populated"
         ],
         "patterns": [
@@ -8474,7 +7811,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
           "date",
           "parsing",
           "shifts",
@@ -8515,8 +7851,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "forms",
-          "input",
           "composition",
           "interrupted",
           "multilingual",
@@ -8556,17 +7890,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "prototype",
           "pollution",
-          "object",
           "assignment",
           "untrusted"
         ],
-        "patterns": [
-          "__proto__",
-          "constructor"
-        ]
+        "patterns": []
       },
       "keywords": [
         "security",
@@ -8596,10 +7925,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "dom-based",
           "injection",
-          "document",
           "write",
           "user-controlled"
         ],
@@ -8636,12 +7963,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "regular",
           "expression",
           "excessive",
-          "backtracking",
-          "nested"
+          "backtracking"
         ],
         "patterns": [
           "RegExp catastrophic backtracking",
@@ -8677,11 +8002,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "initialized",
           "props",
-          "becomes",
           "stale"
         ],
         "patterns": [
@@ -8717,8 +8039,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "parent",
           "child",
           "maintain",
@@ -8758,12 +8078,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "update",
-          "uses",
-          "stale",
-          "array"
+          "stale"
         ],
         "patterns": [
           "stale array reference useState",
@@ -8799,12 +8115,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
-          "object",
           "update",
-          "loses",
-          "nested"
+          "loses"
         ],
         "patterns": [
           "nested object state lost",
@@ -8840,15 +8152,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "reducer",
-          "returns",
           "undefined",
           "usereducer"
         ],
         "patterns": [
-          "useReducer",
           "Reducer returns undefined"
         ]
       },
@@ -8880,8 +8188,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "state",
           "reducer",
           "mutates",
           "existing",
@@ -8921,8 +8227,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "strictmode",
           "replay",
           "exposes",
@@ -8962,11 +8266,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "effect",
           "cleanup",
-          "uses",
           "stale"
         ],
         "patterns": [
@@ -9003,11 +8304,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "effects",
           "effect",
           "depends",
-          "on",
           "entire"
         ],
         "patterns": [
@@ -9044,10 +8342,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
-          "component",
-          "state",
           "resets",
           "unstable"
         ],
@@ -9085,11 +8379,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "rendering",
-          "component",
           "defined",
-          "inside",
           "defining"
         ],
         "patterns": [
@@ -9126,9 +8416,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "forms",
-          "form",
           "submission",
           "loses",
           "updated"
@@ -9167,9 +8454,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "routing",
-          "nested",
           "route",
           "renders",
           "parent"
@@ -9208,7 +8493,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "vite",
           "base",
           "path",
           "breaks",
@@ -9246,14 +8530,7 @@
       ],
       "triggers": {
         "skillIds": [],
-        "keywords": [
-          "vite",
-          "client",
-          "environment",
-          "variable",
-          "is",
-          "or"
-        ],
+        "keywords": [],
         "patterns": [
           "import.meta.env.API_URL"
         ]
@@ -9286,15 +8563,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "window",
           "onload",
-          "handler",
           "overwritten"
         ],
         "patterns": [
-          "window.onload",
           "window.onload handler overwritten"
         ]
       },
@@ -9326,9 +8599,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "page",
           "initialization",
           "misses",
           "restored"
@@ -9367,8 +8637,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "pagehide",
           "cleanup",
           "breaks",
@@ -9408,15 +8676,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "unload",
-          "handler",
           "prevents",
           "back-forward"
         ],
         "patterns": [
-          "unload",
           "Unload handler prevents back-forward"
         ]
       },
@@ -9448,10 +8712,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "resize",
-          "event",
           "fires",
           "frequently"
         ],
@@ -9489,15 +8750,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "resizeobserver",
-          "is",
-          "fallback",
-          "in"
+          "fallback"
         ],
         "patterns": [
-          "ResizeObserver",
           "ResizeObserver is used without a"
         ]
       },
@@ -9529,12 +8785,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "intersectionobserver",
           "threshold",
-          "misunderstood",
-          "callback"
+          "misunderstood"
         ],
         "patterns": [
           "IntersectionObserver threshold",
@@ -9570,11 +8823,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "intersectionobserver",
           "root",
-          "is",
           "scroll"
         ],
         "patterns": [
@@ -9611,10 +8861,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "mutationobserver",
-          "callback",
           "observes",
           "own"
         ],
@@ -9652,8 +8899,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "mutationobserver",
           "observes",
           "subtree",
@@ -9693,12 +8938,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "requestanimationframe",
           "timestamp",
-          "ignored",
-          "cb"
+          "ignored"
         ],
         "patterns": [
           "requestAnimationFrame timestamp",
@@ -9734,11 +8976,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "animation",
           "frame",
-          "loop",
           "duplicates"
         ],
         "patterns": [
@@ -9775,15 +9013,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "idle",
-          "callback",
           "runs",
           "promptly"
         ],
         "patterns": [
-          "requestIdleCallback",
           "Idle callback never runs promptly"
         ]
       },
@@ -9815,9 +9049,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "web",
           "worker",
           "receives",
           "non-cloneable"
@@ -9855,12 +9086,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "worker",
           "remains",
-          "active",
-          "component"
+          "active"
         ],
         "patterns": [
           "worker.terminate cleanup",
@@ -9896,16 +9124,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "worker",
           "failure",
-          "is",
           "surfaced"
         ],
         "patterns": [
           "worker.onerror not handled",
-          "worker.onmessageerror",
           "Web Worker silent error hang"
         ]
       },
@@ -9937,11 +9161,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "service-worker",
           "update",
-          "is",
           "communicated"
         ],
         "patterns": [
@@ -9978,8 +9199,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "service",
           "worker",
           "serves",
@@ -10019,12 +9238,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "service",
           "worker",
-          "intercepts",
-          "api"
+          "intercepts"
         ],
         "patterns": [
           "ServiceWorker intercepts API",
@@ -10060,11 +9276,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "clipboard",
           "write",
-          "outside",
           "secure"
         ],
         "patterns": [
@@ -10101,11 +9314,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "clipboard",
-          "read",
-          "is",
           "blocked"
         ],
         "patterns": [
@@ -10142,15 +9351,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "web",
           "share",
-          "api",
           "unavailable"
         ],
         "patterns": [
-          "navigator.share",
           "Web Share API unavailable on desktop"
         ]
       },
@@ -10182,15 +9386,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "fullscreen",
-          "request",
           "rejected",
           "requestfullscreen"
         ],
         "patterns": [
-          "requestFullscreen()",
           "Fullscreen request rejected"
         ]
       },
@@ -10222,15 +9422,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "local",
-          "media",
           "permission",
           "remains"
         ],
         "patterns": [
-          "getUserMedia()",
           "Local media permission remains"
         ]
       },
@@ -10262,9 +9458,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "media",
           "stream",
           "continues",
           "camera"
@@ -10303,12 +9496,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "audiocontext",
           "remains",
-          "suspended",
-          "new"
+          "suspended"
         ],
         "patterns": [
           "AudioContext suspended autoplay",
@@ -10344,17 +9534,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "canvas",
-          "context",
           "lost",
           "webglcontextlost"
         ],
-        "patterns": [
-          "webglcontextlost",
-          "contextlost"
-        ]
+        "patterns": []
       },
       "keywords": [
         "browser",
@@ -10384,15 +9568,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
-          "object",
           "url",
-          "revoked",
-          "image"
+          "revoked"
         ],
         "patterns": [
-          "URL.revokeObjectURL()",
           "Object URL revoked before image loads"
         ]
       },
@@ -10424,12 +9603,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "temporary",
           "download",
-          "url",
-          "is"
+          "url"
         ],
         "patterns": [
           "revokeObjectURL too early",
@@ -10465,11 +9641,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "apis",
           "indexeddb",
           "transaction",
-          "becomes",
           "inactive"
         ],
         "patterns": [
@@ -10506,16 +9679,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "map",
           "key",
           "lookup",
           "structurally"
         ],
         "patterns": [
-          "map.get({id: 1})",
-          "{id: 1}"
+          "map.get({id: 1})"
         ]
       },
       "keywords": [
@@ -10546,12 +9716,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "set",
           "contains",
-          "duplicate-looking",
-          "objects"
+          "duplicate-looking"
         ],
         "patterns": [
           "Set duplicate objects JS",
@@ -10587,12 +9754,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "integer-like",
-          "object",
-          "keys",
-          "do"
+          "keys"
         ],
         "patterns": [
           "Object.keys integer key order",
@@ -10628,10 +9791,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "numeric",
-          "strings",
           "sort",
           "lexicographically"
         ],
@@ -10668,11 +9828,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "sort",
           "comparator",
-          "returns",
           "boolean"
         ],
         "patterns": []
@@ -10705,10 +9862,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "date",
-          "strings",
           "compared",
           "lexicographically"
         ],
@@ -10746,9 +9900,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "invalid",
           "date",
           "silently",
           "propagates"
@@ -10786,8 +9937,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "date",
           "month",
           "index",
@@ -10827,8 +9976,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "date",
           "constructor",
           "interprets",
@@ -10868,9 +10015,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "json",
           "stringify",
           "drops",
           "undefined"
@@ -10909,16 +10053,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "json",
           "stringify",
           "converts",
-          "non-finite"
+          "non-finite",
+          "nan",
+          "infinity"
         ],
-        "patterns": [
-          "Infinity"
-        ]
+        "patterns": []
       },
       "keywords": [
         "data",
@@ -10948,8 +10089,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "structured",
           "clone",
           "rejects",
@@ -10988,11 +10127,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "bigint",
-          "cannot",
-          "be",
           "serialized"
         ],
         "patterns": [
@@ -11028,8 +10163,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "numeric",
           "precision",
           "lost",
@@ -11069,8 +10202,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "unicode",
           "character",
           "count",
@@ -11108,9 +10239,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "string",
           "slice",
           "splits",
           "surrogate"
@@ -11149,10 +10277,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "locale-sensitive",
-          "comparison",
           "gives",
           "sorting"
         ],
@@ -11190,8 +10315,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "optional",
           "chaining",
           "hides",
@@ -11231,12 +10354,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
           "nullish",
           "fallback",
-          "confused",
-          "logical"
+          "confused"
         ],
         "patterns": [
           "logical OR replaces zero",
@@ -11272,16 +10392,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "handling",
-          "logical",
           "assignment",
           "overwrites",
           "meaningful"
         ],
-        "patterns": [
-          "||="
-        ]
+        "patterns": []
       },
       "keywords": [
         "data",
@@ -11311,9 +10426,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "nested",
-          "context",
           "provider",
           "shadows",
           "outer"
@@ -11352,8 +10464,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "context",
           "updates",
           "rerender",
           "unrelated",
@@ -11393,12 +10503,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "render",
-          "updates",
-          "component",
-          "is",
-          "rendering"
+          "updates"
         ],
         "patterns": [
           "Too many re-renders React",
@@ -11434,15 +10540,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
-          "an",
-          "old",
-          "request",
           "cleanup",
-          "aborts"
+          "aborts",
+          "abortcontroller"
         ],
         "patterns": [
-          "AbortController",
           "An old request's cleanup aborts a newer"
         ]
       },
@@ -11474,7 +10576,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "react",
           "transition",
           "update",
           "mistaken",
@@ -11482,7 +10583,6 @@
           "starttransition"
         ],
         "patterns": [
-          "startTransition()",
           "Transition update mistaken for"
         ]
       },
@@ -11514,11 +10614,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "resource",
-          "loading",
-          "module",
           "initialization",
-          "is",
           "expected"
         ],
         "patterns": [
@@ -11555,11 +10651,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
           "domcontentloaded",
           "assumed",
-          "to",
           "wait"
         ],
         "patterns": [
@@ -11596,8 +10689,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
           "late",
           "dom-ready",
           "initialization",
@@ -11637,15 +10728,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
           "bfcache",
           "restore",
           "repeats",
           "one-time"
         ],
         "patterns": [
-          "pageshow",
           "event.persisted === true"
         ]
       },
@@ -11677,9 +10765,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
-          "page",
           "freeze",
           "leaves",
           "pending"
@@ -11718,11 +10803,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
           "visibility",
-          "handler",
-          "reads",
           "stale"
         ],
         "patterns": [
@@ -11758,10 +10839,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
-          "async",
-          "dom",
           "listener",
           "rejection"
         ],
@@ -11799,9 +10876,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
-          "event",
           "listener",
           "options",
           "mismatch"
@@ -11840,8 +10914,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "browser",
-          "lifecycle",
           "abortcontroller",
           "reused",
           "abort",
@@ -11881,7 +10953,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "fetch",
           "timeout",
           "implemented",
@@ -11922,8 +10993,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "request",
           "body",
           "reused",
           "consumption",
@@ -11962,8 +11031,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "request",
           "retry",
           "reuses",
           "non-replayable",
@@ -12003,7 +11070,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "fetch",
           "redirect",
           "hides",
@@ -12044,11 +11110,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "api",
           "timeout",
           "mistaken",
-          "http",
           "status"
         ],
         "patterns": [
@@ -12085,12 +11148,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "http",
           "parsed",
-          "as",
-          "ordinary",
-          "json"
+          "ordinary"
         ],
         "patterns": [
           "HTTP 304 response.json error",
@@ -12126,12 +11185,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "streaming",
-          "response",
           "completes",
-          "reader",
-          "loop"
+          "reader"
         ],
         "patterns": [
           "Streaming response never completes"
@@ -12165,7 +11221,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "stream",
           "reader",
           "lock",
@@ -12206,15 +11261,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "new",
           "eventsource",
-          "is",
-          "created",
-          "on"
+          "created"
         ],
         "patterns": [
-          "onerror",
           "A new EventSource is created on every"
         ]
       },
@@ -12246,7 +11296,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "eventsource",
           "authentication",
           "header",
@@ -12287,8 +11336,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
-          "old",
           "websocket",
           "remains",
           "active",
@@ -12328,7 +11375,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "websocket",
           "send",
           "called",
@@ -12368,10 +11414,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "websocket",
           "reconnect",
-          "loop",
           "ignores",
           "backoff"
         ],
@@ -12409,7 +11453,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "networking",
           "websocket",
           "heartbeat",
           "detects",
@@ -12450,17 +11493,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "localstorage",
           "access",
           "crashes",
-          "server-side",
-          "rendering"
+          "server-side"
         ],
-        "patterns": [
-          "window.localStorage",
-          "window"
-        ]
+        "patterns": []
       },
       "keywords": [
         "storage",
@@ -12490,7 +11528,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "concurrent",
           "tabs",
           "overwrite",
@@ -12531,15 +11568,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "indexeddb",
-          "request",
           "result",
-          "read",
           "completion"
         ],
         "patterns": [
-          "request.result",
           "IndexedDB request result read before"
         ]
       },
@@ -12571,7 +11604,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "indexeddb",
           "schema",
           "upgrade",
@@ -12612,12 +11644,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "cache",
-          "api",
           "matching",
-          "ignores",
-          "request"
+          "ignores"
         ],
         "patterns": [
           "Cache API caches.match Vary",
@@ -12653,12 +11682,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "storage",
           "session",
-          "state",
-          "lost",
-          "on",
-          "page"
+          "lost"
         ],
         "patterns": [
           "useState lost on page refresh",
@@ -12694,7 +11719,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "postmessage",
           "accepts",
           "messages",
@@ -12735,9 +11759,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "security",
           "postmessage",
-          "uses",
           "wildcard",
           "target",
           "origin"
@@ -12775,12 +11797,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
           "map",
           "mutation",
-          "trigger",
-          "react"
+          "trigger"
         ],
         "patterns": [
           "Map.set useState no rerender",
@@ -12816,12 +11835,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
           "set",
           "mutation",
-          "trigger",
-          "react"
+          "trigger"
         ],
         "patterns": [
           "Set.add useState no rerender",
@@ -12857,16 +11873,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
           "sparse-array",
           "holes",
           "mistaken",
           "explicit"
         ],
         "patterns": [
-          "map()",
-          "forEach()"
+          "map()"
         ]
       },
       "keywords": [
@@ -12897,11 +11910,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
-          "array",
           "spread",
-          "on",
           "non-iterable"
         ],
         "patterns": [
@@ -12937,9 +11946,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
-          "object",
           "spread",
           "omits",
           "prototype"
@@ -12978,10 +11984,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
           "destructuring",
-          "default",
           "ignores",
           "null"
         ],
@@ -13018,8 +12021,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
           "rest",
           "destructuring",
           "accidentally",
@@ -13059,9 +12060,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
-          "function",
           "parameter",
           "destructuring",
           "crashes"
@@ -13100,15 +12098,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
-          "object",
           "freeze",
-          "assumed",
-          "to"
+          "assumed"
         ],
         "patterns": [
-          "Object.freeze()",
           "Object freeze assumed to deep-freeze"
         ]
       },
@@ -13140,12 +12133,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "data",
-          "structures",
-          "array",
           "copy",
-          "shares",
-          "nested"
+          "shares"
         ],
         "patterns": [
           "array shallow copy mutates",
@@ -13181,12 +12170,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
           "differs",
-          "inside",
-          "class",
-          "field",
-          "callback"
+          "field"
         ],
         "patterns": [
           "class field arrow vs prototype",
@@ -13222,15 +12207,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
           "private",
-          "class",
           "field",
-          "accessed",
-          "outside"
+          "accessed"
         ],
         "patterns": [
-          "object.#field",
           "Private class field accessed outside"
         ]
       },
@@ -13262,11 +12243,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
-          "static",
-          "method",
           "called",
-          "on",
           "instance"
         ],
         "patterns": [
@@ -13303,7 +12280,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
           "getter",
           "recursively",
           "accesses",
@@ -13344,7 +12320,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
           "setter",
           "recursively",
           "assigns",
@@ -13385,15 +12360,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
-          "object",
           "keys",
           "omits",
-          "symbol-keyed",
-          "properties"
+          "symbol-keyed"
         ],
         "patterns": [
-          "Object.keys()",
           "Object.keys() omits Symbol-keyed"
         ]
       },
@@ -13425,7 +12396,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
           "proxy",
           "get",
           "trap",
@@ -13466,7 +12436,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "language",
           "proxy",
           "set",
           "trap",
@@ -13507,15 +12476,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
-          "layout",
           "thrashing",
           "alternating",
-          "reads",
           "writes"
         ],
         "patterns": [
-          "offsetHeight",
           "Layout thrashing from alternating reads"
         ]
       },
@@ -13547,9 +12512,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "large",
-          "dom",
           "update",
           "blocks",
           "main"
@@ -13588,11 +12551,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "per-item",
-          "event",
           "listeners",
-          "create",
           "measurable"
         ],
         "patterns": [
@@ -13629,7 +12589,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "expensive",
           "derived",
           "computation",
@@ -13670,11 +12629,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "debounce",
           "executes",
           "continuous",
-          "input",
           "debounced"
         ],
         "patterns": [
@@ -13711,7 +12668,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "throttle",
           "executes",
           "stale",
@@ -13752,11 +12708,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "memory",
           "leak",
           "global",
-          "event",
           "subscription"
         ],
         "patterns": [
@@ -13793,12 +12747,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "closure",
           "retains",
           "large",
-          "obsolete",
-          "object"
+          "obsolete"
         ],
         "patterns": [
           "closure memory leak retains",
@@ -13834,12 +12786,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "detached",
-          "dom",
           "nodes",
-          "retained",
-          "in"
+          "retained"
         ],
         "patterns": [
           "detached DOM nodes memory leak",
@@ -13875,10 +12824,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "observer",
-          "callback",
-          "creates",
           "self-sustaining",
           "feedback"
         ],
@@ -13916,8 +12862,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
-          "web",
           "worker",
           "transfers",
           "copied",
@@ -13957,12 +12901,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "performance",
           "large",
-          "image",
           "decode",
-          "measured",
-          "interaction"
+          "measured"
         ],
         "patterns": [
           "img decoding async jank",

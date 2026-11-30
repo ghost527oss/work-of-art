@@ -18,11 +18,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "colon"
+          "colon",
+          "syntaxerror"
         ],
         "patterns": [
-          "SyntaxError",
-          "expected ':'"
+          "expected ':'",
+          "SyntaxError: '"
         ]
       },
       "keywords": [
@@ -107,10 +108,12 @@
       ],
       "triggers": {
         "skillIds": [],
-        "keywords": [],
+        "keywords": [
+          "modulenotfounderror"
+        ],
         "patterns": [
-          "ModuleNotFoundError",
-          "No module named"
+          "No module named",
+          "ModuleNotFoundError: '"
         ]
       },
       "keywords": [
@@ -138,7 +141,6 @@
         "skillIds": [],
         "keywords": [],
         "patterns": [
-          "circular import",
           "partially initialized module"
         ]
       },
@@ -227,7 +229,7 @@
           "keyerror"
         ],
         "patterns": [
-          "KeyError"
+          "KeyError: '"
         ]
       },
       "keywords": [
@@ -254,10 +256,8 @@
         "skillIds": [],
         "keywords": [],
         "patterns": [
-          "=[])",
-          "={})",
-          "=[],",
-          "={},"
+          "=[]):",
+          "={}):"
         ]
       },
       "keywords": [
@@ -284,12 +284,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
           "debug"
         ],
         "patterns": [
-          "debug=True",
-          "app.run("
+          "debug=True"
         ]
       },
       "keywords": [
@@ -315,11 +313,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "flask",
           "view"
         ],
         "patterns": [
-          "@app.route(",
           "did not return a valid response"
         ]
       },
@@ -346,14 +342,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "unprocessable"
         ],
-        "patterns": [
-          "@app.post(",
-          "422",
-          "Unprocessable"
-        ]
+        "patterns": []
       },
       "keywords": [
         "fastapi",
@@ -379,13 +370,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "fastapi",
           "async",
           "blocking"
         ],
         "patterns": [
-          "async def",
-          "time.sleep(",
           "requests.get("
         ]
       },
@@ -417,8 +405,7 @@
         "patterns": [
           "execute(f\"",
           "execute(f'",
-          "execute(\"%",
-          ".format("
+          "execute(\"%"
         ]
       },
       "keywords": [
@@ -445,15 +432,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "object",
-          "references",
-          "variables",
           "share",
-          "list",
           "followed"
         ],
         "patterns": [
-          "b = a",
           "Two variables unexpectedly share a list"
         ]
       },
@@ -485,9 +467,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "mutable",
-          "default",
           "argument",
           "persists",
           "calls"
@@ -527,13 +507,11 @@
         "keywords": [
           "imports",
           "local",
-          "module",
           "shadows",
           "standard",
           "library"
         ],
         "patterns": [
-          "json.py",
           "random.py"
         ]
       },
@@ -565,16 +543,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
           "relative",
-          "file",
           "path",
-          "depends",
-          "on"
+          "depends"
         ],
         "patterns": [
           "FileNotFoundError relative path",
-          "Path(__file__).resolve()",
           "open() fails different cwd"
         ]
       },
@@ -609,7 +583,6 @@
           "exceptions",
           "exception",
           "swallowed",
-          "handling",
           "outcome",
           "except"
         ],
@@ -648,14 +621,13 @@
         "keywords": [
           "scope",
           "global",
-          "variable",
           "modified",
           "declaration",
           "unboundlocalerror"
         ],
         "patterns": [
-          "UnboundLocalError",
-          "Global variable modified without global"
+          "Global variable modified without global",
+          "UnboundLocalError: '"
         ]
       },
       "keywords": [
@@ -688,14 +660,12 @@
         "keywords": [
           "scope",
           "nonlocal",
-          "variable",
           "modified",
-          "unboundlocalerror",
-          "an"
+          "unboundlocalerror"
         ],
         "patterns": [
-          "UnboundLocalError",
-          "Nonlocal variable modified incorrectly"
+          "Nonlocal variable modified incorrectly",
+          "UnboundLocalError: '"
         ]
       },
       "keywords": [
@@ -727,10 +697,8 @@
         "skillIds": [],
         "keywords": [
           "scope",
-          "loop",
           "else",
           "suite",
-          "is",
           "skipped"
         ],
         "patterns": [
@@ -767,16 +735,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "boolean",
           "passes",
-          "an",
           "integer",
-          "check"
+          "true",
+          "false"
         ],
-        "patterns": [
-          "isinstance(value, int)"
-        ]
+        "patterns": []
       },
       "keywords": [
         "types",
@@ -806,11 +771,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "mutable",
-          "class",
           "attribute",
-          "is",
           "unintentionally"
         ],
         "patterns": [
@@ -847,15 +809,13 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "ordering",
-          "comparison",
-          "string",
-          "number",
-          "raises"
+          "raises",
+          "typeerror"
         ],
         "patterns": [
-          "\"10\" < 2"
+          "\"10\" < 2",
+          "TypeError: '"
         ]
       },
       "keywords": [
@@ -886,7 +846,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "float",
           "integer",
           "index",
@@ -926,12 +885,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "truthiness",
-          "assumption",
-          "check",
-          "if",
-          "value"
+          "assumption"
         ],
         "patterns": [
           "if value is not None truthiness",
@@ -967,14 +922,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "none",
           "compared",
           "numerical",
-          "value",
           "typeerror"
         ],
-        "patterns": []
+        "patterns": [
+          "TypeError: '"
+        ]
       },
       "keywords": [
         "types",
@@ -1004,10 +959,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "types",
           "in-place",
           "operation",
-          "returns",
           "none",
           "assignment"
         ],
@@ -1043,12 +996,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "lists",
-          "list",
           "multiplication",
-          "shares",
-          "nested",
-          "references"
+          "shares"
         ],
         "patterns": [
           "matrix = [[0] * 3] * 3",
@@ -1083,11 +1032,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "lists",
           "deep",
           "copying",
           "duplicates",
-          "objects",
           "intended"
         ],
         "patterns": [
@@ -1124,7 +1071,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "lists",
           "dictionary",
           "keys",
           "overwritten",
@@ -1174,8 +1120,7 @@
         ],
         "patterns": [
           "KeyError dict lookup",
-          "dict.get() missing key",
-          "KeyError:"
+          "dict.get() missing key"
         ]
       },
       "keywords": [
@@ -1208,9 +1153,6 @@
         "keywords": [
           "dictionaries",
           "dictionary",
-          "iteration",
-          "order",
-          "is",
           "mistaken"
         ],
         "patterns": [
@@ -1247,10 +1189,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "iterator",
           "exhausted",
-          "first",
           "generator",
           "map"
         ],
@@ -1288,10 +1228,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "generator",
-          "cannot",
-          "be",
           "indexed",
           "typeerror"
         ],
@@ -1328,11 +1265,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "generator",
           "yields",
           "nothing",
-          "function",
           "reaches"
         ],
         "patterns": [
@@ -1367,15 +1302,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "stopiteration",
           "raised",
-          "inside",
-          "generator",
-          "becomes"
+          "generator"
         ],
         "patterns": [
-          "StopIteration",
           "RuntimeError: generator raised"
         ]
       },
@@ -1407,12 +1338,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "collection",
           "modified",
-          "mutating",
-          "list",
-          "dict"
+          "mutating"
         ],
         "patterns": [
           "dictionary changed size",
@@ -1449,7 +1377,6 @@
         "skillIds": [],
         "keywords": [
           "comprehensions",
-          "variable",
           "leakage",
           "assumption",
           "comprehension",
@@ -1489,7 +1416,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "positional",
           "argument",
           "follows",
@@ -1528,7 +1454,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "unpacked",
           "arguments",
           "shape",
@@ -1536,7 +1461,8 @@
           "caused"
         ],
         "patterns": [
-          "Unpacked arguments have wrong shape"
+          "Unpacked arguments have wrong shape",
+          "TypeError: '"
         ]
       },
       "keywords": [
@@ -1567,9 +1493,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "recursive",
-          "function",
           "exceeds",
           "recursion",
           "depth"
@@ -1607,11 +1531,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "lambda",
           "captures",
-          "loop",
-          "variable",
           "late"
         ],
         "patterns": [
@@ -1648,11 +1569,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "decorator",
           "drops",
           "original",
-          "metadata",
           "wrapper"
         ],
         "patterns": [
@@ -1689,12 +1608,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "decorator",
-          "returns",
-          "no",
           "wrapped",
-          "result"
+          "result",
+          "none"
         ],
         "patterns": [
           "Decorator returns no wrapped result"
@@ -1728,15 +1645,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "instance",
-          "method",
           "self",
           "typeerror",
           "reports"
         ],
         "patterns": [
-          "Instance method missing self"
+          "Instance method missing self",
+          "TypeError: '"
         ]
       },
       "keywords": [
@@ -1767,11 +1683,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "instance",
           "attribute",
           "shadows",
-          "class",
           "assigning"
         ],
         "patterns": [
@@ -1808,7 +1722,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "superclass",
           "initialization",
           "subclass",
@@ -1849,12 +1762,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
-          "method",
           "declared",
-          "static",
-          "attempts",
-          "to"
+          "attempts"
         ],
         "patterns": [
           "Method incorrectly declared static"
@@ -1888,11 +1797,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
-          "custom",
           "instances",
-          "need",
-          "value",
           "equality"
         ],
         "patterns": [
@@ -1932,13 +1837,11 @@
           "exceptions",
           "broad",
           "exception",
-          "handler",
           "hides",
           "unrelated"
         ],
         "patterns": [
-          "except:",
-          "except Exception:"
+          "except:"
         ]
       },
       "keywords": [
@@ -1972,13 +1875,9 @@
           "exceptions",
           "finally",
           "block",
-          "overrides",
-          "return",
-          "value"
+          "overrides"
         ],
-        "patterns": [
-          "finally"
-        ]
+        "patterns": []
       },
       "keywords": [
         "exceptions",
@@ -2009,16 +1908,11 @@
         "skillIds": [],
         "keywords": [
           "exceptions",
-          "new",
           "exception",
           "loses",
-          "an",
           "explicit"
         ],
-        "patterns": [
-          "__cause__",
-          "from None"
-        ]
+        "patterns": []
       },
       "keywords": [
         "exceptions",
@@ -2048,12 +1942,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "file",
           "encoding",
           "unicodedecodeerror",
-          "reading",
-          "text"
+          "reading"
         ],
         "patterns": [
           "File encoding causes UnicodeDecodeError"
@@ -2086,10 +1977,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "file",
           "pointer",
-          "at",
           "end",
           "calling"
         ],
@@ -2127,12 +2015,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "json",
           "serialization",
-          "cannot",
-          "handle",
-          "custom",
-          "object"
+          "handle"
         ],
         "patterns": [
           "TypeError: Object of type X is not JSON",
@@ -2167,16 +2051,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "environment",
           "package",
           "installed",
-          "in",
           "virtual",
           "modulenotfounderror"
         ],
         "patterns": [
-          "ModuleNotFoundError",
-          "Package installed in wrong virtual"
+          "Package installed in wrong virtual",
+          "ModuleNotFoundError: '"
         ]
       },
       "keywords": [
@@ -2207,10 +2089,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "strings",
           "backslash",
           "interpreted",
-          "as",
           "escape",
           "sequence"
         ],
@@ -2247,11 +2127,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "strings",
           "repeated",
-          "string",
           "concatenation",
-          "is",
           "slow"
         ],
         "patterns": [
@@ -2287,17 +2164,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "strings",
-          "string",
           "formatting",
-          "uses",
           "placeholder",
-          "keyerror"
+          "keyerror",
+          "indexerror"
         ],
         "patterns": [
-          "KeyError",
-          "IndexError",
-          ".format()"
+          "KeyError: '",
+          "IndexError: '"
         ]
       },
       "keywords": [
@@ -2328,12 +2202,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "strings",
           "f-string",
           "expression",
-          "quoting",
-          "is",
-          "invalid"
+          "quoting"
         ],
         "patterns": [
           "F-string expression quoting is invalid"
@@ -2367,7 +2238,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "numbers",
           "integer",
           "division",
           "produces",
@@ -2406,12 +2276,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "numbers",
           "negative",
           "modulo",
           "misunderstood",
-          "applying",
-          "to"
+          "applying"
         ],
         "patterns": [
           "negative modulo Python %",
@@ -2447,7 +2315,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "numbers",
           "rounding",
           "produces",
           "tie",
@@ -2487,10 +2354,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "numbers",
           "binary",
           "floating-point",
-          "is",
           "exact",
           "decimal"
         ],
@@ -2528,12 +2393,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "comparison",
           "identity",
-          "value",
-          "equality",
-          "if",
-          "is"
+          "equality"
         ],
         "patterns": [
           "if value is 100",
@@ -2567,15 +2428,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "comparison",
           "chained",
           "interpreted",
-          "is",
           "replaced",
           "logically"
         ],
         "patterns": [
-          "a < b < c",
           "Chained comparison interpreted"
         ]
       },
@@ -2607,7 +2465,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "zip",
           "silently",
           "truncates",
@@ -2647,12 +2504,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "enumerate",
           "starts",
-          "at",
-          "index",
-          "items"
+          "index"
         ],
         "patterns": [
           "enumerate(items, start=1)",
@@ -2688,7 +2542,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "sorted",
           "result",
           "differs",
@@ -2696,7 +2549,6 @@
           "sorting"
         ],
         "patterns": [
-          "list.sort()",
           "Sorted result differs from in-place"
         ]
       },
@@ -2728,12 +2580,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "reverse",
           "iterator",
           "consumed",
-          "reversed",
-          "is"
+          "reversed"
         ],
         "patterns": [
           "reversed()",
@@ -2768,11 +2618,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "dictionary",
           "keys",
           "unpacked",
-          "of",
           "key-value"
         ],
         "patterns": [
@@ -2808,7 +2656,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "keyword-only",
           "argument",
           "supplied",
@@ -2816,7 +2663,8 @@
           "typeerror"
         ],
         "patterns": [
-          "Keyword-only argument supplied"
+          "Keyword-only argument supplied",
+          "TypeError: '"
         ]
       },
       "keywords": [
@@ -2847,15 +2695,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "positional-only",
           "argument",
           "supplied",
-          "by",
-          "name"
+          "typeerror"
         ],
         "patterns": [
-          "Positional-only argument supplied by"
+          "Positional-only argument supplied by",
+          "TypeError: '"
         ]
       },
       "keywords": [
@@ -2886,15 +2733,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
-          "function",
           "annotation",
           "mistaken",
-          "runtime",
-          "validation"
+          "runtime"
         ],
         "patterns": [
-          "age: int",
           "Function annotation mistaken for"
         ]
       },
@@ -2926,12 +2769,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "callable",
-          "object",
           "required",
-          "call",
-          "behavior"
+          "call"
         ],
         "patterns": [
           "TypeError: 'X' object is not callable",
@@ -2970,8 +2810,7 @@
           "decorator",
           "factory",
           "performs",
-          "per-call",
-          "work"
+          "per-call"
         ],
         "patterns": [
           "decorator runs at import time",
@@ -3011,11 +2850,9 @@
           "decorator",
           "factory",
           "invocation",
-          "expects",
-          "function"
+          "expects"
         ],
         "patterns": [
-          "@decorator()",
           "Decorator factory missing invocation"
         ]
       },
@@ -3049,13 +2886,10 @@
         "keywords": [
           "generators",
           "generator",
-          "return",
-          "value",
           "mistaken",
           "yielded"
         ],
         "patterns": [
-          "StopIteration.value",
           "Generator return value mistaken for"
         ]
       },
@@ -3087,11 +2921,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "context",
-          "managers",
-          "file",
           "handle",
-          "is",
           "closed"
         ],
         "patterns": [
@@ -3128,15 +2958,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "context",
-          "managers",
           "manager",
           "suppresses",
           "exceptions",
           "unintentionally"
         ],
         "patterns": [
-          "__exit__()",
           "Context manager suppresses exceptions"
         ]
       },
@@ -3168,10 +2995,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "context",
-          "managers",
-          "resource",
-          "is",
           "acquired",
           "context-manager"
         ],
@@ -3209,10 +3032,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "inherited",
           "mutable",
-          "class",
           "attribute",
           "shared"
         ],
@@ -3250,11 +3071,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "multiple",
           "inheritance",
           "selects",
-          "method",
           "dispatches"
         ],
         "patterns": [
@@ -3291,12 +3110,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "property",
           "setter",
           "executes",
-          "assigning",
-          "to"
+          "assigning"
         ],
         "patterns": [
           "@property setter not called",
@@ -3332,16 +3149,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "dataclass",
           "mutable",
-          "default",
           "rejected",
           "valueerror"
         ],
         "patterns": [
-          "ValueError",
-          "Dataclass mutable default rejected"
+          "Dataclass mutable default rejected",
+          "ValueError: '"
         ]
       },
       "keywords": [
@@ -3371,7 +3186,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "dataclass",
           "equality",
           "includes",
@@ -3414,8 +3228,6 @@
         "keywords": [
           "imports",
           "relative",
-          "import",
-          "script",
           "runs",
           "directly"
         ],
@@ -3456,7 +3268,6 @@
           "namespace",
           "package",
           "regular",
-          "is",
           "required"
         ],
         "patterns": [
@@ -3494,14 +3305,9 @@
         "skillIds": [],
         "keywords": [
           "imports",
-          "module",
-          "executes",
-          "application",
-          "on",
-          "import"
+          "executes"
         ],
         "patterns": [
-          "if __name__ == '__main__':",
           "module runs code on import",
           "unwanted side effect on import"
         ]
@@ -3536,7 +3342,6 @@
         "keywords": [
           "imports",
           "circular",
-          "import",
           "prevents",
           "symbol",
           "initialization"
@@ -3574,15 +3379,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "file",
           "overwritten",
-          "of",
           "appended",
           "opening"
         ],
         "patterns": [
-          "\"w\"",
           "File overwritten instead of appended"
         ]
       },
@@ -3614,12 +3415,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
           "binary",
-          "file",
           "opened",
-          "in",
-          "text"
+          "unicodedecodeerror"
         ],
         "patterns": [
           "Binary file opened in text mode"
@@ -3656,9 +3454,7 @@
           "regex",
           "escape",
           "sequence",
-          "interpreted",
-          "by",
-          "python"
+          "interpreted"
         ],
         "patterns": [
           "SyntaxWarning: invalid escape sequence",
@@ -3695,7 +3491,6 @@
           "regex",
           "matches",
           "substring",
-          "re",
           "search",
           "finds"
         ],
@@ -3732,15 +3527,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "testing",
-          "test",
           "passes",
           "assertion",
-          "is",
           "executed"
         ],
         "patterns": [
-          "assert",
           "Test passes because assertion is never"
         ]
       },
@@ -3772,11 +3563,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "testing",
-          "test",
           "imports",
           "depend",
-          "on",
           "current"
         ],
         "patterns": [
@@ -3813,10 +3601,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "paths",
           "path",
           "concatenation",
-          "creates",
           "malformed",
           "filesystem"
         ],
@@ -3854,10 +3640,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "paths",
           "joining",
           "path",
-          "an",
           "absolute",
           "child"
         ],
@@ -3893,17 +3677,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "paths",
-          "file",
           "existence",
-          "check",
           "races",
           "access"
         ],
-        "patterns": [
-          "exists()",
-          "open()"
-        ]
+        "patterns": []
       },
       "keywords": [
         "paths",
@@ -3933,7 +3711,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "paths",
           "directory",
           "creation",
           "parents",
@@ -3941,8 +3718,7 @@
           "mkdir"
         ],
         "patterns": [
-          "FileNotFoundError",
-          "mkdir()"
+          "FileNotFoundError: '"
         ]
       },
       "keywords": [
@@ -3973,16 +3749,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "paths",
           "directory",
           "creation",
-          "is",
           "idempotent",
-          "mkdir"
+          "mkdir",
+          "fileexistserror"
         ],
         "patterns": [
-          "mkdir()",
-          "FileExistsError"
+          "FileExistsError: '"
         ]
       },
       "keywords": [
@@ -4013,9 +3787,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "paths",
           "path",
-          "comparison",
           "across",
           "equivalent",
           "spellings"
@@ -4053,15 +3825,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "file",
           "write",
-          "truncates",
-          "data",
-          "validation"
+          "truncates"
         ],
         "patterns": [
-          "\"w\"",
           "File write truncates data before"
         ]
       },
@@ -4093,8 +3860,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "text",
           "encoding",
           "differs",
           "environments",
@@ -4132,12 +3897,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "text",
           "newline",
           "translation",
-          "corrupts",
-          "data"
+          "corrupts"
         ],
         "patterns": [
           "open() newline translation CRLF",
@@ -4173,12 +3935,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
           "csv",
           "header",
           "row",
-          "treated",
-          "as"
+          "treated"
         ],
         "patterns": [
           "csv.reader includes header row",
@@ -4214,7 +3974,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
           "csv",
           "fields",
           "split",
@@ -4222,7 +3981,6 @@
           "commas"
         ],
         "patterns": [
-          ".split(\",\")",
           "CSV fields split incorrectly around"
         ]
       },
@@ -4254,7 +4012,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
           "csv",
           "output",
           "contains",
@@ -4295,12 +4052,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "json",
-          "object",
           "keys",
-          "expected",
-          "to"
+          "expected"
         ],
         "patterns": [
           "json.loads int keys become str",
@@ -4336,12 +4089,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "json",
           "decoder",
           "rejects",
-          "trailing",
-          "content"
+          "trailing"
         ],
         "patterns": [
           "JSONDecodeError: Extra data",
@@ -4376,9 +4126,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "files",
-          "json",
-          "file",
           "partially",
           "overwritten",
           "crash"
@@ -4419,10 +4166,9 @@
         "keywords": [
           "serialization",
           "pickle",
-          "file",
           "incompatible",
           "expected",
-          "object"
+          "attributeerror"
         ],
         "patterns": [
           "Pickle file incompatible with expected"
@@ -4458,13 +4204,9 @@
         "keywords": [
           "serialization",
           "datetime",
-          "value",
-          "is",
-          "json-serializable",
-          "by"
+          "json-serializable"
         ],
         "patterns": [
-          "datetime",
           "TypeError: Object of type datetime is"
         ]
       },
@@ -4501,11 +4243,12 @@
           "reference",
           "breaks",
           "recursive",
-          "conversion"
+          "conversion",
+          "recursionerror"
         ],
         "patterns": [
-          "RecursionError",
-          "Circular reference breaks recursive"
+          "Circular reference breaks recursive",
+          "RecursionError: '"
         ]
       },
       "keywords": [
@@ -4540,7 +4283,6 @@
           "command",
           "arguments",
           "interpreted",
-          "by",
           "shell"
         ],
         "patterns": [
@@ -4619,10 +4361,7 @@
         "keywords": [
           "exceptions",
           "exception",
-          "variable",
-          "unavailable",
-          "handler",
-          "code"
+          "unavailable"
         ],
         "patterns": [
           "except ... as exc",
@@ -4660,7 +4399,6 @@
           "exceptions",
           "translated",
           "exception",
-          "should",
           "preserve",
           "original"
         ],
@@ -4701,8 +4439,6 @@
           "exceptions",
           "assertion",
           "production",
-          "input",
-          "validation",
           "assert"
         ],
         "patterns": [
@@ -4741,14 +4477,14 @@
         "keywords": [
           "exceptions",
           "exception",
-          "class",
           "catches",
           "inheritance",
-          "level"
+          "level",
+          "valueerror"
         ],
         "patterns": [
-          "ValueError",
-          "Exception class catches wrong"
+          "Exception class catches wrong",
+          "ValueError: '"
         ]
       },
       "keywords": [
@@ -4781,10 +4517,8 @@
         "keywords": [
           "exceptions",
           "cleanup",
-          "code",
           "skipped",
-          "early",
-          "return"
+          "early"
         ],
         "patterns": [
           "cleanup skipped early return",
@@ -4824,8 +4558,7 @@
           "thread",
           "exception",
           "reaches",
-          "main",
-          "an"
+          "main"
         ],
         "patterns": [
           "threading.Thread exception lost",
@@ -4985,8 +4718,6 @@
         "skillIds": [],
         "keywords": [
           "concurrency",
-          "async",
-          "function",
           "called",
           "awaiting",
           "calling"
@@ -5027,8 +4758,6 @@
         "keywords": [
           "concurrency",
           "asyncio",
-          "event",
-          "loop",
           "running",
           "runtimeerror"
         ],
@@ -5069,8 +4798,7 @@
           "blocking",
           "operation",
           "freezes",
-          "asyncio",
-          "loop"
+          "asyncio"
         ],
         "patterns": [
           "time.sleep() blocks asyncio",
@@ -5107,7 +4835,6 @@
         "skillIds": [],
         "keywords": [
           "concurrency",
-          "async",
           "task",
           "exception",
           "remains",
@@ -5231,9 +4958,7 @@
           "packaging",
           "editable",
           "install",
-          "points",
-          "to",
-          "source"
+          "points"
         ],
         "patterns": [
           "pip install -e . wrong module",
@@ -5273,12 +4998,12 @@
           "installed",
           "dependency",
           "version",
-          "is",
-          "incompatible"
+          "incompatible",
+          "importerror"
         ],
         "patterns": [
-          "ImportError",
-          "Installed dependency version is"
+          "Installed dependency version is",
+          "ImportError: '"
         ]
       },
       "keywords": [
@@ -5310,14 +5035,14 @@
         "skillIds": [],
         "keywords": [
           "packaging",
-          "python",
           "version",
           "required",
           "syntax",
-          "or"
+          "syntaxerror",
+          "attributeerror"
         ],
         "patterns": [
-          "SyntaxError"
+          "SyntaxError: '"
         ]
       },
       "keywords": [
@@ -5347,10 +5072,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "testing",
-          "test",
-          "order",
-          "changes",
           "results",
           "pytest"
         ],
@@ -5388,10 +5109,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "testing",
           "mock",
           "patches",
-          "import",
           "location",
           "unittest"
         ],
@@ -5429,12 +5148,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "generator",
           "expression",
           "captures",
-          "changing",
-          "variable"
+          "changing"
         ],
         "patterns": [
           "generator expression late bind",
@@ -5470,15 +5187,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "generator",
-          "is",
           "accidentally",
           "consumed",
           "logging"
         ],
         "patterns": [
-          "list(generator)",
           "Generator is accidentally consumed"
         ]
       },
@@ -5510,16 +5224,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "empty",
-          "input",
           "passes",
-          "an",
-          "validation"
+          "true"
         ],
-        "patterns": [
-          "all()"
-        ]
+        "patterns": []
       },
       "keywords": [
         "iteration",
@@ -5549,10 +5258,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "empty",
-          "input",
-          "an",
           "condition",
           "rejected"
         ],
@@ -5590,12 +5296,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "itertools",
           "groupby",
-          "creates",
-          "groups",
-          "data"
+          "groups"
         ],
         "patterns": [
           "itertools.groupby() unsorted",
@@ -5631,12 +5334,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "itertools",
           "tee",
           "buffers",
-          "excessive",
-          "data"
+          "excessive"
         ],
         "patterns": [
           "itertools.tee() memory growth",
@@ -5672,11 +5373,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "iteration",
           "zip",
           "longest",
           "fills",
-          "values",
           "itertools"
         ],
         "patterns": [
@@ -5713,12 +5412,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "functools",
           "partial",
           "binds",
-          "arguments",
-          "in"
+          "arguments"
         ],
         "patterns": [
           "functools.partial wrong arg",
@@ -5754,10 +5451,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "lru",
           "cache",
-          "returns",
           "stale",
           "mutable"
         ],
@@ -5795,16 +5490,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "cached",
-          "function",
-          "cannot",
           "accept",
           "dictionary"
         ],
         "patterns": [
-          "TypeError: unhashable type: 'dict'",
-          "lru_cache"
+          "TypeError: unhashable type: 'dict'"
         ]
       },
       "keywords": [
@@ -5835,7 +5526,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "recursive",
           "cache",
           "key",
@@ -5876,7 +5566,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "functions",
           "singledispatch",
           "chooses",
           "registered",
@@ -5917,12 +5606,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "slots",
           "blocks",
           "dynamic",
           "attribute",
-          "assignment"
+          "assignment",
+          "attributeerror"
         ],
         "patterns": [
           "__slots__ blocks dynamic attribute"
@@ -5956,16 +5645,14 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
-          "custom",
           "equality",
           "disables",
           "hashing",
-          "hash-based"
+          "hash-based",
+          "typeerror"
         ],
         "patterns": [
-          "__eq__",
-          "__hash__"
+          "TypeError: '"
         ]
       },
       "keywords": [
@@ -5996,12 +5683,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
-          "hash",
-          "changes",
-          "object",
-          "is",
-          "in"
+          "hash"
         ],
         "patterns": [
           "__hash__ changed in dict set",
@@ -6037,12 +5719,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "frozen",
           "dataclass",
           "contains",
-          "mutable",
-          "nested"
+          "mutable"
         ],
         "patterns": [
           "frozen dataclass mutable list",
@@ -6078,10 +5758,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "dataclass",
           "inheritance",
-          "changes",
           "field",
           "ordering"
         ],
@@ -6118,9 +5796,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "abstract",
-          "method",
           "implemented",
           "signature",
           "subclass"
@@ -6159,15 +5835,15 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "cooperative",
           "super",
           "calls",
           "violate",
-          "multiple-inheritance"
+          "multiple-inheritance",
+          "typeerror"
         ],
         "patterns": [
-          "super()"
+          "TypeError: '"
         ]
       },
       "keywords": [
@@ -6198,11 +5874,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "descriptor",
           "stores",
-          "value",
-          "on",
           "instance"
         ],
         "patterns": [
@@ -6239,12 +5912,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "read-only",
-          "data",
           "descriptor",
-          "blocks",
-          "an"
+          "blocks"
         ],
         "patterns": [
           "data descriptor shadows attr",
@@ -6280,12 +5950,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "getattr",
           "hides",
           "genuine",
-          "attributes",
-          "an"
+          "attributes"
         ],
         "patterns": [
           "__getattr__ hides AttributeError",
@@ -6321,7 +5989,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "oop",
           "getattribute",
           "infinite",
           "recursion",
@@ -6365,12 +6032,10 @@
           "exceptions",
           "exception",
           "raised",
-          "in",
           "cleanup",
           "hides"
         ],
         "patterns": [
-          "finally",
           "Exception raised in cleanup hides"
         ]
       },
@@ -6405,12 +6070,10 @@
           "exceptions",
           "exceptiongroup",
           "handled",
-          "as",
           "ordinary",
           "exception"
         ],
         "patterns": [
-          "except ValueError",
           "ExceptionGroup handled as ordinary"
         ]
       },
@@ -6485,10 +6148,8 @@
         "keywords": [
           "concurrency",
           "processpoolexecutor",
-          "cannot",
           "pickle",
-          "submitted",
-          "function"
+          "submitted"
         ],
         "patterns": [
           "Can't pickle local object",
@@ -6566,11 +6227,9 @@
         "skillIds": [],
         "keywords": [
           "concurrency",
-          "async",
           "generator",
           "closed",
-          "exiting",
-          "an"
+          "exiting"
         ],
         "patterns": [
           "async generator not closed",
@@ -6606,15 +6265,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "testing",
           "expensive",
           "pytest",
           "fixture",
-          "is",
           "recreated"
         ],
         "patterns": [
-          "pytest.fixture scope='function'",
           "pytest fixture recreated each test",
           "pytest scope='session' fixture"
         ]
@@ -6647,12 +6303,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "testing",
           "pytest",
           "fixture",
           "teardown",
-          "executes",
-          "uses"
+          "executes"
         ],
         "patterns": [
           "pytest fixture yield teardown",
@@ -6688,12 +6342,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "testing",
           "parametrized",
-          "test",
           "mutates",
-          "shared",
-          "input"
+          "shared"
         ],
         "patterns": [
           "pytest.mark.parametrize mutates",
@@ -6731,10 +6382,7 @@
         "keywords": [
           "packaging",
           "distribution",
-          "name",
-          "differs",
-          "python",
-          "import"
+          "differs"
         ],
         "patterns": [
           "ModuleNotFoundError pip name",
@@ -6770,11 +6418,8 @@
         "skillIds": [],
         "keywords": [
           "packaging",
-          "python",
           "package",
-          "is",
-          "installed",
-          "different"
+          "installed"
         ],
         "patterns": [
           "ModuleNotFoundError import name",

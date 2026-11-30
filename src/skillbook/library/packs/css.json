@@ -113,10 +113,7 @@
           "height",
           "truncated"
         ],
-        "patterns": [
-          "overflow:hidden",
-          "overflow: hidden"
-        ]
+        "patterns": []
       },
       "keywords": [
         "height",
@@ -258,17 +255,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "box",
-          "model",
-          "element",
           "dimensions",
           "declared",
           "width"
         ],
         "patterns": [
-          "box-sizing: content-box",
-          "width + padding overflow",
-          "box-sizing: border-box"
+          "width + padding overflow"
         ]
       },
       "keywords": [
@@ -299,12 +291,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "box",
-          "model",
           "child",
           "exceeds",
-          "parent",
-          "content"
+          "parent"
         ],
         "patterns": [
           "width: 100% padding overflow",
@@ -340,11 +329,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "box",
-          "model",
           "margin",
           "collapse",
-          "changes",
           "spacing"
         ],
         "patterns": [
@@ -381,11 +367,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "box",
-          "model",
           "percentage",
           "height",
-          "no",
           "effect"
         ],
         "patterns": [
@@ -422,15 +405,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "box",
-          "model",
           "min-width",
           "prevents",
           "shrinking",
           "computed"
         ],
         "patterns": [
-          "min-width",
           "Min-width prevents shrinking"
         ]
       },
@@ -465,8 +445,6 @@
           "overflow",
           "horizontal",
           "scrollbar",
-          "appears",
-          "document",
           "documentelement"
         ],
         "patterns": [
@@ -504,14 +482,10 @@
         "keywords": [
           "overflow",
           "long",
-          "text",
           "escapes",
-          "container",
           "unbroken"
         ],
         "patterns": [
-          "overflow-wrap: anywhere",
-          "word-break: break-word",
           "long text horizontal overflow"
         ]
       },
@@ -547,7 +521,6 @@
           "flex",
           "child",
           "horizontal",
-          "item",
           "retains"
         ],
         "patterns": [
@@ -626,7 +599,6 @@
         "skillIds": [],
         "keywords": [
           "overflow",
-          "image",
           "exceeds",
           "parent",
           "rendered",
@@ -667,8 +639,6 @@
         "skillIds": [],
         "keywords": [
           "overflow",
-          "image",
-          "becomes",
           "distorted",
           "rendered",
           "img"
@@ -708,14 +678,12 @@
         "skillIds": [],
         "keywords": [
           "overflow",
-          "content",
           "disappears",
           "behind",
           "clipping",
           "boundary"
         ],
         "patterns": [
-          "overflow: hidden",
           "Content disappears behind clipping"
         ]
       },
@@ -749,10 +717,7 @@
         "keywords": [
           "overflow",
           "horizontal",
-          "scrolling",
-          "inside",
-          "container",
-          "nested"
+          "scrolling"
         ],
         "patterns": [
           "overflow-x: auto nested container",
@@ -788,11 +753,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "desktop",
           "columns",
           "persist",
-          "on",
           "mobile"
         ],
         "patterns": [
@@ -827,11 +790,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "tablet",
-          "navigation",
           "overlaps",
-          "items",
           "intersect"
         ],
         "patterns": [
@@ -866,10 +826,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "desktop",
-          "content",
-          "is",
           "unnecessarily",
           "narrow"
         ],
@@ -905,11 +862,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "breakpoint",
-          "layout",
           "gap",
-          "media",
           "max-width"
         ],
         "patterns": [
@@ -946,12 +900,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "mobile",
-          "content",
           "excessive",
-          "padding",
-          "fixed"
+          "padding"
         ],
         "patterns": [
           "Mobile content has excessive padding"
@@ -985,11 +936,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "fixed-height",
           "section",
           "clips",
-          "content",
           "declares"
         ],
         "patterns": [
@@ -1026,11 +975,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "fixed-width",
           "button",
           "overflows",
-          "fixed",
           "pixel"
         ],
         "patterns": [
@@ -1067,7 +1014,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "mobile",
           "viewport",
           "ignores",
@@ -1108,11 +1054,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "sticky",
           "footer",
           "overlaps",
-          "content",
           "position"
         ],
         "patterns": [
@@ -1149,15 +1093,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "desktop-only",
           "hover",
-          "interaction",
-          "on",
           "touch"
         ],
         "patterns": [
-          ":hover",
           "Desktop-only hover interaction fails on"
         ]
       },
@@ -1191,13 +1131,10 @@
         "keywords": [
           "flexbox",
           "flex",
-          "items",
           "refuse",
-          "to",
           "wrap"
         ],
         "patterns": [
-          "flex-wrap: nowrap",
           "Flex items refuse to wrap"
         ]
       },
@@ -1233,7 +1170,6 @@
           "flex",
           "direction",
           "display",
-          "container",
           "sets"
         ],
         "patterns": [
@@ -1274,11 +1210,9 @@
           "main-axis",
           "alignment",
           "misunderstood",
-          "justify-content",
-          "is"
+          "justify-content"
         ],
         "patterns": [
-          "justify-content",
           "Main-axis alignment misunderstood"
         ]
       },
@@ -1314,11 +1248,9 @@
           "cross-axis",
           "alignment",
           "misunderstood",
-          "align-items",
-          "to"
+          "align-items"
         ],
         "patterns": [
-          "align-items",
           "Cross-axis alignment misunderstood"
         ]
       },
@@ -1354,7 +1286,6 @@
           "flex",
           "child",
           "refuses",
-          "to",
           "shrink"
         ],
         "patterns": [
@@ -1399,7 +1330,6 @@
           "equally"
         ],
         "patterns": [
-          "flex: 1",
           "Flex shorthand distributes space"
         ]
       },
@@ -1434,9 +1364,7 @@
           "flexbox",
           "gap",
           "declaration",
-          "no",
-          "supported",
-          "layout"
+          "supported"
         ],
         "patterns": [
           "Gap declaration has no supported layout"
@@ -1471,10 +1399,7 @@
         "skillIds": [],
         "keywords": [
           "flexbox",
-          "last",
-          "item",
           "moves",
-          "to",
           "row"
         ],
         "patterns": [
@@ -1515,7 +1440,6 @@
           "flex",
           "vertical",
           "centering",
-          "uses",
           "axis"
         ],
         "patterns": [
@@ -1554,15 +1478,11 @@
         "keywords": [
           "grid",
           "declaration",
-          "no",
           "effect",
           "grid-template-columns",
           "declared"
         ],
-        "patterns": [
-          "grid-template-columns",
-          "display: grid"
-        ]
+        "patterns": []
       },
       "keywords": [
         "grid",
@@ -1595,8 +1515,6 @@
           "grid",
           "columns",
           "remain",
-          "fixed",
-          "on",
           "mobile"
         ],
         "patterns": [
@@ -1634,7 +1552,6 @@
         "skillIds": [],
         "keywords": [
           "grid",
-          "items",
           "overlap",
           "unintentionally",
           "explicit",
@@ -1675,14 +1592,12 @@
         "skillIds": [],
         "keywords": [
           "grid",
-          "item",
           "stretches",
           "content-sized",
           "height",
           "intended"
         ],
         "patterns": [
-          "align-items: stretch",
           "Grid item stretches when content-sized"
         ]
       },
@@ -1717,7 +1632,6 @@
           "grid",
           "auto-fit",
           "expansion",
-          "is",
           "normal",
           "size"
         ],
@@ -1756,10 +1670,8 @@
         "keywords": [
           "grid",
           "template",
-          "creates",
           "implicit",
-          "rows",
-          "items"
+          "rows"
         ],
         "patterns": [
           "grid-template-rows implicit rows",
@@ -1797,8 +1709,6 @@
         "keywords": [
           "positioning",
           "absolute",
-          "element",
-          "uses",
           "reference",
           "parent"
         ],
@@ -1838,10 +1748,7 @@
         "keywords": [
           "positioning",
           "sticky",
-          "element",
-          "uses",
-          "scrollport",
-          "or"
+          "scrollport"
         ],
         "patterns": [
           "position: sticky overflow: hidden",
@@ -1879,7 +1786,6 @@
         "keywords": [
           "positioning",
           "sticky",
-          "element",
           "hides",
           "beneath",
           "position"
@@ -1920,10 +1826,7 @@
         "keywords": [
           "positioning",
           "z-index",
-          "appears",
-          "ineffective",
-          "high",
-          "no"
+          "ineffective"
         ],
         "patterns": [
           "z-index trapped stacking context",
@@ -1963,8 +1866,7 @@
           "negative",
           "margin",
           "overlap",
-          "margin-top",
-          "px"
+          "margin-top"
         ],
         "patterns": [
           "negative margin overlap",
@@ -2003,9 +1905,7 @@
           "positioning",
           "transform",
           "shifts",
-          "visual",
-          "position",
-          "but"
+          "position"
         ],
         "patterns": [
           "transform: translate overlap",
@@ -2044,9 +1944,7 @@
           "positioning",
           "modal",
           "backdrop",
-          "is",
-          "constrained",
-          "by"
+          "constrained"
         ],
         "patterns": [
           "modal backdrop position: fixed",
@@ -2126,7 +2024,6 @@
           "cascade",
           "selector",
           "specificity",
-          "low",
           "intended",
           "btn"
         ],
@@ -2166,7 +2063,6 @@
         "keywords": [
           "cascade",
           "inherited",
-          "text",
           "style",
           "conflicts",
           "child"
@@ -2248,7 +2144,6 @@
         "keywords": [
           "cascade",
           "stylesheet",
-          "to",
           "load",
           "network",
           "panel"
@@ -2286,10 +2181,8 @@
         "skillIds": [],
         "keywords": [
           "cascade",
-          "css",
           "rule",
           "contains",
-          "invalid",
           "property"
         ],
         "patterns": [
@@ -2326,11 +2219,8 @@
         "skillIds": [],
         "keywords": [
           "cascade",
-          "class",
           "selector",
-          "match",
-          "element",
-          "css"
+          "match"
         ],
         "patterns": [
           "Class selector does not match element"
@@ -2364,10 +2254,8 @@
         "skillIds": [],
         "keywords": [
           "cascade",
-          "id",
           "selector",
           "match",
-          "element",
           "some-id"
         ],
         "patterns": [
@@ -2405,10 +2293,7 @@
         "skillIds": [],
         "keywords": [
           "cascade",
-          "css",
-          "custom",
           "property",
-          "is",
           "undefined"
         ],
         "patterns": [
@@ -2444,10 +2329,8 @@
         "skillIds": [],
         "keywords": [
           "cascade",
-          "custom",
           "property",
           "defined",
-          "in",
           "scope"
         ],
         "patterns": [
@@ -2483,12 +2366,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "font",
           "family",
-          "to",
-          "load",
-          "resource"
+          "load"
         ],
         "patterns": [
           "Font family fails to load"
@@ -2522,7 +2402,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "font",
           "weight",
           "unavailable",
@@ -2563,11 +2442,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "line",
           "height",
           "clips",
-          "text",
           "tight"
         ],
         "patterns": [
@@ -2604,15 +2481,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
           "wraps",
-          "at",
           "unintended",
           "positions"
         ],
         "patterns": [
-          "white-space: nowrap",
           "Text wraps at unintended positions"
         ]
       },
@@ -2644,15 +2517,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
           "disappears",
           "due",
-          "to",
           "zero"
         ],
         "patterns": [
-          "font-size: 0",
           "Text disappears due to zero font size"
         ]
       },
@@ -2684,15 +2553,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
           "alignment",
           "center",
           "block",
           "text-align"
         ],
         "patterns": [
-          "text-align: center",
           "Text alignment does not center block"
         ]
       },
@@ -2724,8 +2590,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
           "baseline",
           "alignment",
           "looks",
@@ -2765,11 +2629,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
           "contrast",
-          "changes",
-          "on",
           "hover"
         ],
         "patterns": [
@@ -2808,16 +2668,9 @@
         "keywords": [
           "pseudo-elements",
           "decorative",
-          "pseudo-element",
-          "or",
-          "no",
-          "content"
+          "pseudo-element"
         ],
-        "patterns": [
-          "::before",
-          "::after",
-          "content"
-        ]
+        "patterns": []
       },
       "keywords": [
         "pseudo-elements",
@@ -2851,7 +2704,6 @@
           "pseudo-element",
           "covers",
           "button",
-          "text",
           "positioned"
         ],
         "patterns": [
@@ -2891,12 +2743,9 @@
           "pseudo-elements",
           "clearfix",
           "pseudo-element",
-          "creates",
-          "unwanted",
-          "layout"
+          "unwanted"
         ],
         "patterns": [
-          "::after",
           "Clearfix pseudo-element creates"
         ]
       },
@@ -2931,14 +2780,9 @@
           "pseudo-elements",
           "pseudo-element",
           "selector",
-          "targets",
-          "element",
-          "css"
+          "targets"
         ],
-        "patterns": [
-          ":before",
-          ":after"
-        ]
+        "patterns": []
       },
       "keywords": [
         "pseudo-elements",
@@ -2971,7 +2815,6 @@
           "hover",
           "rule",
           "targets",
-          "state",
           "pseudo-class"
         ],
         "patterns": [
@@ -3016,7 +2859,6 @@
           "replacement"
         ],
         "patterns": [
-          "outline: none",
           "Focus outline removed"
         ]
       },
@@ -3051,12 +2893,9 @@
           "pseudo-classes",
           "keyboard",
           "focus",
-          "no",
-          "visible",
           "indicator"
         ],
         "patterns": [
-          ":focus-visible",
           "Keyboard focus has no visible focus"
         ]
       },
@@ -3090,9 +2929,7 @@
         "keywords": [
           "pseudo-classes",
           "disabled",
-          "element",
           "looks",
-          "interactive",
           "control"
         ],
         "patterns": [
@@ -3129,15 +2966,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "starts",
-          "name",
-          "references",
-          "an",
           "undefined"
         ],
         "patterns": [
-          "@keyframes",
           "Animation never starts"
         ]
       },
@@ -3169,12 +3001,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "reverts",
-          "final",
-          "visual",
-          "state",
-          "should"
+          "final"
         ],
         "patterns": [
           "Animation reverts when the final visual"
@@ -3208,12 +3036,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "transition",
           "animate",
-          "css",
-          "property",
-          "changes"
+          "property"
         ],
         "patterns": [
           "transition missing property",
@@ -3248,11 +3073,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "transition",
           "targets",
           "property",
-          "cannot",
           "interpolate"
         ],
         "patterns": [
@@ -3289,12 +3112,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "layout-property",
           "measured",
-          "rendering",
-          "jank",
-          "performance"
+          "jank"
         ],
         "patterns": [
           "@keyframes width height reflow",
@@ -3330,7 +3150,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "motion",
           "ignores",
           "reduced-motion",
@@ -3338,7 +3157,6 @@
           "remains"
         ],
         "patterns": [
-          "prefers-reduced-motion: reduce",
           "Motion ignores reduced-motion preference"
         ]
       },
@@ -3370,11 +3188,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "off-screen",
           "wastes",
           "resources",
-          "in",
           "measured"
         ],
         "patterns": [
@@ -3412,14 +3228,11 @@
         "skillIds": [],
         "keywords": [
           "stacking",
-          "new",
-          "context",
           "traps",
           "child",
           "parent"
         ],
         "patterns": [
-          "transform",
           "New stacking context traps child"
         ]
       },
@@ -3452,9 +3265,6 @@
         "skillIds": [],
         "keywords": [
           "stacking",
-          "fixed",
-          "element",
-          "behaves",
           "absolute",
           "position"
         ],
@@ -3496,7 +3306,6 @@
           "sticky",
           "positioning",
           "constrained",
-          "by",
           "ancestor"
         ],
         "patterns": [
@@ -3574,12 +3383,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
-          "custom",
           "disabled",
           "control",
-          "activates",
-          "on"
+          "activates"
         ],
         "patterns": [
           "disabled cursor: pointer bug",
@@ -3615,7 +3421,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
           "hidden",
           "cursor",
           "removes",
@@ -3623,7 +3428,6 @@
           "cue"
         ],
         "patterns": [
-          "cursor: none",
           "Hidden cursor removes the only"
         ]
       },
@@ -3655,11 +3459,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
-          "interactive",
           "target",
           "misses",
-          "project",
           "tap-size"
         ],
         "patterns": [
@@ -3696,15 +3497,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "images",
           "background",
-          "image",
-          "is",
           "stretched",
           "background-size"
         ],
         "patterns": [
-          "background-size: 100% 100%",
           "Background image is stretched"
         ]
       },
@@ -3736,11 +3533,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "images",
           "background",
-          "image",
           "disappears",
-          "on",
           "mobile"
         ],
         "patterns": [
@@ -3777,15 +3571,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "images",
-          "object",
           "position",
           "crops",
           "subject",
           "area"
         ],
         "patterns": [
-          "object-fit: cover",
           "Object position crops wrong subject area"
         ]
       },
@@ -3817,7 +3608,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "font",
           "swap",
           "measurable",
@@ -3858,10 +3648,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
-          "content",
           "jumps",
-          "image",
           "loads",
           "img"
         ],
@@ -3899,15 +3686,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "min-content",
-          "creates",
-          "narrow",
-          "layout"
+          "narrow"
         ],
         "patterns": [
-          "min-content",
           "min-content creates unexpectedly narrow"
         ]
       },
@@ -3939,8 +3721,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "max-content",
           "expands",
           "beyond",
@@ -3980,8 +3760,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "fit-content",
           "prevents",
           "expected",
@@ -4021,11 +3799,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "percentage",
           "track",
-          "creates",
           "tracks"
         ],
         "patterns": [
@@ -4062,15 +3837,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "aspect",
           "ratio",
           "conflicts",
           "explicit"
         ],
         "patterns": [
-          "aspect-ratio",
           "Aspect ratio conflicts with explicit"
         ]
       },
@@ -4102,11 +3874,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "min-height",
           "prevents",
-          "content",
           "shrinking"
         ],
         "patterns": [
@@ -4143,17 +3912,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "width",
-          "changes",
-          "scrollbar",
-          "appears"
+          "scrollbar"
         ],
         "patterns": [
           "scrollbar shifts layout width",
-          "overflow-y: auto horizontal jump",
-          "scrollbar-gutter: stable"
+          "overflow-y: auto horizontal jump"
         ]
       },
       "keywords": [
@@ -4184,10 +3948,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "intrinsic",
-          "sizing",
           "grid",
-          "item",
           "overflows",
           "despite"
         ],
@@ -4225,15 +3986,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "container",
-          "queries",
           "query",
           "activates",
-          "exists",
-          "but"
+          "exists"
         ],
         "patterns": [
-          "@container",
           "Container query never activates"
         ]
       },
@@ -4265,8 +4022,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "container",
-          "queries",
           "query",
           "targets",
           "evaluates",
@@ -4306,12 +4061,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "container",
-          "queries",
-          "name",
           "mismatch",
-          "sidebar",
-          "no"
+          "sidebar"
         ],
         "patterns": [
           "@container sidebar",
@@ -4346,8 +4097,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "container",
-          "queries",
           "query",
           "size",
           "excludes",
@@ -4387,15 +4136,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "logical",
-          "properties",
           "rtl",
-          "layout",
-          "uses",
           "physical"
         ],
         "patterns": [
-          "margin-left",
           "RTL layout uses incorrect physical"
         ]
       },
@@ -4427,8 +4171,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "logical",
-          "properties",
           "vertical",
           "writing",
           "mode",
@@ -4468,15 +4210,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "logical",
-          "properties",
           "border",
-          "appears",
-          "on",
           "side"
         ],
         "patterns": [
-          "border-left",
           "Border appears on wrong side in RTL"
         ]
       },
@@ -4508,12 +4245,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "logical",
-          "properties",
-          "text",
           "direction",
-          "inherited",
-          "nested"
+          "inherited"
         ],
         "patterns": [
           "inherited direction: rtl ltr",
@@ -4549,12 +4282,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "viewport",
           "units",
           "include",
-          "mobile",
-          "browser"
+          "mobile"
         ],
         "patterns": [
           "Viewport units include unexpected"
@@ -4588,9 +4319,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "safe-area",
-          "content",
           "overlaps",
           "device",
           "edges"
@@ -4628,10 +4357,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "breakpoints",
           "based",
-          "on",
           "device",
           "labels"
         ],
@@ -4669,12 +4396,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "navigation",
           "collapses",
           "early",
-          "switches",
-          "to"
+          "switches"
         ],
         "patterns": [
           "nav collapses too early @media",
@@ -4710,12 +4434,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "media-query",
           "interval",
           "hides",
-          "required",
-          "content"
+          "required"
         ],
         "patterns": [
           "@media hides content between",
@@ -4751,11 +4473,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "mobile",
-          "data",
           "table",
-          "is",
           "unreadable"
         ],
         "patterns": [
@@ -4792,12 +4511,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "sticky",
           "header",
           "obscures",
-          "keyboard-focused",
-          "content"
+          "keyboard-focused"
         ],
         "patterns": [
           "sticky header covers :focus",
@@ -4833,10 +4550,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "mobile",
-          "browser",
-          "text",
           "enlargement",
           "breaks"
         ],
@@ -4874,9 +4588,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
           "orientation",
-          "change",
           "leaves",
           "stale",
           "dimensions"
@@ -4923,7 +4635,6 @@
           "space"
         ],
         "patterns": [
-          "margin-left: auto",
           "Auto margins consume unexpected free"
         ]
       },
@@ -4958,12 +4669,10 @@
           "flexbox",
           "flex",
           "basis",
-          "behaves",
           "differently",
           "width"
         ],
         "patterns": [
-          "flex-basis",
           "Flex basis behaves differently from"
         ]
       },
@@ -4998,12 +4707,10 @@
           "flexbox",
           "flex",
           "shorthand",
-          "creates",
           "unintended",
           "shrink"
         ],
         "patterns": [
-          "flex: 1",
           "Flex shorthand creates unintended"
         ]
       },
@@ -5043,7 +4750,6 @@
           "distribution"
         ],
         "patterns": [
-          "align-content",
           "Wrapped flex rows have uneven"
         ]
       },
@@ -5124,7 +4830,6 @@
           "grid-area"
         ],
         "patterns": [
-          "grid-area: sidebar",
           "Named grid area does not match template"
         ]
       },
@@ -5158,7 +4863,6 @@
         "keywords": [
           "grid",
           "placement",
-          "creates",
           "implicit",
           "column",
           "explicit"
@@ -5200,12 +4904,10 @@
           "grid",
           "auto-placement",
           "fills",
-          "in",
           "direction",
           "grid-auto-flow"
         ],
         "patterns": [
-          "grid-auto-flow: dense",
           "Auto-placement fills in unexpected"
         ]
       },
@@ -5239,13 +4941,9 @@
         "keywords": [
           "grid",
           "subgrid",
-          "is",
-          "unavailable",
-          "or",
-          "no"
+          "unavailable"
         ],
         "patterns": [
-          "grid-template-columns: subgrid",
           "subgrid declaration ignored",
           "subgrid missing parent span"
         ]
@@ -5279,14 +4977,12 @@
         "skillIds": [],
         "keywords": [
           "grid",
-          "item",
           "spans",
           "many",
           "columns",
           "grid-column"
         ],
         "patterns": [
-          "grid-column: span 3",
           "Grid item spans too many columns"
         ]
       },
@@ -5320,10 +5016,8 @@
         "keywords": [
           "positioning",
           "absolute",
-          "element",
           "falls",
-          "back",
-          "to"
+          "back"
         ],
         "patterns": [
           "position: absolute initial block",
@@ -5361,14 +5055,11 @@
         "keywords": [
           "positioning",
           "sticky",
-          "element",
           "requires",
           "inset",
           "position"
         ],
-        "patterns": [
-          "position: sticky"
-        ]
+        "patterns": []
       },
       "keywords": [
         "positioning",
@@ -5399,10 +5090,8 @@
         "skillIds": [],
         "keywords": [
           "positioning",
-          "fixed",
           "sidebar",
           "scrolls",
-          "page",
           "away"
         ],
         "patterns": [
@@ -5442,12 +5131,9 @@
           "positioning",
           "overlay",
           "clipped",
-          "by",
-          "ancestor",
-          "uses"
+          "ancestor"
         ],
         "patterns": [
-          "overflow: hidden",
           "Overlay clipped by ancestor"
         ]
       },
@@ -5479,15 +5165,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "visual",
-          "effects",
           "backdrop",
           "filter",
-          "appears",
           "ineffective"
         ],
         "patterns": [
-          "backdrop-filter",
           "Backdrop filter appears ineffective"
         ]
       },
@@ -5519,15 +5201,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "visual",
-          "effects",
           "blend",
           "mode",
-          "changes",
           "colors"
         ],
         "patterns": [
-          "mix-blend-mode",
           "Blend mode changes unexpected colors"
         ]
       },
@@ -5559,11 +5237,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "visual",
-          "effects",
-          "css",
           "filter",
-          "changes",
           "child"
         ],
         "patterns": [
@@ -5599,15 +5273,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
           "pointer",
-          "events",
           "pass",
           "intended",
           "control"
         ],
         "patterns": [
-          "pointer-events: none",
           "Pointer events pass through intended"
         ]
       },
@@ -5639,15 +5310,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
           "touch",
           "scrolling",
           "blocked",
-          "by",
           "gesture"
         ],
         "patterns": [
-          "touch-action",
           "Touch scrolling blocked by gesture rule"
         ]
       },
@@ -5679,15 +5347,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
           "scroll",
           "snapping",
           "traps",
-          "user",
-          "at"
+          "user"
         ],
         "patterns": [
-          "scroll-snap-type: y mandatory",
           "scroll-snap traps user scrolling",
           "scroll-snap-type: y proximity"
         ]
@@ -5720,7 +5385,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "box-sizing",
           "inheritance",
           "reach",
@@ -5760,12 +5424,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "display",
           "contents",
           "removes",
-          "expected",
-          "accessibility"
+          "expected"
         ],
         "patterns": [
           "display: contents a11y tree",
@@ -5801,12 +5463,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "width",
           "height",
-          "no",
-          "effect",
-          "on"
+          "effect"
         ],
         "patterns": [
           "Width and height have no effect on"
@@ -5840,10 +5499,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "inline-block",
           "baseline",
-          "creates",
           "extra",
           "bottom"
         ],
@@ -5881,9 +5538,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "floated",
-          "element",
           "escapes",
           "expected",
           "parent"
@@ -5922,11 +5577,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "clear",
           "applied",
-          "to",
-          "element",
           "both"
         ],
         "patterns": [
@@ -5963,15 +5615,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "margin",
           "auto",
-          "to",
           "center",
           "vertically"
         ],
         "patterns": [
-          "margin-block: auto",
           "Margin auto fails to center vertically"
         ]
       },
@@ -6003,11 +5652,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "overflow",
           "clip",
           "expected",
-          "to",
           "scroll"
         ],
         "patterns": [
@@ -6044,10 +5691,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "overflow",
-          "creates",
-          "an",
           "unintended",
           "sticky"
         ],
@@ -6085,15 +5729,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "scrollbar",
           "gutter",
           "shifts",
-          "centered",
-          "content"
+          "centered"
         ],
         "patterns": [
-          "scrollbar-gutter: stable both-edges",
           "asymmetric scrollbar layout shift",
           "scrollbar offsets centered layout"
         ]
@@ -6126,11 +5767,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "contain",
           "size",
           "collapses",
-          "component",
           "dimensions"
         ],
         "patterns": [
@@ -6167,15 +5806,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "containment",
-          "changes",
           "positioning",
           "contain",
           "containing-block"
         ],
         "patterns": [
-          "contain: layout",
           "Layout containment changes positioning"
         ]
       },
@@ -6207,15 +5843,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
-          "content",
           "visibility",
           "skips",
-          "expected",
-          "rendering"
+          "expected"
         ],
         "patterns": [
-          "content-visibility: auto",
           "Content visibility skips expected"
         ]
       },
@@ -6247,15 +5879,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
-          "intrinsic",
           "placeholder",
           "size",
           "scroll",
           "jump"
         ],
         "patterns": [
-          "contain-intrinsic-size",
           "Intrinsic placeholder size causes"
         ]
       },
@@ -6287,7 +5916,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "min",
           "calculation",
           "produces",
@@ -6295,7 +5923,6 @@
           "mixed"
         ],
         "patterns": [
-          "min()",
           "min() calculation produces unexpected"
         ]
       },
@@ -6327,7 +5954,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "clamp",
           "minimum",
           "exceeds",
@@ -6368,12 +5994,10 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "calc",
           "mixes",
           "incompatible",
-          "expression",
-          "types"
+          "expression"
         ],
         "patterns": [
           "calc() incompatible units",
@@ -6409,11 +6033,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
-          "custom",
           "property",
           "contains",
-          "invalid",
           "shorthand"
         ],
         "patterns": [
@@ -6450,12 +6071,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "layout",
           "supports",
-          "tests",
           "unsupported",
-          "property",
-          "value"
+          "property"
         ],
         "patterns": [
           "@supports invalid property value",
@@ -6492,7 +6110,6 @@
         "skillIds": [],
         "keywords": [
           "grid",
-          "item",
           "automatic",
           "minimum",
           "height",
@@ -6535,7 +6152,6 @@
           "grid",
           "template",
           "areas",
-          "invalid",
           "row",
           "shape"
         ],
@@ -6576,7 +6192,6 @@
           "grid",
           "implicit",
           "rows",
-          "do",
           "meet",
           "intended"
         ],
@@ -6617,9 +6232,7 @@
           "grid",
           "grid-area",
           "shorthand",
-          "places",
-          "an",
-          "item"
+          "places"
         ],
         "patterns": [
           "explicit grid-row grid-column overlap",
@@ -6659,8 +6272,7 @@
           "subgrid",
           "gap",
           "differs",
-          "intended",
-          "nested"
+          "intended"
         ],
         "patterns": [
           "subgrid inherits parent gap",
@@ -6697,10 +6309,6 @@
         "skillIds": [],
         "keywords": [
           "flexbox",
-          "order",
-          "changes",
-          "visual",
-          "but",
           "reading"
         ],
         "patterns": [
@@ -6739,7 +6347,6 @@
         "keywords": [
           "flexbox",
           "flex",
-          "item",
           "basis",
           "ignores",
           "expected"
@@ -6782,8 +6389,7 @@
           "flex",
           "children",
           "overflow",
-          "due",
-          "to"
+          "due"
         ],
         "patterns": [
           "flex child img intrinsic overflow",
@@ -6821,7 +6427,6 @@
         "keywords": [
           "flexbox",
           "flex",
-          "item",
           "grows",
           "beyond",
           "intended"
@@ -6862,10 +6467,7 @@
         "keywords": [
           "flexbox",
           "align-self",
-          "no",
-          "visible",
-          "effect",
-          "in"
+          "effect"
         ],
         "patterns": [
           "align-self ignored flex grid",
@@ -6901,10 +6503,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "font-weight",
           "maps",
-          "to",
           "available",
           "font"
         ],
@@ -6942,15 +6542,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "variable",
           "font",
           "axis",
           "respond",
           "font-variation-settings"
         ],
         "patterns": [
-          "font-variation-settings",
           "Variable font axis does not respond"
         ]
       },
@@ -6982,11 +6579,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "fallback",
           "font",
           "metrics",
-          "text",
           "reflow"
         ],
         "patterns": [
@@ -7023,8 +6618,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
           "decoration",
           "crosses",
           "descendants",
@@ -7064,15 +6657,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "hyphenation",
           "activate",
           "hyphens",
-          "auto",
-          "no"
+          "auto"
         ],
         "patterns": [
-          "hyphens: auto",
           "Hyphenation does not activate"
         ]
       },
@@ -7104,12 +6694,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "long",
           "unbreakable",
-          "content",
-          "escapes",
-          "layout"
+          "escapes"
         ],
         "patterns": [
           "long URL overflows container",
@@ -7145,15 +6732,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
           "clipping",
           "caused",
-          "by",
           "line"
         ],
         "patterns": [
-          "-webkit-line-clamp",
           "Text clipping caused by line clamp"
         ]
       },
@@ -7185,12 +6768,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "restarts",
-          "on",
-          "render-driven",
-          "class",
-          "change"
+          "render-driven"
         ],
         "patterns": [
           "CSS animation restarts on render",
@@ -7225,16 +6804,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "auto-to-fixed",
           "height",
           "transition",
-          "is",
           "unsupported"
         ],
-        "patterns": [
-          "height"
-        ]
+        "patterns": []
       },
       "keywords": [
         "animation",
@@ -7264,15 +6839,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "runs",
           "reduced-motion",
           "preference",
-          "is",
           "applied"
         ],
         "patterns": [
-          "prefers-reduced-motion: reduce",
           "animation runs before reduced-motion",
           "@media prefers-reduced-motion gate"
         ]
@@ -7305,7 +6877,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "transform",
           "origin",
           "rotation",
@@ -7348,13 +6919,9 @@
         "keywords": [
           "stacking",
           "z-index",
-          "no",
-          "effect",
-          "on",
-          "an"
+          "effect"
         ],
         "patterns": [
-          "z-index",
           "z-index has no effect on an ordinary"
         ]
       },
@@ -7388,8 +6955,6 @@
         "keywords": [
           "stacking",
           "opacity",
-          "creates",
-          "context",
           "setting",
           "less"
         ],
@@ -7468,12 +7033,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
-          "custom",
           "cursor",
           "disappears",
-          "embedded",
-          "content"
+          "embedded"
         ],
         "patterns": [
           "custom cursor disappears iframe",
@@ -7509,11 +7071,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "interaction",
           "focus",
           "ring",
           "clipped",
-          "by",
           "overflow"
         ],
         "patterns": [
@@ -7550,10 +7110,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
-          "nested",
-          "component",
           "ignores",
           "parent"
         ],
@@ -7591,10 +7147,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
           "mobile",
-          "content",
           "exceeds",
           "safe"
         ],
@@ -7632,11 +7185,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
-          "image",
           "grid",
-          "items",
           "collapse"
         ],
         "patterns": [
@@ -7673,10 +7222,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
           "sidebar",
-          "becomes",
           "wider",
           "main"
         ],
@@ -7714,11 +7260,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
-          "nested",
           "flex",
-          "container",
           "overflow"
         ],
         "patterns": [
@@ -7755,8 +7297,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
           "card",
           "height",
           "differs",
@@ -7796,8 +7336,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
           "footer",
           "reach",
           "viewport",
@@ -7837,10 +7375,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
-          "vw",
-          "creates",
           "horizontal",
           "overflow"
         ],
@@ -7878,11 +7412,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
           "percentage",
           "padding",
-          "creates",
           "vertical"
         ],
         "patterns": [
@@ -7919,12 +7450,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "responsive",
-          "layout",
           "aspect-ratio",
-          "image",
-          "collapses",
-          "inside"
+          "collapses"
         ],
         "patterns": [
           "aspect-ratio img collapses grid",
@@ -7960,8 +7487,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "container",
-          "queries",
           "style",
           "query",
           "matches",
@@ -8000,8 +7525,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "container",
-          "queries",
           "query",
           "unit",
           "resolves",
@@ -8039,11 +7562,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "container",
-          "queries",
           "query",
           "fallback",
-          "component",
           "relies"
         ],
         "patterns": [
@@ -8080,17 +7600,12 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "logical",
-          "properties",
           "mixed",
           "physical",
           "margins",
           "conflict"
         ],
-        "patterns": [
-          "margin-left",
-          "margin-inline-start"
-        ]
+        "patterns": []
       },
       "keywords": [
         "logical",
@@ -8120,12 +7635,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "logical",
-          "properties",
           "border",
           "radius",
-          "flips",
-          "in"
+          "flips"
         ],
         "patterns": [
           "border-radius wrong in dir=rtl",
@@ -8163,7 +7675,6 @@
         "keywords": [
           "grid",
           "auto-fill",
-          "creates",
           "empty",
           "tracks",
           "repeat"
@@ -8246,8 +7757,6 @@
           "grid",
           "implicit",
           "placement",
-          "changes",
-          "order",
           "grid-auto-flow"
         ],
         "patterns": [
@@ -8285,7 +7794,6 @@
         "skillIds": [],
         "keywords": [
           "grid",
-          "item",
           "spans",
           "unavailable",
           "track",
@@ -8369,8 +7877,6 @@
           "flexbox",
           "wrapped",
           "flex",
-          "items",
-          "to",
           "align"
         ],
         "patterns": [
@@ -8409,13 +7915,10 @@
         "keywords": [
           "flexbox",
           "flex",
-          "item",
           "stretches",
-          "cross-size",
-          "should"
+          "cross-size"
         ],
         "patterns": [
-          "align-items: stretch",
           "Flex item stretches when its cross-size"
         ]
       },
@@ -8449,10 +7952,7 @@
         "keywords": [
           "flexbox",
           "flex",
-          "container",
-          "width",
-          "changes",
-          "text"
+          "width"
         ],
         "patterns": [
           "flex container width shifts wrap",
@@ -8488,10 +7988,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "white-space",
           "break-spaces",
-          "creates",
           "trailing",
           "space"
         ],
@@ -8529,10 +8027,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "text-wrap",
           "balance",
-          "changes",
           "heading",
           "line"
         ],
@@ -8570,9 +8066,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "font-size-adjust",
-          "changes",
           "perceived",
           "font",
           "size"
@@ -8611,9 +8105,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
-          "text",
-          "rendering",
           "differs",
           "across",
           "operating"
@@ -8652,11 +8143,9 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "typography",
           "underline",
           "overlaps",
           "descenders",
-          "default",
           "text-decoration"
         ],
         "patterns": [
@@ -8693,8 +8182,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "visual",
-          "effects",
           "filter",
           "drop-shadow",
           "follows",
@@ -8734,11 +8221,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "visual",
-          "effects",
           "clip-path",
           "removes",
-          "interactive",
           "area"
         ],
         "patterns": [
@@ -8775,12 +8259,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "visual",
-          "effects",
           "mask",
-          "image",
-          "due",
-          "to"
+          "due"
         ],
         "patterns": [
           "mask-image: url() fails",
@@ -8816,15 +8296,11 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "visual",
-          "effects",
           "blend",
           "mode",
-          "changes",
           "ancestor"
         ],
         "patterns": [
-          "isolation: isolate",
           "Blend mode changes after ancestor"
         ]
       },
@@ -8856,7 +8332,6 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "fill",
           "mode",
           "preserves",
@@ -8864,7 +8339,6 @@
           "style"
         ],
         "patterns": [
-          "animation-fill-mode: forwards",
           "animation snaps back to start",
           "wrong animation-fill-mode state"
         ]
@@ -8897,11 +8371,8 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "transition",
           "runs",
-          "on",
-          "page",
           "initialization"
         ],
         "patterns": [
@@ -8937,9 +8408,7 @@
       "triggers": {
         "skillIds": [],
         "keywords": [
-          "animation",
           "scroll-driven",
-          "no",
           "usable",
           "timeline",
           "range"
