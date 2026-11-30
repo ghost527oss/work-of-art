@@ -199,3 +199,13 @@ A browser refresh is harmless. PatchBay remembers **where you were**, not what t
 - **Visual templates.** Ten style presets (5 modern, 5 classic) as plain data: palette, gradient, system fonts, button shape, layout advice. Every colour pair passes the 4.5:1 contrast test. In a crew run you may pick one as **Design upgrade (optional)**. It is the last item of the run, counts as one of the 15 AI items, and needs live AI and the code-lines tick. The AI may change **style only** (checked by PatchBay, not just asked). PatchBay measures at 375, 768, and 1024 px before and after and undoes it if a new problem appears or an existing one gets bigger. Autopilot may apply it; Undo this run removes it.
 - **Limits you should know.** A template changes the base look of one file (elements without a class); classes you wrote keep their own look. Only the page shown in the Sandbox is measured. Taste is not measured.
 - **No new dependency, no new storage key.** `AI_MODE=mock` is unchanged: recipes and the outline work in mock mode and the Design upgrade is skipped with a plain reason.
+
+## patchbay-visual-gate (Phase 4 dev tooling)
+
+A local stdio MCP server in `tools/patchbay-mcp/` that gives static pre-checks while building the Phase 4 screens. It has zero dependencies, is not part of the browser bundle, and is registered in `.kiro/settings/mcp.json`. Tools (all read-only, confined to the repo root):
+
+- `audit_animation_performance` (`filePath`): layout-property keyframes, animated blur/box-shadow, animated SVG filters, broad `will-change`, many infinite animations, missing `prefers-reduced-motion` fallback.
+- `verify_wcag_palette` (`pairs`, `themePath`, `themePairs`, `kind`): WCAG 2.1 contrast, 4.5:1 text, 3:1 large text and UI. Translucent colors are rejected.
+- `check_asset_budget` (`dirPath`, `maxSvgKb`, `maxSvgNodes`, `maxTotalKb`, `maxDecodedMb`): SVG size and node count, raster decoded memory (width x height x 4 bytes), total size.
+
+Run its tests with `npm run test:mcp`. Spec: `.kiro/specs/15-patchbay-visual-gate/`. Findings are heuristic; confirm costly ones with Chrome DevTools MCP.

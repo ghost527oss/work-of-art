@@ -1,0 +1,11 @@
+{
+  "name": "patchbay-visual-gate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local stdio MCP server: static Phase 4 visual pre-checks (dev tooling only, zero dependencies).",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test"
+  }
+}

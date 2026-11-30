@@ -29,9 +29,9 @@ beforeEach(() => { vi.spyOn(console, 'info').mockImplementation(() => undefined)
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe('gate 1: the earlier gates are still in the suite', () => {
-  it('the Phase 3A, 3B-1, and 3B-3 gate tests exist and the phase line is 3B-2', () => {
+  it('the Phase 3A, 3B-1, and 3B-3 gate tests exist and the phase line is Phase 4 (advanced by the human)', () => {
     for (const f of ['tests/phase3aGate.test.ts', 'tests/phase3b3Gate.test.ts', 'tests/crewStatic.test.ts']) expect(existsSync(f), f).toBe(true);
-    expect(readFileSync('.kiro/steering/build-phases.md', 'utf8')).toMatch(/^Current Active Phase: Phase 3 \(Sub-phase 3B-2\)$/m);
+    expect(readFileSync('.kiro/steering/build-phases.md', 'utf8')).toMatch(/^Current Active Phase: Phase 4$/m);
   });
 });
 
