@@ -97,3 +97,35 @@ The mutation checks found two **test gaps**: a "setting line shows a value" bug 
 - Spec: `.kiro/specs/13-knowledge-library-repo-map-templates/` (`requirements.md`, `design.md`, `tasks.md`); PLAN nodes F13.1 to F13.8 and "F13 as built" in `traceability/PLAN.md`.
 - Recipes: `src/skillbook/library/packs/*.json`. Outline: `src/engine/repoMap/`. Templates: `src/skillbook/templates/`. Design upgrade: `src/engine/designTarget.ts`, `designPatch.ts`, and the Run panel.
 - Throw-away tools (outside the repo): `/projects/sandbox/p3b2-tools/` (`gen_packs.py`, `mutate.mjs`, `run3b2.mjs`, `server3b2.mjs`, the logs `mutation-final.txt`, `browser-results-live.json`, `browser-results-mock.json`, and screenshots in `shots/`). Review file: `/projects/sandbox/semantic-review/2026-11-29-070855-pr-local-3b2.md`.
+
+## Addendum: the 998 uploaded recipes (PR #10)
+
+**What is in it.** The 998 uploaded recipes (css 215, html 174, javascript 336, python 158, servers 115) sit in `src/skillbook/library/packs/` next to the 47 hand-written starter recipes: **1,045 recipes**, every id unique, every recipe still present. The starter recipes come first in each file because they are the only ones tied to a scan check.
+
+**Two lookup rules (code).**
+- A bare short word or tag (under 6 characters, like `let`, `null`, `<p>`) cannot bring a recipe by itself.
+- What the user asked ranks first: a trigger text found in the question scores 10, a question keyword 3, and a trigger text found only in a code window 2.
+
+**Trigger cleanup (data).** Rebuilt from the original upload plus the starter set, then checked against the three sample projects and against a scratch set of working code (1,511 JavaScript, 2,202 Python, 391 HTML, 782 CSS files from installed libraries, Python's standard library, and public CSS frameworks and Python web frameworks; kept outside the repo).
+- 406 trigger texts removed: found in a sample file, found in 2 or more working files of the recipe's language, a tag every page has, a bare short word, or valid normal code (a feature or the fix).
+- 5 tightened (`=[])` to `=[]):`, `={})` to `={}):`, `innerHTML` to `innerHTML = `), 30 added (the printed error form, such as `KeyError: '`, plus the visible symptom for three starter recipes, such as `Promise { <pending> }`), 30 error names moved to question keywords (such as `keyerror`).
+- 2,513 question keywords removed: language and tool names, generic words, broad category words. The starter recipes' hand-written keywords were kept, except language names.
+- 11 texts kept on purpose because they are the mistake itself (`eval(`, `shell=True`, bare `except:`, and others; see `RECIPE_TRIGGER_RULES.md`).
+- Every change and its reason is in `RECIPE_TRIGGER_CHANGES.json`.
+
+**Before and after.** Before is the PR #10 branch before the cleanup.
+
+| Measure | Before | After |
+|---|---|---|
+| Sample files (23) that got a recipe with no bug present (Deep Audit or "explain") | 12 files, 17 recipes | **0** |
+| Neutral questions (56: 14 questions on `.html`, `.css`, `.js`, `.py`) that got a recipe | 33 questions, 62 recipes | **0** |
+| Real bugs (22 cases) that found the right recipe | 21 | **22** |
+| Audit script flags (working-code set) | 300 (original data) | **0** |
+| Pack files on disk (css / html / javascript / python / servers, kB) | 266 / 215 / 416 / 200 / 153 | 255 / 204 / 395 / 193 / 146 |
+| Pack downloads after build (kB, gzip) | 180 / 145 / 282 / 135 / 106 (35.0 / 28.3 / 55.3 / 27.3 / 22.8) | 174 / 140 / 272 / 132 / 103 (34.9 / 28.2 / 54.9 / 27.2 / 22.7) |
+
+The main file is unchanged (926.07 kB, 292.44 kB gzip). Packs still load only for the languages in the opened project.
+
+**Checks (after the last edit).** `npx vitest run`: 209 files, 9,307 tests pass (new: `tests/libraryNoise.test.ts`, 29 tests). `npx tsc --noEmit`: 0 errors. `npx vite build`: ok. `npm audit`: 0 vulnerabilities. `node scripts/auditRecipeTriggers.mjs`: 0 flagged on the samples and on the working-code set. Real browser (headless Chromium, fake Gemini): 70 of 70 (live 65, mock 5).
+
+**Not verified.** Answer quality with real Gemini; the quality of the 998 recipes' fix text itself (only the triggers were checked); trigger texts that are valid code but absent from the working-code set: I read the 190 pure-code texts it never contained one by one, and only skimmed the longer phrase-like ones.

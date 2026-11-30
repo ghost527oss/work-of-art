@@ -70,7 +70,7 @@ describe('loadPacks', () => {
   });
   it('loads real entries through the real loaders', async () => {
     await loadPacks(['python']);
-    expect(loadedEntries()).toHaveLength(14);
+    expect(loadedEntries()).toHaveLength(172);
   });
   it('a loader that fails is "not available" and does not throw', async () => {
     const loaders = { python: () => Promise.reject(new Error('network down')) };
