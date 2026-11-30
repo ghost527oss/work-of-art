@@ -1,0 +1,508 @@
+/* @node: F1.7 */
+/* Phase 4 shared Halloween ("Frankenstein") theme + Screen 1 (Start) scene.
+   Tokens live on :root so later screens can reuse them; every rule that applies them
+   is scoped under .s1 so the other screens keep their current look until they are themed.
+   Motion: transform + opacity only. All loops stop under prefers-reduced-motion. */
+
+:root {
+  /* Surfaces (opaque, so contrast is measurable) */
+  --bg-night: #0b0e17;
+  --bg-panel: #131826;
+  --bg-ember: #f59e0b;
+  /* Text */
+  --fg-text: #f5efe6;
+  --fg-muted: #cbd5e1;
+  --fg-ember: #f59e0b;
+  --fg-ember-soft: #fb923c;
+  --fg-stitch: #4ade80;
+  --fg-error: #fca5a5;
+  --fg-on-ember: #0b0e17;
+  /* Controls */
+  --ui-border: #fb923c;
+  --ui-stitch: #4ade80;
+  --focus-ring: #4ade80;
+}
+
+/* ---------- Start screen layout ---------- */
+
+.screen.start.s1 {
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 6vh 1rem 2rem;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  color: var(--fg-text);
+  overflow-x: clip;
+}
+
+.s1-console {
+  position: relative;
+  width: 100%;
+  max-width: 34rem;
+  padding: 1.5rem 1.5rem 1.25rem;
+  background: var(--bg-panel);
+  color: var(--fg-text);
+  border: 2px dashed var(--ui-stitch);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 6px var(--bg-panel),
+    0 0 0 8px var(--ui-border),
+    0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.s1 label {
+  color: var(--fg-ember);
+  letter-spacing: 0.01em;
+}
+
+.s1 .note,
+.s1 .secondary,
+.s1 .secondary label {
+  color: var(--fg-muted);
+}
+
+.s1 .error {
+  color: var(--fg-error);
+}
+
+.s1 input[type='text'],
+.s1 input[type='text']:disabled,
+.s1 select,
+.s1 select:disabled {
+  width: 100%;
+  max-width: none;
+  background: var(--bg-night);
+  color: var(--fg-text);
+  border: 2px solid var(--ui-border);
+  border-radius: 6px;
+}
+
+.s1 select,
+.s1 select:disabled {
+  width: auto;
+  max-width: 100%;
+}
+
+.s1 input[type='text']::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+
+.s1 button,
+.s1 button:disabled {
+  min-height: 44px;
+  background: var(--bg-panel);
+  color: var(--fg-stitch);
+  border: 2px solid var(--ui-stitch);
+  border-radius: 6px;
+}
+
+.s1 button[type='submit'],
+.s1 button[type='submit']:disabled {
+  background: var(--bg-ember);
+  color: var(--fg-on-ember);
+  border-color: var(--bg-ember);
+  font-weight: bold;
+}
+
+.s1 button:disabled,
+.s1 select:disabled,
+.s1 input:disabled {
+  border-style: dashed;
+}
+
+.s1 :focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.s1 .secondary {
+  margin-top: 0.75rem;
+  border-top: 1px dashed var(--ui-stitch);
+}
+
+.s1 .resume-banner,
+.s1 .saved-data {
+  background: var(--bg-night);
+  color: var(--fg-text);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+}
+
+.s1 [role='status'] {
+  color: var(--fg-text);
+}
+
+/* ---------- Scene layers (decorative, behind the console) ---------- */
+
+.s1-scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg-night);
+  /* Swing geometry, tuned per breakpoint so the plank tip meets the claw below the console:
+     --s1-lunge closes the claw-to-plank gap on wide screens, --s1-hit is the plank angle at
+     impact, --s1-edge is the angle where the plank tip reaches the right edge. */
+  --s1-lunge: clamp(5vh, calc(86vw - 104vh), 16vw);
+  --s1-hit: 40deg;
+  --s1-edge: -21deg;
+}
+
+.s1-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.s1-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+.s1-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 58% at 50% 36%, rgba(11, 14, 23, 0.72) 0%, rgba(11, 14, 23, 0.4) 60%, rgba(11, 14, 23, 0) 100%),
+    radial-gradient(ellipse 85% 85% at 50% 50%, rgba(11, 14, 23, 0) 55%, rgba(11, 14, 23, 0.6) 100%);
+}
+
+.s1-bats-back,
+.s1-bats-front {
+  position: absolute;
+  inset: 0;
+}
+
+.s1-bat {
+  position: absolute;
+  left: var(--s1-x);
+  top: var(--s1-y);
+  width: var(--s1-size);
+  animation: s1-drift var(--s1-dur) linear var(--s1-delay);
+}
+
+.s1-bat__wings {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: var(--bg-night);
+  transform-origin: 50% 40%;
+  animation: s1-flap var(--s1-flap) ease-in-out alternate;
+}
+
+.s1-plank {
+  position: absolute;
+  top: -6vh;
+  right: 12vw;
+  height: 96vh;
+  aspect-ratio: 172 / 656;
+  transform-origin: 50% 0;
+  transform: rotate(calc(var(--s1-edge) * 0.35));
+  animation: s1-plank 5s linear;
+}
+
+.s1-demon {
+  position: absolute;
+  left: -1vw;
+  bottom: -1vh;
+  height: 44vh;
+  aspect-ratio: 718 / 768;
+  transform-origin: 20% 100%;
+  animation: s1-demon 5s linear;
+}
+
+.s1-plank img,
+.s1-demon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Static ember rim light so the dark silhouette reads against the dark ground (never animated). */
+.s1-demon__glow {
+  /* 32px padding gives the glow room so the mask box never clips it at the top/right.
+     Filter runs before mask on the same element, so the left/bottom fade removes both the
+     asset's straight cut edges and the glow along them. */
+  position: absolute;
+  inset: -32px;
+  padding: 32px;
+  filter: drop-shadow(0 0 5px rgba(251, 146, 60, 0.7)) drop-shadow(0 0 16px rgba(245, 158, 11, 0.35));
+  -webkit-mask-image: linear-gradient(to right, transparent 32px, #000 calc(32px + 16%)), linear-gradient(to top, transparent 32px, #000 calc(32px + 12%));
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent 32px, #000 calc(32px + 16%)), linear-gradient(to top, transparent 32px, #000 calc(32px + 12%));
+  mask-composite: intersect;
+}
+
+/* The plank cutout has a pale fringe in its right-most columns; fade it out. */
+.s1-plank img {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, transparent 3%, #000 8%);
+  mask-image: linear-gradient(to left, transparent 0, transparent 3%, #000 8%);
+}
+
+.s1-spark {
+  position: absolute;
+  left: 88%;
+  top: 18%;
+  width: 12vh;
+  height: 12vh;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 230, 138, 0.95) 0%, rgba(251, 146, 60, 0.7) 35%, rgba(251, 146, 60, 0) 70%);
+  opacity: 0;
+  animation: s1-spark 5s linear;
+}
+
+.s1-swoop {
+  position: absolute;
+  left: 12vw;
+  top: 58vh;
+  width: 3.2rem;
+  opacity: 0;
+  animation: s1-swoop var(--s1-dur) cubic-bezier(0.45, 0.05, 0.55, 0.95) var(--s1-delay);
+}
+
+/* Thin ember outline so foreground bats read against the dark trees. */
+.s1-swoop .s1-bat__wings {
+  stroke: var(--fg-ember-soft);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.s1-plank,
+.s1-demon,
+.s1-swoop {
+  will-change: transform, opacity;
+}
+
+/* One shared declaration keeps the loop count in a single place. */
+.s1 .s1-anim {
+  animation-iteration-count: infinite;
+}
+
+/* ---------- Keyframes (5s master loop: demon, plank, spark share it) ---------- */
+
+@keyframes s1-plank {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(calc(var(--s1-edge) * 0.35));
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  30% {
+    /* swings in near the claw */
+    transform: translate3d(0, 0, 0) rotate(calc(var(--s1-hit) * 0.94));
+    animation-timing-function: cubic-bezier(0.3, 0.2, 0.6, 1);
+  }
+  36% {
+    /* impact: demon's claw hits the plank */
+    transform: translate3d(0, 0, 0) rotate(var(--s1-hit));
+    animation-timing-function: cubic-bezier(0.25, 0.55, 0.6, 1);
+  }
+  50% {
+    /* slams the right edge */
+    transform: translate3d(0, 0, 0) rotate(calc(var(--s1-edge) * 1.1));
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  55% {
+    /* elastic rebound, bouncing up on the web */
+    transform: translate3d(0, -5vh, 0) rotate(calc(var(--s1-edge) * 0.2));
+    animation-timing-function: ease-in-out;
+  }
+  61% {
+    transform: translate3d(0, -1.5vh, 0) rotate(calc(var(--s1-edge) * 0.75));
+    animation-timing-function: ease-in-out;
+  }
+  68% {
+    transform: translate3d(0, -3vh, 0) rotate(calc(var(--s1-edge) * 0.45));
+    animation-timing-function: ease-in-out;
+  }
+  80% {
+    transform: translate3d(0, 0, 0) rotate(calc(var(--s1-edge) * 0.6));
+    animation-timing-function: ease-in-out;
+  }
+}
+
+@keyframes s1-demon {
+  0%,
+  20%,
+  88%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+  10%,
+  75% {
+    /* breathing */
+    transform: translate3d(0, -0.8vh, 0) rotate(-0.5deg);
+    animation-timing-function: ease-in-out;
+  }
+  29% {
+    /* wind-up */
+    transform: translate3d(-1.2vh, 0.4vh, 0) rotate(-3deg);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.15);
+  }
+  36% {
+    /* swat */
+    transform: translate3d(var(--s1-lunge), -1vh, 0) rotate(7deg);
+    animation-timing-function: ease-out;
+  }
+  44% {
+    transform: translate3d(calc(var(--s1-lunge) * 0.7), -0.4vh, 0) rotate(4deg);
+    animation-timing-function: ease-in-out;
+  }
+  60% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    animation-timing-function: ease-in-out;
+  }
+}
+
+@keyframes s1-spark {
+  0%,
+  33% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  36% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  42%,
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes s1-flap {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.3);
+  }
+}
+
+@keyframes s1-drift {
+  0% {
+    transform: translate3d(-120vw, 0, 0);
+  }
+  25% {
+    transform: translate3d(-60vw, -3vh, 0);
+  }
+  50% {
+    transform: translate3d(0, 1.5vh, 0);
+  }
+  75% {
+    transform: translate3d(60vw, -2vh, 0);
+  }
+  100% {
+    transform: translate3d(120vw, 0, 0);
+  }
+}
+
+@keyframes s1-swoop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.25);
+  }
+  8% {
+    opacity: 1;
+    transform: translate3d(5vw, -3vh, 0) scale(0.3);
+  }
+  30% {
+    /* curls around the demon's head (stays in the left gutter, clear of the console) */
+    opacity: 1;
+    transform: translate3d(-6vw, -14vh, 0) scale(0.7);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(2vw, -36vh, 0) scale(1.5);
+  }
+  70%,
+  100% {
+    /* past the top edge, toward the viewer */
+    opacity: 0;
+    transform: translate3d(-3vw, -72vh, 0) scale(2.6);
+  }
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1024px) {
+  .s1-scene {
+    --s1-hit: 37deg;
+    --s1-edge: -19deg;
+  }
+  .s1-demon {
+    height: 42vh;
+  }
+}
+
+@media (max-width: 768px) {
+  .screen.start.s1 {
+    padding-top: 4vh;
+  }
+  .s1-scene {
+    --s1-hit: 17deg;
+    --s1-edge: -9deg;
+  }
+  .s1-plank {
+    right: 4vw;
+    height: 82vh;
+  }
+  .s1-demon {
+    height: 40vh;
+  }
+  .s1-swoop {
+    left: 6vw;
+    width: 2.6rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .screen.start.s1 {
+    padding: 1rem 0.75rem 2rem;
+  }
+  .s1-console {
+    padding: 1.1rem 1rem 1rem;
+  }
+  .s1-plank {
+    right: 1vw;
+    height: 42vh;
+  }
+  .s1-demon {
+    left: -6vw;
+    height: 24vh;
+  }
+  .s1-scene {
+    --s1-lunge: 4vw;
+    --s1-hit: 14deg;
+    --s1-edge: -6deg;
+  }
+}
+
+/* ---------- Reduced motion: static pose, no swoops ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .s1 .s1-anim {
+    animation: none;
+  }
+  .s1-swoop {
+    display: none;
+  }
+  .s1-plank,
+  .s1-demon,
+  .s1-swoop {
+    will-change: auto;
+  }
+}

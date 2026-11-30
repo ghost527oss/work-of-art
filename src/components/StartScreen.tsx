@@ -1,13 +1,15 @@
 // @node: F1.7
 // @node: F10.7 (Resume banner, reset notice, Saved in this browser)
-// Start screen (Phase 1 wireframe): one repository field, one primary action, and a
-// visually secondary sample picker. No logo, no color, no animation.
+// Start screen: one repository field, one primary action, and a visually secondary
+// sample picker. Phase 4 Screen 1 adds a decorative scene and a themed console wrapper
+// (src/styles/frankenstein-theme.css); fields, IDs, labels, and handlers are unchanged.
 import { useState, type FormEvent } from 'react';
 import { SAMPLES } from '../data/sampleRepos';
 import { useStudioStore } from '../store/useStudioStore';
 import type { SavedRow, SessionRecord } from '../store/sessionRecord';
 import { ResumeBanner } from './ResumeBanner';
 import { SavedDataPanel } from './SavedDataPanel';
+import { Screen1Scene } from './Screen1Scene';
 
 export interface StartSessionProps {
   record?: SessionRecord;
@@ -41,7 +43,9 @@ export function StartScreen({ onSubmit, onSample, session }: StartScreenProps) {
   }
 
   return (
-    <main className="screen start">
+    <main className="screen start s1">
+      <Screen1Scene />
+      <div className="s1-console">
       {session?.notice && <p role="status">{session.notice}</p>}
       {session && <ResumeBanner record={session.record} restoring={session.restoring} onResume={session.onResume} onReset={session.onReset} />}
       <form onSubmit={handleSubmit} noValidate>
@@ -84,6 +88,7 @@ export function StartScreen({ onSubmit, onSample, session }: StartScreenProps) {
         </button>
       </section>
       {session && <SavedDataPanel rows={session.savedRows} onReset={session.savedRows.some((r) => r.bytes !== null) ? session.onReset : undefined} />}
+      </div>
     </main>
   );
 }
