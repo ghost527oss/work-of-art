@@ -1319,3 +1319,33 @@ Deviations from the spec text (details in `PHASE_3B2_REPORT.md`):
 - **F13.7:** the Design upgrade is a normal queue item (`design:<template id>`, origin `measured`, skill `scan.frontend.design-upgrade`, not in the scan skill list) with a stand-in finding built from the item and the current practice copy; `findCrewFinding` makes it. `designPatch.ts` refuses any template patch that changes more than style (review fix 1). `decideKeep` also compares measured sizes for a Design upgrade (review fix 2). Vendor stylesheets are never the target (review fix 3). The queue row says "Design upgrade" instead of "AI fix / Measured". The F14-only files carry the 3B-2 note inside their F14 tag (parenthetical) so the 3B-3 static tests that count F14-only files still hold.
 - **F13.8:** 72 mutation rows (4 of them combined, where two redundant layers are removed together) all killed on the final code; 70 browser checks in headless Chromium (live 65, mock 5), all passed.
 - Known limits: real AI answer quality with recipes, maps, and templates is Unverified (fakes only); the map's names come from a pattern scan, not a parser; a template cannot fix colours set by classes you wrote.
+
+## F16 — Phase 4 Screen 1: living Start screen and shared theme
+Spec: `.kiro/specs/16-phase4-screen1-intro/`. Start screen only; Screens 2 to 5 are untouched.
+
+### F16.1 — Shared Frankenstein theme tokens
+- Inputs: requirements R1
+- Outputs: `src/styles/frankenstein-theme.css` (`:root` custom properties, solid hex)
+- Invariants: every text token is 4.5:1 or better and every border/focus token is 3:1 or better against every `--bg-*` token
+- Files: `src/styles/frankenstein-theme.css`, `src/main.tsx`
+- Depends on: none
+- verify: `node --test tools/patchbay-mcp/test && npm run build`
+
+### F16.2 — Start scene markup: backdrop, mascot, console wrapper
+- Inputs: requirements R2
+- Outputs: `StartBackdrop`, `FrankensteinMascot`, and the wrapped `StartScreen`
+- Invariants: form ids, labels, button text, handlers, and validation are unchanged; decorative parts are `aria-hidden`; mascot has fewer than 40 elements
+- Files: `src/components/StartBackdrop.tsx`, `src/components/FrankensteinMascot.tsx`, `src/components/StartScreen.tsx`
+- Depends on: F1.7, F10.7
+- verify: `npm run typecheck && npx vitest run tests/sessionUi.test.tsx`
+
+### F16.3 — Start scene styling and motion
+- Inputs: requirements R2, R3
+- Outputs: `src/styles/start-scene.css`
+- Invariants: every rule scoped under `.start-scene`; only `transform` and `opacity` animate; a `prefers-reduced-motion` block removes all motion
+- Files: `src/styles/start-scene.css`, `src/main.tsx`
+- Depends on: F16.1, F16.2
+- verify: `npm run test:mcp && npm test && npm run typecheck && npm run build && npm audit`
+
+### F16 gate
+- verify: `npm run test:mcp && npm test && npm run typecheck && npm run build && npm audit`

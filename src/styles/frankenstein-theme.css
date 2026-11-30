@@ -1,0 +1,23 @@
+/* @node: F16.1 Phase 4 shared theme: cozy-spooky midnight Frankenstein stitch-lab. Solid hex only (contrast is checked). */
+:root {
+  /* Surfaces */
+  --bg-lab: #0a0d14;
+  --bg-panel: #121826;
+  --bg-input: #0d1220;
+
+  /* Text */
+  --fg-text: #f8fafc;
+  --fg-muted: #a8b3c7;
+  --fg-danger: #fca5a5;
+
+  /* Accents */
+  --accent-stitch: #4ade80;
+  --accent-stitch-deep: #22c55e;
+  --accent-amber: #f59e0b;
+  --danger: #f87171;
+  --on-accent: #0a0d14;
+
+  /* Lines and focus (3:1 or better against every surface) */
+  --border-stitch: #3dbe70;
+  --focus-ring: #f59e0b;
+}

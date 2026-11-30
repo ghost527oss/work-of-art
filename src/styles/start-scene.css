@@ -1,0 +1,492 @@
+/* @node: F16.3 Phase 4 Screen 1 (Start): living lab scene.
+   Every rule is scoped under .start-scene so Screens 2 to 5 keep the wireframe CSS in styles.css.
+   Motion rule: animate and transition only transform and opacity. No blur, no box-shadow animation, no SVG filters. */
+
+.start-scene {
+  position: relative;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 1.5rem;
+  overflow: hidden;
+  background: var(--bg-lab);
+  color: var(--fg-text);
+}
+
+.start-scene :focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+/* ---------- Background layers (decorative) ---------- */
+.scene-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scene-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  background-image:
+    repeating-linear-gradient(90deg, var(--border-stitch) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, var(--border-stitch) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, var(--bg-lab) 0 3px, transparent 3px 8px);
+  background-size: auto, auto, 2px 100%;
+}
+
+.scene-bulb,
+.scene-bulb-boost {
+  position: absolute;
+  top: -22rem;
+  left: 50%;
+  width: 44rem;
+  height: 44rem;
+  margin-left: -22rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.32) 0%, rgba(245, 158, 11, 0.1) 40%, rgba(245, 158, 11, 0) 68%);
+}
+
+.scene-bulb {
+  animation: bulb-flicker 6s linear infinite;
+}
+
+.scene-bulb-boost {
+  opacity: 0;
+  transition: opacity 0.35s ease-out;
+}
+
+.scene-spark {
+  position: absolute;
+  bottom: -12px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-amber);
+  opacity: 0;
+  animation: spark-drift 14s linear infinite;
+  animation-duration: calc(11s + var(--i, 0) * 1.4s);
+  animation-delay: calc(var(--i, 0) * -2.3s);
+}
+
+.scene-spark:nth-child(4n + 3) {
+  background: var(--accent-stitch);
+}
+
+@keyframes bulb-flicker {
+  0%, 100% { opacity: 0.9; }
+  7% { opacity: 1; }
+  9% { opacity: 0.62; }
+  12% { opacity: 0.95; }
+  48% { opacity: 0.85; }
+  50% { opacity: 0.55; }
+  53% { opacity: 1; }
+  80% { opacity: 0.88; }
+}
+
+@keyframes spark-drift {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  10% { opacity: 0.8; }
+  85% { opacity: 0.5; }
+  100% { transform: translate3d(24px, -105vh, 0); opacity: 0; }
+}
+
+/* ---------- Stage: mascot beside the console ---------- */
+.scene-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 36rem);
+  gap: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 3rem);
+  min-height: calc(100dvh - 3rem);
+}
+
+.scene-mascot {
+  transition: transform 0.4s ease-out;
+}
+
+.mascot {
+  display: block;
+  width: 100%;
+  max-width: 17rem;
+  height: auto;
+  margin: 0 auto;
+}
+
+.mascot-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mascot-breathe 4.6s ease-in-out infinite;
+}
+
+.m-shirt { fill: #2a3550; }
+.m-skin { fill: #8fd694; }
+.m-hair { fill: #1f2940; stroke: #3dbe70; stroke-width: 2; stroke-linejoin: round; }
+.m-eye-white { fill: #f8fafc; }
+.m-pupil { fill: #0a0d14; }
+.m-lid { fill: #8fd694; transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); animation: mascot-blink 5.2s linear infinite; }
+.m-line { fill: none; stroke: #0a0d14; stroke-width: 4; stroke-linecap: round; }
+.m-stitch { fill: none; stroke: #0a0d14; stroke-width: 3; stroke-linecap: round; }
+.m-bolt { fill: #94a3b8; }
+.m-bolt-tip { fill: #cbd5e1; }
+
+.m-spark {
+  fill: var(--accent-amber);
+  opacity: 0.35;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: bolt-pulse 2.4s ease-in-out infinite;
+}
+
+.m-spark-boost {
+  fill: var(--accent-stitch);
+  opacity: 0;
+  animation: none;
+  transition: opacity 0.3s ease-out;
+}
+
+@keyframes mascot-breathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-3px) scale(1.012, 1.024); }
+}
+
+@keyframes mascot-blink {
+  0%, 90%, 100% { transform: scaleY(0); }
+  94% { transform: scaleY(1); }
+}
+
+@keyframes bolt-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.9); }
+  50% { opacity: 0.75; transform: scale(1.2); }
+}
+
+/* Energize: input focused, or the main button hovered, focused, or pressed. */
+.start-scene:has(#repo-input:focus, .start-go:hover:not(:disabled), .start-go:focus-visible, .start-go:active:not(:disabled)) .scene-bulb-boost {
+  opacity: 1;
+}
+
+.start-scene:has(#repo-input:focus, .start-go:hover:not(:disabled), .start-go:focus-visible, .start-go:active:not(:disabled)) .m-spark-boost {
+  opacity: 0.85;
+}
+
+.start-scene:has(#repo-input:focus, .start-go:hover:not(:disabled), .start-go:focus-visible, .start-go:active:not(:disabled)) .scene-mascot {
+  transform: scale(1.04);
+}
+
+/* ---------- Console ---------- */
+.scene-console {
+  min-width: 0;
+  padding: 1.5rem;
+  border: 2px dashed var(--border-stitch);
+  border-radius: 16px;
+  background: var(--bg-panel);
+}
+
+.scene-title {
+  margin-bottom: 1rem;
+}
+
+.scene-title h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  color: var(--fg-text);
+}
+
+.scene-title p {
+  margin: 0.25rem 0 0;
+  color: var(--fg-muted);
+}
+
+.start-scene label {
+  color: var(--fg-text);
+}
+
+.start-scene .start form {
+  margin-top: 0;
+}
+
+.start-scene input[type='text'],
+.start-scene select {
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--border-stitch);
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--fg-text);
+}
+
+.start-scene input[type='text'] {
+  width: 100%;
+  max-width: none;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.start-scene input[type='text']::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+
+.start-scene input[type='text'][aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.start-scene select {
+  max-width: 100%;
+}
+
+.start-scene .note {
+  margin: 0.75rem 0 0;
+  color: var(--fg-muted);
+  font-style: normal;
+}
+
+.start-scene .error {
+  min-height: 1.5rem;
+  margin: 0.25rem 0 0;
+  color: var(--fg-danger);
+  font-weight: 600;
+}
+
+.start-scene [role='status'] {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid var(--accent-amber);
+  background: var(--bg-input);
+  color: var(--fg-text);
+}
+
+/* Primary button: electric stitch border surge */
+.start-scene .start-go {
+  position: relative;
+  min-height: 48px;
+  margin: 6px 6px 0 0;
+  padding: 0.7rem 1.5rem;
+  border: 2px solid var(--accent-stitch-deep);
+  border-radius: 10px;
+  background: var(--accent-stitch);
+  color: var(--on-accent);
+  font-weight: 700;
+  transition: transform 0.15s ease-out;
+}
+
+.start-scene .start-go::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 2px dashed var(--accent-stitch);
+  border-radius: 14px;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.start-scene .start-go:hover:not(:disabled),
+.start-scene .start-go:focus-visible {
+  transform: translateY(-1px);
+}
+
+.start-scene .start-go:hover:not(:disabled)::after,
+.start-scene .start-go:focus-visible::after {
+  opacity: 1;
+}
+
+.start-scene .start-go:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Sample picker: tactile stitched lab switch */
+.start-scene .secondary {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 2px dashed var(--border-stitch);
+  color: var(--fg-muted);
+}
+
+.start-scene .secondary label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--fg-text);
+}
+
+.start-scene .secondary select {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+.start-scene .start-switch {
+  position: relative;
+  min-height: 44px;
+  padding: 0.5rem 1.1rem 0.5rem 3.6rem;
+  border: 2px solid var(--border-stitch);
+  border-radius: 999px;
+  background: var(--bg-input);
+  color: var(--fg-text);
+  font-weight: 600;
+}
+
+.start-scene .start-switch::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  width: 2rem;
+  height: 1rem;
+  margin-top: -0.5rem;
+  border: 2px dashed var(--border-stitch);
+  border-radius: 999px;
+}
+
+.start-scene .start-switch::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 1.05rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-top: -0.35rem;
+  border-radius: 50%;
+  background: var(--fg-muted);
+  transform: translateX(0);
+  transition: transform 0.18s ease-out;
+}
+
+.start-scene .start-switch:hover:not(:disabled)::after,
+.start-scene .start-switch:focus-visible::after {
+  background: var(--accent-amber);
+  transform: translateX(1rem);
+}
+
+.start-scene .start-switch:active:not(:disabled)::after {
+  background: var(--accent-stitch);
+  transform: translateX(1rem);
+}
+
+.start-scene button:disabled,
+.start-scene select:disabled {
+  border-style: dashed;
+  background: var(--bg-input);
+  color: var(--fg-muted);
+  cursor: not-allowed;
+}
+
+/* Session parts that live on the Start screen (existing components, re-themed here only) */
+.start-scene .resume-banner,
+.start-scene .saved-data {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-stitch);
+  border-radius: 10px;
+  background: var(--bg-input);
+  color: var(--fg-text);
+}
+
+.start-scene .saved-data {
+  margin: 1rem 0 0;
+}
+
+.start-scene .resume-banner button,
+.start-scene .saved-data button,
+.start-scene .reset-confirm button,
+.start-scene .reset-session {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border-stitch);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--fg-text);
+}
+
+.start-scene .reset-confirm {
+  border: 2px solid var(--danger);
+  border-radius: 10px;
+  background: var(--bg-panel);
+}
+
+.start-scene .saved-data code {
+  color: var(--fg-text);
+}
+
+/* Staggered entrance (one-shot, transform and opacity only) */
+.scene-mascot,
+.scene-title,
+.start-scene form,
+.start-scene .secondary {
+  animation: scene-in 0.6s ease-out both;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+
+@keyframes scene-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 768px) {
+  .start-scene {
+    padding: 1rem;
+  }
+
+  .scene-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-content: center;
+    min-height: calc(100vh - 2rem);
+    min-height: calc(100dvh - 2rem);
+  }
+
+  .mascot {
+    max-width: 9.5rem;
+  }
+
+  .scene-console {
+    padding: 1.25rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .start-scene {
+    padding: 0.75rem;
+  }
+
+  .mascot {
+    max-width: 7rem;
+  }
+
+  .scene-console {
+    padding: 1rem;
+  }
+
+  .start-scene .start-go {
+    width: calc(100% - 6px);
+  }
+
+  .start-scene .start-switch {
+    width: 100%;
+    text-align: left;
+  }
+}
+
+/* ---------- Reduced motion: complete static scene ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .start-scene *,
+  .start-scene *::before,
+  .start-scene *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .scene-spark {
+    bottom: calc(8% + var(--i, 0) * 9%);
+    opacity: 0.45;
+  }
+
+  .scene-bulb {
+    opacity: 0.9;
+  }
+}
