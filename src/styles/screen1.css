@@ -1,32 +1,35 @@
 /* @node: F1.7 */
-/* Phase 4 Screen 1: clean cinematic landing + glass/neumorphic popups.
-   Tokens on :root are opaque so verify_wcag_palette can measure them. --bg-glass is the
-   worst case behind popup text: the panel fill rgba(18,24,40,0.8) over the dimmed backdrop
-   (rgba(4,6,12,0.55)) over the brightest art (the moon, near-white) = about #262b37.
-   Everything is scoped under .s1, so other screens are unchanged.
-   Motion: transform and opacity only; prefers-reduced-motion removes every transition. */
+/* Phase 4 Screen 1: cinematic landing + aged-wood popups that match the "enter repo" plank.
+   Tokens on :root are opaque so verify_wcag_palette can measure them. The popup panel is an
+   opaque wood gradient (#2B1E14 -> #3A281A); its grain lines only darken, so #3A281A is the
+   lightest surface any popup text sits on. Everything is scoped under .s1.
+   Motion: transform and opacity only; prefers-reduced-motion removes every animation and
+   transition. */
 
 :root {
-  --bg-sky: #111923; /* the colour of the background image's top edge */
-  --bg-glass: #262b37;
-  --bg-field: #10151f;
-  --bg-raised: #1b2231;
-  --bg-gold: #f2c45a;
-  --fg-text: #f1f5f9;
-  --fg-muted: #c3cad6;
-  --fg-gold: #f2c45a;
-  --fg-error: #fca5a5;
-  --fg-on-gold: #141824;
-  --ui-field-edge: #8a94a8;
+  --bg-sky: #030914; /* the colour of the background image's top edge */
+  --bg-wood: #2b1e14;
+  --bg-wood-light: #3a281a;
+  --bg-field: #1c140d;
+  --bg-raised: #46321f;
+  --bg-gold: #e5b84b;
+  --fg-gold: #f5d061;
+  --fg-cream: #fce5a2;
+  --fg-on-gold: #1c130c;
+  --fg-error: #ffb4a2;
+  --ui-carve: #5c4128; /* decorative panel border only, not a control edge */
+  --ui-field-edge: #a8845a;
   --ui-menu-lines: #ffffff;
-  --focus-ring: #f2c45a;
+  --focus-ring: #f5d061;
+  --font-carved: 'Cinzel', 'Cormorant Garamond', 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', Georgia, 'Noto Serif', 'DejaVu Serif', serif;
+  --font-book: 'Cormorant Garamond', 'Palatino Linotype', Palatino, 'Book Antiqua', 'URW Palladio L', Georgia, 'Times New Roman', 'Noto Serif', 'DejaVu Serif', serif;
 }
 
 .screen.start.s1 {
   max-width: none;
   margin: 0;
   padding: 0;
-  color: var(--fg-text);
+  color: var(--fg-cream);
 }
 
 /* ---------- Landing scene ---------- */
@@ -38,7 +41,6 @@
   background: var(--bg-sky);
 }
 
-.s1-stars,
 .s1-fireflies {
   position: absolute;
   inset: 0;
@@ -47,6 +49,7 @@
   pointer-events: none;
 }
 
+/* One stage box with the background's cover geometry; every image layer fills it exactly. */
 .s1-stage {
   position: absolute;
   left: 0;
@@ -55,35 +58,71 @@
   height: 100%;
 }
 
-/* Portrait: the image sits at the bottom; fade its top edge into the drawn-star sky. */
-.s1-stage[data-portrait='true']::before {
-  content: '';
+.s1-bg,
+.s1-overlay {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: -1px;
-  height: 22%;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--bg-sky) 0%, rgba(17, 25, 35, 0.7) 40%, rgba(17, 25, 35, 0) 100%);
-}
-
-.s1-bg {
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   user-select: none;
   -webkit-user-drag: none;
+  pointer-events: none;
 }
 
-/* Soft night vignette in the bottom-right grass; hides the small mark in the art. */
-.s1-corner {
+/* ---------- Clouds (layer 2: above the sky, below the web + plank overlay) ---------- */
+
+.s1-clouds {
   position: absolute;
-  width: 20%;
-  height: 26%;
-  translate: -50% -50%;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(closest-side, rgba(7, 10, 9, 0.97) 0%, rgba(7, 10, 9, 0.88) 38%, rgba(7, 10, 9, 0.45) 68%, rgba(7, 10, 9, 0) 100%);
+}
+
+/* A zero-height, stage-wide track: translate % = % of the stage width, and the GPU layer is
+   only as big as the cloud it carries. */
+.s1-cloud-track {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 0;
+  animation-name: s1-cloud-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.s1-cloud {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cw);
+  height: auto;
+  translate: 0 -50%;
+  /* Static (never animated): moonlit night tone, plus enough softening to hide the 8px
+     compression blocks baked into the cloud images (visible at 0.7px). */
+  filter: brightness(0.7) saturate(0.8) blur(2.4px);
+}
+
+@keyframes s1-cloud-drift {
+  from {
+    transform: translate3d(calc(var(--cw) * -1), 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* Moon shadow: a dark radial pool locked to the moon; JS raises its opacity while a cloud
+   core covers the moon, so the disc and its halo soften together. */
+.s1-moon-dim {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgba(3, 8, 20, 0.94) 0%, rgba(3, 8, 20, 0.86) 30%, rgba(3, 8, 20, 0.42) 58%, rgba(3, 8, 20, 0) 100%);
 }
 
 /* The painted plank is the button: no box, no fill, only a pointer and a focus ring. */
@@ -108,13 +147,13 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 560px;
-  height: 560px;
+  width: 520px;
+  height: 520px;
   translate: -50% -50%;
   border-radius: 50%;
   pointer-events: none;
   mix-blend-mode: soft-light;
-  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.95) 0%, rgba(255, 176, 90, 0.55) 35%, rgba(255, 160, 80, 0) 100%);
+  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.85) 0%, rgba(255, 176, 90, 0.45) 35%, rgba(255, 160, 80, 0) 100%);
   opacity: 0;
   transition: opacity 0.45s ease;
 }
@@ -193,14 +232,15 @@
 .s1-toasts p {
   margin: 0 0 0.5rem;
   padding: 0.5rem 0.9rem;
-  border-radius: 12px;
-  font-size: 0.875rem;
-  color: var(--fg-text);
-  background: rgba(18, 24, 40, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  font-family: var(--font-book);
+  font-size: 0.95rem;
+  color: var(--fg-cream);
+  background: var(--bg-wood);
+  border: 1px solid var(--ui-carve);
 }
 
-/* ---------- Glass / neumorphic popups ---------- */
+/* ---------- Aged-wood popups ---------- */
 
 .s1-pop {
   width: min(92vw, 30rem);
@@ -209,7 +249,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--fg-text);
+  color: var(--fg-cream);
   overflow: visible;
   opacity: 0;
   transform: translate3d(0, 12px, 0) scale(0.96);
@@ -236,7 +276,7 @@
 }
 
 .s1-pop::backdrop {
-  background: rgba(4, 6, 12, 0.55);
+  background: rgba(2, 5, 12, 0.55);
   opacity: 0;
   transition:
     opacity 0.28s ease,
@@ -268,31 +308,51 @@
   position: relative;
   max-height: inherit;
   overflow: auto;
-  padding: 1.4rem 1.4rem 1.2rem;
-  border-radius: 20px;
-  background: rgba(18, 24, 40, 0.8);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 1.5rem 1.5rem 1.25rem;
+  border-radius: 10px;
+  border: 2px solid var(--ui-carve);
+  font-family: var(--font-book);
+  font-size: 1.05rem;
+  color: var(--fg-cream);
+  /* Wood: darker grain streaks over the brown gradient (never lighter than #3A281A). */
+  background:
+    repeating-linear-gradient(176deg, rgba(0, 0, 0, 0) 0 9px, rgba(0, 0, 0, 0.1) 9px 10px, rgba(0, 0, 0, 0) 10px 23px, rgba(0, 0, 0, 0.06) 23px 25px),
+    linear-gradient(170deg, var(--bg-wood-light) 0%, var(--bg-wood) 55%, var(--bg-wood-light) 100%);
   box-shadow:
-    14px 14px 32px rgba(0, 0, 0, 0.55),
-    -6px -6px 18px rgba(120, 140, 190, 0.06),
-    inset 1px 1px 0 rgba(255, 255, 255, 0.12),
-    inset -1px -1px 0 rgba(0, 0, 0, 0.4);
+    0 18px 38px rgba(0, 0, 0, 0.6),
+    0 4px 10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 220, 160, 0.08),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.3);
+}
+
+/* Four small iron nail heads, like the corners of a nailed board. */
+.s1-pop__body::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 3px 3px, #8a7458 0 1px, #3b2e22 1.6px 2.6px, transparent 3px) top left / 6px 6px no-repeat,
+    radial-gradient(circle at 3px 3px, #8a7458 0 1px, #3b2e22 1.6px 2.6px, transparent 3px) top right / 6px 6px no-repeat,
+    radial-gradient(circle at 3px 3px, #8a7458 0 1px, #3b2e22 1.6px 2.6px, transparent 3px) bottom left / 6px 6px no-repeat,
+    radial-gradient(circle at 3px 3px, #8a7458 0 1px, #3b2e22 1.6px 2.6px, transparent 3px) bottom right / 6px 6px no-repeat;
 }
 
 .s1-pop__title {
-  margin: 0 2.2rem 1rem 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--fg-text);
+  margin: 0 2.4rem 1.1rem 0;
+  font-family: var(--font-carved);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--fg-gold);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
 }
 
 .s1 .s1-pop__close {
   position: absolute;
-  top: 0.9rem;
-  right: 0.9rem;
+  top: 1rem;
+  right: 1rem;
   display: grid;
   place-items: center;
   width: 32px;
@@ -301,9 +361,9 @@
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--ui-field-edge);
-  background: var(--bg-raised);
-  color: var(--fg-text);
-  box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.45), -2px -2px 6px rgba(255, 255, 255, 0.04);
+  background: var(--bg-field);
+  color: var(--fg-gold);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
 .s1-pop form {
@@ -311,21 +371,35 @@
 }
 
 .s1-pop label {
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
+  font-family: var(--font-carved);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--fg-gold);
-  font-weight: 600;
-  font-size: 0.9rem;
 }
 
 .s1-pop .note,
 .s1-pop .secondary,
-.s1-pop .secondary label {
-  color: var(--fg-muted);
+.s1-pop .secondary label,
+.s1-pop p {
+  color: var(--fg-cream);
+}
+
+.s1-pop .note {
+  margin: 0.25rem 0 0.4rem;
+  font-size: 0.98rem;
 }
 
 .s1-pop .error {
+  min-height: 0;
+  margin: 0;
   color: var(--fg-error);
-  margin-bottom: 0;
+  font-weight: 700;
+}
+
+.s1-pop .error:empty {
+  display: none;
 }
 
 .s1-pop input[type='text'],
@@ -334,13 +408,15 @@
 .s1-pop select:disabled {
   width: 100%;
   max-width: none;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.85rem;
   padding: 0.65rem 0.8rem;
   border: 1px solid var(--ui-field-edge);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--bg-field);
-  color: var(--fg-text);
-  box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.6), inset -2px -2px 5px rgba(255, 255, 255, 0.04);
+  color: var(--fg-cream);
+  font-family: var(--font-book);
+  font-size: 1.05rem;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
 }
 
 .s1-pop select,
@@ -350,33 +426,41 @@
   margin: 0 0.5rem 0.5rem 0;
 }
 
+.s1-pop option {
+  background: var(--bg-field);
+  color: var(--fg-cream);
+}
+
 .s1-pop input[type='text']::placeholder {
-  color: var(--fg-muted);
-  opacity: 1;
+  color: var(--fg-cream);
+  opacity: 0.72;
 }
 
 .s1-pop button:not(.s1-pop__close),
 .s1-pop button:not(.s1-pop__close):disabled {
   min-height: 44px;
-  padding: 0.55rem 1.1rem;
+  padding: 0.5rem 1.15rem;
   border: 1px solid var(--ui-field-edge);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--bg-raised);
-  color: var(--fg-text);
-  box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.5), -3px -3px 8px rgba(255, 255, 255, 0.04);
+  color: var(--fg-cream);
+  font-family: var(--font-carved);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 220, 160, 0.1);
   transition: transform 0.15s ease;
 }
 
 .s1-pop button[type='submit'],
 .s1-pop button[type='submit']:disabled {
-  border-color: var(--bg-gold);
+  border-color: #b98b2a;
   background: var(--bg-gold);
   color: var(--fg-on-gold);
-  font-weight: 700;
 }
 
 .s1-pop button:not(:disabled):active {
-  transform: scale(0.97);
+  transform: translate3d(0, 2px, 0);
 }
 
 .s1-pop button:disabled,
@@ -395,36 +479,49 @@
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
+  font-size: inherit;
 }
 
 .s1-pop .secondary label {
   display: block;
-  font-weight: 600;
 }
 
 .s1-pop .resume-banner,
 .s1-pop .saved-data {
   margin: 0 0 1rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--ui-field-edge);
-  border-radius: 14px;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ui-carve);
+  border-radius: 6px;
   background: var(--bg-field);
-  color: var(--fg-text);
+  color: var(--fg-cream);
 }
 
 .s1-pop .saved-data {
   margin: 1rem 0 0;
 }
 
+.s1-pop .saved-data summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--fg-gold);
+  font-family: var(--font-carved);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
 .s1-pop .saved-data ul {
   padding-left: 1.1rem;
-  font-size: 0.85rem;
-  color: var(--fg-muted);
+  font-size: 0.95rem;
+}
+
+.s1-pop code {
+  color: var(--fg-gold);
 }
 
 @media (max-width: 480px) {
   .s1-pop__body {
-    padding: 1.1rem 1rem 1rem;
+    padding: 1.2rem 1.05rem 1.05rem;
   }
   .s1-menu-btn {
     top: 10px;
@@ -437,6 +534,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Clouds rest in fixed spots, clear of the moon. */
+  .s1-cloud-track {
+    animation: none;
+    transform: translate3d(var(--rest), 0, 0);
+    will-change: auto;
+  }
   .s1-pop,
   .s1-pop::backdrop,
   .s1-glow,

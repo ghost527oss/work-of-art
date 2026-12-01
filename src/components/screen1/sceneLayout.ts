@@ -1,19 +1,20 @@
 // @node: F1.7
-// Phase 4 Screen 1: maps the background image (1440x804) onto the viewport and gives the
-// screen positions of the parts painted into it (plank, pumpkin, corner mark) plus the
-// box the 3D Skeleton Mage is drawn in. Pure math, no DOM access.
+// Phase 4 Screen 1: maps the background image (1672x941) onto the viewport with object-fit:
+// cover semantics and gives the screen positions of the parts painted into it (plank, moon,
+// pumpkin) plus the box the 3D Skeleton Mage is drawn in. Every image layer (background,
+// clouds, plank-web overlay) and the plank button share this one stage box, so they can never
+// drift apart. Pure math, no DOM access.
 
-export const IMG_W = 1440;
-export const IMG_H = 804;
+export const IMG_W = 1672;
+export const IMG_H = 941;
 const IMG_AR = IMG_W / IMG_H;
 
-/** Image-pixel positions of things painted into bg-starry-night.webp. */
-export const PLANK = { x: 525, y: 378, w: 407, h: 92 } as const;
-export const PUMPKIN = { x: 152, y: 718 } as const;
-/** Small corner mark in the art, hidden under a soft vignette. */
-export const CORNER_MARK = { x: 1383, y: 745 } as const;
+/** Image-pixel positions of things painted into bg-moonlit-entrance.webp. */
+export const PLANK = { x: 628, y: 470, w: 425, h: 103 } as const;
+export const MOON = { x: 1435, y: 295, r: 86 } as const;
+export const PUMPKIN = { x: 214, y: 838 } as const;
 /** Where the mage would stand in the art; clamped into the viewport below. */
-const MAGE_FOOT = { x: 1290, y: 772 } as const;
+const MAGE_FOOT = { x: 1505, y: 905 } as const;
 
 export interface Point {
   x: number;
@@ -21,7 +22,6 @@ export interface Point {
 }
 
 export interface SceneLayout {
-  portrait: boolean;
   /** Viewport size in CSS px. */
   vw: number;
   vh: number;
@@ -32,42 +32,39 @@ export interface SceneLayout {
   sh: number;
   plankCenter: Point;
   pumpkin: Point;
+  /** Moon centre and radius in viewport px. */
+  moon: Point & { r: number };
   /** Mage drawing box (canvas) and the px size of one model unit (= mage height). */
   mage: { left: number; top: number; width: number; height: number; unit: number; foot: Point };
 }
 
 /**
- * Landscape: cover the viewport, anchored to the bottom so the grass never crops away.
- * Portrait: a 1.4x-wide strip at the bottom, shifted left so the plank stays near the centre
- * and part of the pumpkin stays visible; the sky above is filled with drawn stars.
+ * Cover the viewport. Wide screens anchor the image to the bottom so the grass never crops
+ * away; narrow screens keep the plank horizontally centred (clamped so the image still
+ * covers the whole viewport).
  */
 export function computeLayout(vw: number, vh: number): SceneLayout {
-  const portrait = vw / vh < 1;
-  let sw: number;
-  let sx: number;
-  if (portrait) {
-    sw = vw * 1.4;
-    sx = -0.1 * sw;
-  } else {
-    sw = Math.max(vw, vh * IMG_AR);
-    sx = (vw - sw) / 2;
-  }
+  const sw = Math.max(vw, vh * IMG_AR);
   const sh = sw / IMG_AR;
+  const plankX = (PLANK.x + PLANK.w / 2) / IMG_W;
+  const sx = Math.min(0, Math.max(vw - sw, vw / 2 - plankX * sw));
   const sy = vh - sh;
-  const map = (p: Point): Point => ({ x: sx + (p.x / IMG_W) * sw, y: sy + (p.y / IMG_H) * sh });
+  const k = sw / IMG_W;
+  const map = (p: Point): Point => ({ x: sx + p.x * k, y: sy + p.y * k });
 
-  // Mage: ~25% of the viewport height, standing in the grass at the bottom-right.
-  // On narrow portrait screens the width limit wins, so the hat never covers the plank.
+  // Mage: ~25% of the viewport height (width-capped on narrow screens so the hat never
+  // reaches the plank), standing in the grass at the bottom-right.
   const unit = Math.min(vh * 0.25, vw * 0.3);
   const width = unit * 1.1;
   const height = unit * 1.45;
   const art = map(MAGE_FOOT);
   const foot = {
-    x: Math.min(art.x, vw - unit * 0.27 - Math.max(8, vw * 0.02)),
-    y: Math.min(art.y, vh - vh * 0.025),
+    // 0.42 unit = half the hat brim's width, so the brim never clips the right edge.
+    x: Math.min(art.x, vw - unit * 0.42 - Math.max(8, vw * 0.02)),
+    y: Math.min(art.y, vh - vh * 0.03),
   };
+  const moon = map(MOON);
   return {
-    portrait,
     vw,
     vh,
     sx,
@@ -76,6 +73,7 @@ export function computeLayout(vw: number, vh: number): SceneLayout {
     sh,
     plankCenter: map({ x: PLANK.x + PLANK.w / 2, y: PLANK.y + PLANK.h / 2 }),
     pumpkin: map(PUMPKIN),
+    moon: { ...moon, r: MOON.r * k },
     mage: { left: foot.x - width / 2, top: foot.y + unit * 0.1 - height, width, height, unit, foot },
   };
 }
