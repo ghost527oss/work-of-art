@@ -6,7 +6,8 @@
 //   one has its own rhythm.
 // - Height: most hover low over the grass and the lower sky; only a few drift high.
 // - Motion: a damped spring chasing a slowly wandering target around a spread-out home; a
-//   soft separation force keeps them apart. Fast movers leave a faint short streak.
+//   soft separation force keeps them apart. Only fast movers (cursor sweeps) get a
+//   tapered meteor tail with dust sparks; drifting fireflies are plain glowing circles.
 // When the pointer moves, most of them take slots on a loose rotating ring around it, and
 // groups of four peel off to trace a little circle nearby before gliding back.
 import type { PointerState } from './pointer';
@@ -111,6 +112,67 @@ function flash(f: Fly, t: number): number {
   if (u >= f.flashLen) return GLOW_MIN;
   const k = Math.sin((u / f.flashLen) * Math.PI);
   return GLOW_MIN + (1 - GLOW_MIN) * k * k;
+}
+
+/** Below this speed (px/s) a firefly is just a glowing circle: idle drift is ~20-60 px/s. */
+const TAIL_MIN_SPEED = 140;
+/** At this speed the meteor tail reaches full strength (MAX_SPEED is 220). */
+const TAIL_FULL_SPEED = 200;
+/** Tail length = speed x this many seconds (about 40px at full speed). */
+const TAIL_SECONDS = 0.19;
+
+/**
+ * Meteor tail: a filled wedge as wide as the inner halo right behind the head, tapering to a
+ * sharp point, coloured by a gradient from #FFF7C2 through #E9FF70 to transparent, plus 3
+ * tiny fading dust sparks. Drawn with the canvas already in 'lighter' (additive) mode.
+ */
+function drawMeteorTail(
+  ctx: CanvasRenderingContext2D,
+  f: Fly,
+  size: number,
+  speed: number,
+  b: number,
+  t: number,
+) {
+  // Smooth fade-in above the threshold so tails never pop on or off.
+  const k = Math.min(1, (speed - TAIL_MIN_SPEED) / (TAIL_FULL_SPEED - TAIL_MIN_SPEED));
+  const strength = k * k * (3 - 2 * k) * b;
+  if (strength < 0.02) return;
+  const ux = -f.vx / speed; // unit vector pointing backwards along the path
+  const uy = -f.vy / speed;
+  const nx = -uy; // perpendicular
+  const ny = ux;
+  const len = speed * TAIL_SECONDS * (0.6 + 0.4 * k);
+  const half = size * (f.near ? 0.16 : 0.2); // about the inner halo's half-width
+  const ex = f.x + ux * len;
+  const ey = f.y + uy * len;
+
+  const grad = ctx.createLinearGradient(f.x, f.y, ex, ey);
+  grad.addColorStop(0, 'rgba(255, 247, 194, 0.95)'); // #FFF7C2
+  grad.addColorStop(0.18, 'rgba(233, 255, 112, 0.75)'); // #E9FF70
+  grad.addColorStop(0.55, 'rgba(225, 235, 95, 0.25)');
+  grad.addColorStop(1, 'rgba(220, 220, 80, 0)');
+  ctx.globalAlpha = strength * 0.9;
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  // Rounded shoulder behind the head, straight edges converging to the tail point.
+  ctx.arc(f.x, f.y, half, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+  ctx.lineTo(ex, ey);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dust sparks: fixed spots along the wake per firefly, with a gentle shimmer.
+  ctx.fillStyle = 'rgb(255, 247, 194)';
+  for (let i = 0; i < 3; i++) {
+    const along = 0.38 + i * 0.22;
+    const side = Math.sin(f.p1 * 7 + i * 2.1) * half * (1.4 + i * 0.5);
+    const shimmer = 0.6 + 0.4 * Math.sin(t * 14 + f.p2 + i * 1.7);
+    const r = Math.max(0.5, 1.1 - i * 0.25);
+    ctx.globalAlpha = strength * (1 - along) * shimmer;
+    ctx.beginPath();
+    ctx.arc(f.x + ux * len * along + nx * side, f.y + uy * len * along + ny * side, r, 0, 6.283);
+    ctx.fill();
+  }
 }
 
 export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
@@ -274,22 +336,11 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
     if (!ctx) return;
     ctx.clearRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
     for (const f of flies) {
       const b = flash(f, t);
-      // Glowing streak behind fast movers (a camera-like trail, a few px long).
-      const sx = f.x - f.px;
-      const sy = f.y - f.py;
-      if (!f.near && b > 0.4 && sx * sx + sy * sy > 4) {
-        ctx.globalAlpha = 0.36 * b;
-        ctx.strokeStyle = 'rgb(233, 255, 112)'; // #E9FF70
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(f.x - sx * 3, f.y - sy * 3);
-        ctx.lineTo(f.x, f.y);
-        ctx.stroke();
-      }
       const s = f.size * (0.85 + 0.25 * b);
+      const speed = Math.hypot(f.vx, f.vy);
+      if (speed > TAIL_MIN_SPEED) drawMeteorTail(ctx, f, s, speed, b, t);
       ctx.globalAlpha = f.near ? b * 0.85 : b;
       ctx.drawImage(f.near ? near : far, f.x - s / 2, f.y - s / 2, s, s);
     }
