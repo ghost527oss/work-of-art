@@ -1,15 +1,17 @@
 // @node: F1.7
 // Phase 4 Screen 1: the cinematic landing scene. Layers, bottom to top, all inside one stage
 // box that uses the background image's object-fit: cover geometry:
-//   1. bg-moonlit-entrance.webp (sky, moon, ground)
-//   2. five drifting clouds (CSS transform only), then a moon-dimming layer
+//   1. bg-moonlit-entrance.webp (moonless sky, ground, glowing pumpkin)
+//   2. eight drifting clouds in three depths (CSS transform + opacity only)
 //   3. plank-web-overlay.webp, so clouds always pass behind the web and the plank
 //   4. the transparent plank button
-// Above the stage: cursor light cues, the 3D Skeleton Mage, the fireflies, the menu circle.
-// One requestAnimationFrame loop drives the JS parts (capped near 60 fps, paused while the tab
-// is hidden); with reduced motion nothing moves and the scene redraws only on pointer moves.
+// Above the stage: the 3D Skeleton Mage, the fireflies, the menu circle. No moon, no cursor
+// light, no cast shadows: the only lights are the pumpkin, the fireflies and the mage's eyes.
+// One requestAnimationFrame loop drives the JS parts (fireflies every display frame, the mage
+// at most ~60 fps, paused while the tab is hidden); with reduced motion nothing moves and the
+// scene redraws only on pointer moves.
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
-import { IMG_H, IMG_W, MOON, PLANK, computeLayout, pctRect, smoothDamp, type SceneLayout } from './sceneLayout';
+import { IMG_H, IMG_W, PLANK, computeLayout, pctRect, type SceneLayout } from './sceneLayout';
 import { createPointer } from './pointer';
 import { createFireflies } from './fireflies';
 import type { MageHandle } from './mageScene';
@@ -17,34 +19,43 @@ import type { MageHandle } from './mageScene';
 const ASSET_BASE = `${import.meta.env.BASE_URL}assets/screen1/`;
 /** Gaze returns to the pumpkin after this long without pointer movement. */
 const GAZE_IDLE_MS = 1000;
-const MIN_FRAME_MS = 1000 / 62;
-/** How often cloud positions are sampled for the moon-dimming layer. */
-const MOON_SAMPLE_MS = 100;
-const MOON_DIM_MAX = 0.62;
+/** The mage (the heavy WebGL part) renders at most this often; fireflies run every frame. */
+const MAGE_FRAME_MS = 1000 / 62;
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+type CloudDepth = 'far' | 'mid' | 'near';
+
 interface CloudSpec {
   file: string;
+  depth: CloudDepth;
   /** Width as % of the stage width; the image keeps its own aspect ratio. */
   w: number;
   /** Vertical centre as % of the stage height. */
   y: number;
+  /** Seconds to cross the sky (far = slow, near = fast, so layers slide past each other). */
   dur: number;
   /** Starting point in the cycle, 0..1 (turned into a negative delay). */
   phase: number;
-  opacity: number;
-  /** Reduced-motion resting x (left edge, % of the stage width), clear of the moon. */
+  /** Mirrored copy, so a reused image does not look repeated. */
+  flip: boolean;
+  /** Seconds for one gentle bob + breathe cycle. */
+  bob: number;
+  /** Reduced-motion resting x (left edge, % of the stage width). */
   rest: number;
 }
 
-/** Moon centre is at about x 85.8%, y 31.3% of the stage; clouds 1 and 2 cross it. */
+// Bottom edges stay above ~43% of the stage height (bob included): the plank's wood is painted
+// into the background (top at 49.5%), so a cloud must never drift across it.
 const CLOUDS: readonly CloudSpec[] = [
-  { file: 'cloud-1.webp', w: 30, y: 31, dur: 96, phase: 0.6, opacity: 0.92, rest: 4 },
-  { file: 'cloud-4.webp', w: 23, y: 27, dur: 72, phase: 0.16, opacity: 0.88, rest: 33 },
-  { file: 'cloud-2.webp', w: 21, y: 11, dur: 115, phase: 0.42, opacity: 0.72, rest: 56 },
-  { file: 'cloud-3.webp', w: 26, y: 47, dur: 86, phase: 0.83, opacity: 0.8, rest: 50 },
-  { file: 'cloud-5.webp', w: 17, y: 18, dur: 55, phase: 0.05, opacity: 0.7, rest: 16 },
+  { file: 'cloud-5.webp', depth: 'far', w: 14, y: 9, dur: 170, phase: 0.1, flip: false, bob: 23, rest: 6 },
+  { file: 'cloud-2.webp', depth: 'far', w: 16, y: 18, dur: 150, phase: 0.55, flip: true, bob: 19, rest: 60 },
+  { file: 'cloud-4.webp', depth: 'far', w: 15, y: 27, dur: 185, phase: 0.8, flip: true, bob: 27, rest: 84 },
+  { file: 'cloud-1.webp', depth: 'mid', w: 24, y: 21, dur: 110, phase: 0.3, flip: false, bob: 17, rest: 20 },
+  { file: 'cloud-3.webp', depth: 'mid', w: 22, y: 32, dur: 100, phase: 0.7, flip: true, bob: 21, rest: 70 },
+  { file: 'cloud-5.webp', depth: 'mid', w: 20, y: 12, dur: 120, phase: 0.92, flip: true, bob: 15, rest: 40 },
+  { file: 'cloud-1.webp', depth: 'near', w: 32, y: 26, dur: 70, phase: 0.15, flip: true, bob: 13, rest: -6 },
+  { file: 'cloud-4.webp', depth: 'near', w: 30, y: 14, dur: 78, phase: 0.6, flip: false, bob: 16, rest: 66 },
 ];
 
 export interface LandingSceneProps {
@@ -53,11 +64,6 @@ export interface LandingSceneProps {
 }
 
 const plankBox = pctRect(PLANK);
-const moonDimStyle: CSSProperties = {
-  left: `${(MOON.x / IMG_W) * 100}%`,
-  top: `${(MOON.y / IMG_H) * 100}%`,
-  width: `${((MOON.r * 6) / IMG_W) * 100}%`,
-};
 
 function placeStage(stage: HTMLElement, l: SceneLayout) {
   Object.assign(stage.style, { left: `${l.sx}px`, top: `${l.sy}px`, width: `${l.sw}px`, height: `${l.sh}px` });
@@ -66,13 +72,8 @@ function placeStage(stage: HTMLElement, l: SceneLayout) {
 export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const cloudRefs = useRef<(HTMLImageElement | null)[]>([]);
-  const moonDimRef = useRef<HTMLSpanElement>(null);
   const fliesRef = useRef<HTMLCanvasElement>(null);
   const mageRef = useRef<HTMLCanvasElement>(null);
-  const glowRef = useRef<HTMLSpanElement>(null);
-  const shadePlankRef = useRef<HTMLSpanElement>(null);
-  const shadePumpkinRef = useRef<HTMLSpanElement>(null);
   const layoutRef = useRef<SceneLayout | null>(null);
 
   // Position the stage before the first paint so the overlay and plank button never drift.
@@ -90,11 +91,7 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
     const stage = stageRef.current;
     const fliesCanvas = fliesRef.current;
     const mageCanvas = mageRef.current;
-    const glow = glowRef.current;
-    const shadePlank = shadePlankRef.current;
-    const shadePumpkin = shadePumpkinRef.current;
-    const moonDim = moonDimRef.current;
-    if (!root || !stage || !fliesCanvas || !mageCanvas || !glow || !shadePlank || !shadePumpkin || !moonDim) return;
+    if (!root || !stage || !fliesCanvas || !mageCanvas) return;
 
     const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reduceQuery.matches;
@@ -104,83 +101,20 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
     let disposed = false;
     let raf = 0;
     let last = 0;
+    let lastMage = 0;
     const t0 = performance.now();
-    let moonSampleAt = 0;
-    let moonTarget = 0;
-    let moonLevel = 0;
-    const moonVel = { v: 0 };
 
     function layout() {
-      if (!root || !stage || !shadePlank || !shadePumpkin) return;
+      if (!root || !stage) return;
       const l = computeLayout(root.clientWidth, root.clientHeight);
       layoutRef.current = l;
       placeStage(stage, l);
-      // Shades scale with the art: plank-shaped under the plank, round under the pumpkin.
-      const k = l.sw / IMG_W;
-      shadePlank.style.width = `${PLANK.w * k * 1.08}px`;
-      shadePlank.style.height = `${PLANK.h * k * 1.5}px`;
-      shadePumpkin.style.width = `${160 * k}px`;
-      shadePumpkin.style.height = `${110 * k}px`;
       flies.resize(l.vw, l.vh);
       mage?.setLayout(l);
       if (reduced) {
         flies.settle(0);
         drawOnce();
       }
-    }
-
-    /** 0..1: how much cloud core currently covers the moon disc. */
-    function moonCover(l: SceneLayout): number {
-      const m = l.moon;
-      const mx0 = m.x - m.r;
-      const my0 = m.y - m.r;
-      const side = m.r * 2;
-      let cover = 0;
-      CLOUDS.forEach((c, i) => {
-        const el = cloudRefs.current[i];
-        if (!el) return;
-        const b = el.getBoundingClientRect();
-        // The soft fringe barely blocks light: count only the denser middle of each cloud.
-        const x0 = b.left + b.width * 0.16;
-        const x1 = b.right - b.width * 0.16;
-        const y0 = b.top + b.height * 0.24;
-        const y1 = b.bottom - b.height * 0.2;
-        const ix = Math.max(0, Math.min(x1, mx0 + side) - Math.max(x0, mx0));
-        const iy = Math.max(0, Math.min(y1, my0 + side) - Math.max(y0, my0));
-        cover += ((ix * iy) / (side * side)) * c.opacity;
-      });
-      return Math.min(1, cover);
-    }
-
-    function updateMoon(l: SceneLayout, dt: number, now: number) {
-      if (!moonDim) return;
-      if (now >= moonSampleAt) {
-        moonSampleAt = now + MOON_SAMPLE_MS;
-        moonTarget = moonCover(l) * MOON_DIM_MAX;
-      }
-      moonLevel = smoothDamp(moonLevel, moonTarget, moonVel, 0.7, dt);
-      moonDim.style.opacity = moonLevel.toFixed(3);
-    }
-
-    /** Cursor glow on the 2D art, plus a faint shade on the far side of the plank and pumpkin. */
-    function updateLightCues(l: SceneLayout) {
-      const p = pointer.state;
-      const on = p.inside && p.lastMove > -Infinity;
-      if (!glow || !shadePlank || !shadePumpkin) return;
-      glow.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
-      glow.style.opacity = on ? '1' : '0';
-      const near = Math.max(260, Math.min(l.vw, l.vh) * 0.6);
-      const place = (el: HTMLElement, c: { x: number; y: number }) => {
-        const dx = c.x - p.x;
-        const dy = c.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
-        const k = on ? Math.max(0, 1 - d / near) : 0;
-        const off = 10 + 16 * k;
-        el.style.transform = `translate3d(${c.x + (dx / d) * off}px, ${c.y + (dy / d) * off}px, 0)`;
-        el.style.opacity = (k * k * 0.9).toFixed(3);
-      };
-      place(shadePlank, l.plankCenter);
-      place(shadePumpkin, l.pumpkin);
     }
 
     function mageFrame(l: SceneLayout, dt: number, animate: boolean, now: number) {
@@ -192,7 +126,6 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
         animate,
         gaze: following ? { x: p.x, y: p.y } : l.pumpkin,
         gazeSmooth: following ? 0.16 : 0.55,
-        light: p.inside && p.lastMove > -Infinity ? { x: p.x, y: p.y } : null,
       });
     }
 
@@ -200,23 +133,25 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
       const l = layoutRef.current;
       if (!l) return;
       flies.draw(0);
-      updateLightCues(l);
       mageFrame(l, 0, false, performance.now());
     }
 
     function loop(ts: number) {
       raf = requestAnimationFrame(loop);
-      if (ts - last < MIN_FRAME_MS) return;
       const dt = Math.min(0.05, last ? (ts - last) / 1000 : 0.016);
       last = ts;
       const l = layoutRef.current;
       if (!l) return;
       const t = (ts - t0) / 1000;
+      // Fireflies: every display frame (60, 90 or 120 Hz), with small physics sub-steps inside.
       flies.step(dt, t, pointer.state, ts);
       flies.draw(t);
-      updateLightCues(l);
-      updateMoon(l, dt, ts);
-      mageFrame(l, dt, true, ts);
+      // Mage: capped near 60 fps, so a 120 Hz screen does not double the WebGL work.
+      if (ts - lastMage >= MAGE_FRAME_MS - 1) {
+        const mdt = Math.min(0.05, lastMage ? (ts - lastMage) / 1000 : 0.016);
+        lastMage = ts;
+        mageFrame(l, mdt, true, ts);
+      }
     }
 
     let pendingStatic = 0;
@@ -224,10 +159,8 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(pendingStatic);
       last = 0;
+      lastMage = 0;
       if (reduced) {
-        // Clouds rest clear of the moon, so the moon is never dimmed.
-        if (moonDim) moonDim.style.opacity = '0';
-        moonLevel = moonTarget = 0;
         flies.settle(0);
         drawOnce();
         pointer.onMove = () => {
@@ -304,8 +237,8 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
         <div className="s1-clouds" aria-hidden="true">
           {CLOUDS.map((c, i) => (
             <div
-              key={c.file}
-              className="s1-cloud-track"
+              key={`${c.file}-${i}`}
+              className={`s1-cloud-track s1-cloud-track--${c.depth}`}
               style={
                 {
                   top: `${c.y}%`,
@@ -317,25 +250,18 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
               }
             >
               <img
-                ref={(el) => {
-                  cloudRefs.current[i] = el;
-                }}
-                className="s1-cloud"
+                className={`s1-cloud s1-cloud--${c.depth}${c.flip ? ' s1-cloud--flip' : ''}`}
                 src={`${ASSET_BASE}${c.file}`}
                 alt=""
                 decoding="async"
-                style={{ opacity: c.opacity }}
+                style={{ animationDuration: `${c.bob}s`, animationDelay: `${-c.bob * c.phase}s` }}
               />
             </div>
           ))}
         </div>
-        <span className="s1-moon-dim" ref={moonDimRef} style={moonDimStyle} aria-hidden="true" />
         <img className="s1-overlay" src={`${ASSET_BASE}plank-web-overlay.webp`} alt="" width={IMG_W} height={IMG_H} decoding="async" />
         <button type="button" className="s1-plank-hit" style={plankBox} aria-label="Enter repo" aria-haspopup="dialog" onClick={onEnterRepo} />
       </div>
-      <span className="s1-glow" ref={glowRef} aria-hidden="true" />
-      <span className="s1-shade" ref={shadePlankRef} aria-hidden="true" />
-      <span className="s1-shade s1-shade--small" ref={shadePumpkinRef} aria-hidden="true" />
       <canvas className="s1-mage" ref={mageRef} aria-hidden="true" />
       <canvas className="s1-fireflies" ref={fliesRef} aria-hidden="true" />
       <button type="button" className="s1-menu-btn" aria-label="Open menu: sample repositories and saved sessions" aria-haspopup="dialog" onClick={onOpenMenu}>

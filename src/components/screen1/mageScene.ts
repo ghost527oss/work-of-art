@@ -1,12 +1,16 @@
 // @node: F1.7
 // Phase 4 Screen 1: the 3D Skeleton Mage. Loaded on demand (dynamic import), so three.js is
 // a separate chunk and the Start screen never waits for it.
-// Budget: one small canvas around the mage (not full screen), devicePixelRatio <= 1.5,
-// no shadow maps, no post-processing. The contact shadow is one textured plane.
+// Budget: one small canvas around the mage (not full screen), devicePixelRatio <= 1.25,
+// no shadow maps, no post-processing.
+// Light: no moon and no cursor light. A faint night-sky fill keeps him readable; the real
+// lights are his own eyes (two additive glow sprites fixed to the head bone, so they turn with
+// his gaze) and a faint warm point light inside the hat.
 // Gaze: after the Idle_A pose is applied, the chest takes 30% and the head the rest of a
 // world-space yaw/pitch toward the target, clamped to natural neck limits and eased with a
 // critically damped spring. dispose() frees every GPU resource and the WebGL context.
 import {
+  AdditiveBlending,
   AmbientLight,
   AnimationMixer,
   Box3,
@@ -15,13 +19,15 @@ import {
   Group,
   HemisphereLight,
   Mesh,
-  MeshBasicMaterial,
+  MeshStandardMaterial,
   Object3D,
   PerspectiveCamera,
-  PlaneGeometry,
   PointLight,
   Quaternion,
   Scene,
+  SkinnedMesh,
+  Sprite,
+  SpriteMaterial,
   SRGBColorSpace,
   Vector3,
   WebGLRenderer,
@@ -33,7 +39,9 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { smoothDamp, type Point, type SceneLayout } from './sceneLayout';
 
-const MAX_DPR = 1.5;
+const MAX_DPR = 1.25;
+/** The model's own eye colour (emissive of its "Glow" material). */
+const EYE_COLOR = 0xf2ff5e;
 const BODY_YAW = -0.32; // body turned a little toward the pumpkin (screen left)
 const YAW_LIMIT = (62 * Math.PI) / 180;
 const PITCH_UP = (30 * Math.PI) / 180;
@@ -48,8 +56,6 @@ export interface MageFrame {
   gaze: Point;
   /** Smoothing time for the gaze spring (short while following the cursor, longer on return). */
   gazeSmooth: number;
-  /** Cursor light in viewport px, or null when the pointer is outside the window. */
-  light: Point | null;
 }
 
 export interface MageHandle {
@@ -64,17 +70,19 @@ export interface MageAssets {
   clip: string;
 }
 
-function makeShadowTexture(): CanvasTexture {
+/** Soft round glow for the eyes: bright centre, smooth falloff, nothing outside the circle. */
+function makeGlowTexture(): CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = 64;
   const g = c.getContext('2d');
   if (g) {
-    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(0,0,0,0.62)');
-    grad.addColorStop(0.45, 'rgba(0,0,0,0.32)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.2, 'rgba(255,255,255,0.75)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.22)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 128);
+    g.fillRect(0, 0, 64, 64);
   }
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
@@ -91,18 +99,12 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
   const scene = new Scene();
   const camera = new PerspectiveCamera(CAM_FOV, 1, 0.1, 20);
 
-  // Night lighting: cool sky fill, moonlight rim from the top-right behind, warm cursor light.
-  scene.add(new HemisphereLight(0x6f86b8, 0x101a0c, 0.42));
-  scene.add(new AmbientLight(0x1c2640, 0.25));
-  const moon = new DirectionalLight(0xdfe8ff, 2.2);
-  moon.position.set(1.6, 2.6, -1.4);
-  scene.add(moon);
-  const front = new DirectionalLight(0x8ea4d8, 0.28);
+  // Night fill only (no moon): a dim cool sky light so the silhouette reads in the dark.
+  scene.add(new HemisphereLight(0x5c70a0, 0x0c140a, 0.5));
+  scene.add(new AmbientLight(0x1c2640, 0.22));
+  const front = new DirectionalLight(0x7f93c4, 0.2);
   front.position.set(-0.6, 1.2, 2.5);
   scene.add(front);
-  const cursorLight = new PointLight(0xffb764, 0, 0, 2);
-  cursorLight.position.set(0, 0.8, 1);
-  scene.add(cursorLight);
 
   const loader = new GLTFLoader();
   let modelGltf;
@@ -128,14 +130,6 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
   holder.rotation.y = BODY_YAW;
   scene.add(holder);
 
-  const shadowTex = makeShadowTexture();
-  const shadowGeo = new PlaneGeometry(0.62, 0.3);
-  const shadowMat = new MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
-  const shadow = new Mesh(shadowGeo, shadowMat);
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.002;
-  scene.add(shadow);
-
   const bones = new Map<string, Bone>();
   mage.traverse((o) => {
     if ((o as Bone).isBone) bones.set(o.name, o as Bone);
@@ -147,14 +141,61 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
   const clip = rigGltf.animations.find((a) => a.name === assets.clip);
   if (clip) mixer.clipAction(clip).play();
   else console.warn(`[screen1] animation "${assets.clip}" not found in rig; the mage stays in its rest pose.`);
+  mixer.update(0);
+  holder.updateMatrixWorld(true);
+
+  // Eyes: brighten the model's own emissive eye material, then fix two glow sprites and a warm
+  // hat light to the head bone at the eye centres (found from the skinned eye vertices).
+  const glowTex = makeGlowTexture();
+  const eyeSprites: Sprite[] = [];
+  let hatLight: PointLight | null = null;
+  const eyes = mage.getObjectByName('Skeleton_Mage_Eyes') as SkinnedMesh | undefined;
+  if (eyes?.isMesh && head) {
+    const mats = (Array.isArray(eyes.material) ? eyes.material : [eyes.material]) as Material[];
+    for (const mat of mats) {
+      const std = mat as MeshStandardMaterial;
+      if (std.isMeshStandardMaterial) std.emissiveIntensity = 1.3;
+    }
+    const pos = eyes.geometry.getAttribute('position');
+    const pts: Vector3[] = [];
+    const step = Math.max(1, Math.floor(pos.count / 400));
+    for (let i = 0; i < pos.count; i += step) {
+      const v = new Vector3().fromBufferAttribute(pos, i);
+      if (eyes.isSkinnedMesh) eyes.applyBoneTransform(i, v);
+      pts.push(eyes.localToWorld(v));
+    }
+    if (pts.length > 1) {
+      const midX = pts.reduce((sum, v) => sum + v.x, 0) / pts.length;
+      const sides = [pts.filter((v) => v.x < midX), pts.filter((v) => v.x >= midX)];
+      for (const side of sides) {
+        if (side.length === 0) continue;
+        const c = side.reduce((acc, v) => acc.add(v), new Vector3()).multiplyScalar(1 / side.length);
+        const sprite = new Sprite(
+          new SpriteMaterial({ map: glowTex, color: EYE_COLOR, blending: AdditiveBlending, transparent: true, depthWrite: false, depthTest: false, opacity: 0.35 }),
+        );
+        head.add(sprite);
+        sprite.position.copy(head.worldToLocal(c.clone()));
+        // Sprite size is in the head's local units: convert 0.07 world units (mage = 1 tall).
+        const headScale = new Vector3();
+        head.getWorldScale(headScale);
+        sprite.scale.setScalar(0.06 / Math.max(1e-6, headScale.x));
+        eyeSprites.push(sprite);
+      }
+      const between = pts.reduce((acc, v) => acc.add(v), new Vector3()).multiplyScalar(1 / pts.length);
+      hatLight = new PointLight(0xffc27a, 0.06, 0, 2);
+      hatLight.distance = 0.22;
+      head.add(hatLight);
+      // Slightly in front of and above the eyes, under the brim.
+      hatLight.position.copy(head.worldToLocal(between.add(new Vector3(0, 0.12, 0.02))));
+    }
+  }
+  let glowClock = 0;
 
   let layout: SceneLayout | null = null;
   const yawVel = { v: 0 };
   const pitchVel = { v: 0 };
   let yaw = 0;
   let pitch = 0;
-  let lightLevel = 0;
-  const lightVel = { v: 0 };
   let first = true;
 
   const tmpV = new Vector3();
@@ -188,16 +229,6 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
     bone.updateMatrixWorld(true);
   }
 
-  /** Viewport px -> world point on the plane z = zPlane (approximate, orthographic-style). */
-  function viewportToWorld(p: Point, zPlane: number): Vector3 {
-    if (!layout) return tmpV.set(0, 0.6, zPlane);
-    const m = layout.mage;
-    const u = m.unit;
-    const cx = m.left + m.width / 2;
-    const cy = m.top + m.height / 2;
-    return tmpV.set((p.x - cx) / u, camera.position.y - (p.y - cy) / u, zPlane);
-  }
-
   function setLayout(l: SceneLayout) {
     layout = l;
     const m = l.mage;
@@ -210,7 +241,7 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
     // 1 world unit = m.unit px at z = 0: fit the canvas height (in units) to the FOV.
     const hUnits = m.height / m.unit;
     const dist = hUnits / 2 / Math.tan(((CAM_FOV / 2) * Math.PI) / 180);
-    const bottom = -0.1; // feet sit 0.1 unit above the canvas bottom, room for the shadow
+    const bottom = -0.1; // feet sit 0.1 unit above the canvas bottom
     camera.position.set(0, bottom + hUnits / 2, dist);
     camera.lookAt(0, bottom + hUnits / 2, 0);
     camera.updateProjectionMatrix();
@@ -249,19 +280,11 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
       rotateBoneWorld(head, qFull.multiply(qChestInv));
     }
 
-    // Warm cursor light: follows the pointer in front of the mage, fades in/out softly.
-    const targetLevel = f.light ? 1 : 0;
-    lightLevel = f.animate ? smoothDamp(lightLevel, targetLevel, lightVel, 0.25, f.dt) : targetLevel;
-    if (f.light) {
-      const p = viewportToWorld(f.light, 0.9);
-      cursorLight.position.set(p.x, Math.max(-0.2, p.y), p.z);
-    }
-    cursorLight.intensity = 1.4 * lightLevel;
-    // Contact shadow leans slightly away from the cursor light.
-    const lx = cursorLight.position.x;
-    const lean = Math.max(-1, Math.min(1, lx / 2.5)) * lightLevel;
-    shadow.position.x = -lean * 0.07;
-    shadow.position.z = 0.02;
+    // Eyes breathe very slowly (about a 4.5 s cycle); steady with reduced motion.
+    if (f.animate) glowClock += f.dt;
+    const pulse = f.animate ? 0.85 + 0.15 * Math.sin(glowClock * 1.4) : 1;
+    for (const sp of eyeSprites) sp.material.opacity = 0.35 * pulse;
+    if (hatLight) hatLight.intensity = 0.06 * pulse;
 
     renderer.render(scene, camera);
   }
@@ -282,7 +305,8 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
       }
     });
     for (const t of textures) t.dispose();
-    shadowTex.dispose();
+    for (const sp of eyeSprites) sp.material.dispose();
+    glowTex.dispose();
     scene.clear();
     renderer.dispose();
     renderer.forceContextLoss();

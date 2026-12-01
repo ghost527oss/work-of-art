@@ -1,6 +1,6 @@
 // @node: F1.7
 // Phase 4 Screen 1: maps the background image (1672x941) onto the viewport with object-fit:
-// cover semantics and gives the screen positions of the parts painted into it (plank, moon,
+// cover semantics and gives the screen positions of the parts painted into it (plank,
 // pumpkin) plus the box the 3D Skeleton Mage is drawn in. Every image layer (background,
 // clouds, plank-web overlay) and the plank button share this one stage box, so they can never
 // drift apart. Pure math, no DOM access.
@@ -10,9 +10,9 @@ export const IMG_H = 941;
 const IMG_AR = IMG_W / IMG_H;
 
 /** Image-pixel positions of things painted into bg-moonlit-entrance.webp. */
-export const PLANK = { x: 628, y: 470, w: 425, h: 103 } as const;
-export const MOON = { x: 1435, y: 295, r: 86 } as const;
-export const PUMPKIN = { x: 214, y: 838 } as const;
+export const PLANK = { x: 658, y: 466, w: 369, h: 85 } as const;
+/** Centre of the jack-o'-lantern's glow (the mage looks here when the cursor is idle). */
+export const PUMPKIN = { x: 212, y: 800 } as const;
 /** Where the mage would stand in the art; clamped into the viewport below. */
 const MAGE_FOOT = { x: 1505, y: 905 } as const;
 
@@ -32,8 +32,6 @@ export interface SceneLayout {
   sh: number;
   plankCenter: Point;
   pumpkin: Point;
-  /** Moon centre and radius in viewport px. */
-  moon: Point & { r: number };
   /** Mage drawing box (canvas) and the px size of one model unit (= mage height). */
   mage: { left: number; top: number; width: number; height: number; unit: number; foot: Point };
 }
@@ -64,7 +62,6 @@ export function computeLayout(vw: number, vh: number): SceneLayout {
     x: Math.min(art.x, vw - unit * 0.42 - Math.max(8, vw * 0.02)),
     y: Math.min(art.y, vh - vh * 0.03),
   };
-  const moon = map(MOON);
   return {
     vw,
     vh,
@@ -74,7 +71,6 @@ export function computeLayout(vw: number, vh: number): SceneLayout {
     sh,
     plankCenter: map({ x: PLANK.x + PLANK.w / 2, y: PLANK.y + PLANK.h / 2 }),
     pumpkin: map(PUMPKIN),
-    moon: { ...moon, r: MOON.r * k },
     mage: { left: foot.x - width / 2, top: foot.y + unit * 0.1 - height, width, height, unit, foot },
   };
 }

@@ -80,16 +80,20 @@
 }
 
 /* A zero-height, stage-wide track: translate % = % of the stage width, and the GPU layer is
-   only as big as the cloud it carries. */
+   only as big as the cloud it carries. The track drifts the cloud across the sky and fades it
+   in and out near the edges; the image inside bobs and breathes on its own slower cycle.
+   Three depths: far clouds are small, faint and slow; near ones are larger, more solid and
+   fast, so the layers slide past and overlap each other. DOM order = far to near. */
 .s1-cloud-track {
   position: absolute;
   left: 0;
   width: 100%;
   height: 0;
+  opacity: 0;
   animation-name: s1-cloud-drift;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
-  will-change: transform;
+  will-change: transform, opacity;
 }
 
 .s1-cloud {
@@ -99,30 +103,56 @@
   width: var(--cw);
   height: auto;
   translate: 0 -50%;
-  /* Static (never animated): moonlit night tone, plus enough softening to hide the 8px
-     compression blocks baked into the cloud images (visible at 0.7px). */
-  filter: brightness(0.7) saturate(0.8) blur(2.4px);
+  animation-name: s1-cloud-bob;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+  /* Filters are static (never animated): night tone, plus enough softening to hide the 8px
+     compression blocks baked into the cloud images. */
+  filter: brightness(0.68) saturate(0.8) blur(2px);
+  opacity: 0.74;
+}
+
+.s1-cloud--far {
+  filter: brightness(0.55) saturate(0.7) blur(1.4px);
+  opacity: 0.5;
+}
+
+.s1-cloud--near {
+  filter: brightness(0.82) saturate(0.85) blur(2.4px);
+  opacity: 0.95;
+}
+
+.s1-cloud--flip {
+  scale: -1 1;
 }
 
 @keyframes s1-cloud-drift {
-  from {
+  0% {
+    opacity: 0;
     transform: translate3d(calc(var(--cw) * -1), 0, 0);
   }
-  to {
+  7% {
+    opacity: 1;
+  }
+  93% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
     transform: translate3d(100%, 0, 0);
   }
 }
 
-/* Moon shadow: a dark radial pool locked to the moon; JS raises its opacity while a cloud
-   core covers the moon, so the disc and its halo soften together. */
-.s1-moon-dim {
-  position: absolute;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(closest-side, rgba(3, 8, 20, 0.94) 0%, rgba(3, 8, 20, 0.86) 30%, rgba(3, 8, 20, 0.42) 58%, rgba(3, 8, 20, 0) 100%);
+/* Gentle rise-and-fall plus a slow swell, relative to the cloud's own size. */
+@keyframes s1-cloud-bob {
+  from {
+    transform: translate3d(0, -5%, 0) scale(0.97);
+  }
+  to {
+    transform: translate3d(0, 5%, 0) scale(1.03);
+  }
 }
 
 /* The painted plank is the button: no box, no fill, only a pointer and a focus ring. */
@@ -140,42 +170,6 @@
 .s1 .s1-plank-hit:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 5px;
-}
-
-/* Cursor light on the art: warm soft-light pool (surfaces warm up, the sky barely changes). */
-.s1-glow {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 520px;
-  height: 520px;
-  translate: -50% -50%;
-  border-radius: 50%;
-  pointer-events: none;
-  mix-blend-mode: soft-light;
-  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.85) 0%, rgba(255, 176, 90, 0.45) 35%, rgba(255, 160, 80, 0) 100%);
-  opacity: 0;
-  transition: opacity 0.45s ease;
-}
-
-/* Faint shade on the far side of the plank / pumpkin from the cursor light. */
-.s1-shade {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 30vmin;
-  height: 9vmin;
-  translate: -50% -50%;
-  border-radius: 50%;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
-  opacity: 0;
-}
-
-.s1-shade--small {
-  width: 12vmin;
-  height: 9vmin;
 }
 
 .s1-mage {
@@ -534,15 +528,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* Clouds rest in fixed spots, clear of the moon. */
+  /* Clouds rest in fixed spots and stop bobbing. */
   .s1-cloud-track {
     animation: none;
+    opacity: 1;
     transform: translate3d(var(--rest), 0, 0);
+    will-change: auto;
+  }
+  .s1-cloud {
+    animation: none;
     will-change: auto;
   }
   .s1-pop,
   .s1-pop::backdrop,
-  .s1-glow,
   .s1-mage,
   .s1-menu-btn,
   .s1-pop button {

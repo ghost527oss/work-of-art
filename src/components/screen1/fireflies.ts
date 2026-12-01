@@ -1,7 +1,8 @@
 // @node: F1.7
 // Phase 4 Screen 1: 56 fireflies on one 2D canvas, modelled on a real meadow at night.
+// - Look: one bright core with a short soft edge (no wide outer halo ring).
 // - Fake 3D depth: each firefly has a depth z (0 = far, 1 = near). Far ones are small,
-//   slightly dimmer and slow; near ones are large soft bokeh and quick. Drawn far-to-near,
+//   slightly dimmer and slow; near ones are larger and quick. Drawn far-to-near,
 //   with no keep-apart force, so fireflies at different depths cross over each other.
 // - Flash: a steady glow with a smooth half-second flash once per personal rhythm.
 // - Height: most hover low over the grass and the lower sky; only a few drift high.
@@ -12,6 +13,8 @@
 //   spread that grows with distance, so the swarm is dense at the cursor and fans out and
 //   thins along its trail like dust. Followers dim slightly so the crowd is not brighter
 //   than the resting scene. A few fast ones leave a faint curved streak.
+// - Smoothness: physics runs in sub-steps of at most 1/120 s, and the streak is one smooth
+//   curve through about a fifth of a second of recent positions.
 import type { PointerState } from './pointer';
 
 const COUNT = 56;
@@ -24,8 +27,10 @@ const CURSOR_HOLD_MS = 2500;
 const LAG_MAX = 1.3;
 /** Cursor path memory, seconds. */
 const PATH_SECONDS = LAG_MAX + 0.4;
-/** Points of position history used for the curved streak (about 0.12s at 60fps). */
-const HIST = 8;
+/** Position samples kept for the curved streak (one per sub-step of at most 1/120 s). */
+const HIST = 24;
+/** Longest physics sub-step, seconds. */
+const MAX_SUBSTEP = 1 / 120;
 /** Followers lose up to this share of brightness, so a crowd is not hotter than idle. */
 const FOLLOW_DIM = 0.32;
 const MAX_DPR = 1.5;
@@ -73,6 +78,8 @@ interface Fly {
   nextKick: number;
   /** Recent positions, newest first: x0,y0,x1,y1,... */
   hist: Float32Array;
+  /** How many hist samples are real (grows after a reset). */
+  histLen: number;
 }
 
 export interface FireflyField {
@@ -89,38 +96,25 @@ function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
-/** Far firefly: a crisp #FFF7C2 core, an #E9FF70 ring, and a wide soft amber-lime halo. */
-function makeFarSprite(): HTMLCanvasElement {
+/**
+ * One firefly sprite: a bright #FFF7C2 core, a thin #E9FF70 rim, then a short soft edge that
+ * is gone by half the radius. Nothing beyond that, so there is no blurry outer circle.
+ */
+function makeSprite(px: number, core: number): HTMLCanvasElement {
   const s = document.createElement('canvas');
-  s.width = s.height = 64;
+  s.width = s.height = px;
   const g = s.getContext('2d');
   if (!g) return s;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const c = px / 2;
+  const grad = g.createRadialGradient(c, c, 0, c, c, c);
   grad.addColorStop(0, 'rgba(255, 247, 194, 1)'); // #FFF7C2
-  grad.addColorStop(0.07, 'rgba(255, 247, 194, 1)');
-  grad.addColorStop(0.13, 'rgba(233, 255, 112, 0.95)'); // #E9FF70
-  grad.addColorStop(0.26, 'rgba(225, 240, 90, 0.42)');
-  grad.addColorStop(0.5, 'rgba(230, 200, 70, 0.14)'); // warm amber outer halo
-  grad.addColorStop(1, 'rgba(220, 180, 60, 0)');
+  grad.addColorStop(core, 'rgba(255, 247, 194, 1)');
+  grad.addColorStop(core + 0.1, 'rgba(233, 255, 112, 0.85)'); // #E9FF70
+  grad.addColorStop(core + 0.22, 'rgba(228, 240, 96, 0.25)');
+  grad.addColorStop(0.5, 'rgba(225, 230, 90, 0)');
+  grad.addColorStop(1, 'rgba(225, 230, 90, 0)');
   g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return s;
-}
-
-/** Near firefly: out of focus, a bright bokeh disc with a wide warm glow. */
-function makeNearSprite(): HTMLCanvasElement {
-  const s = document.createElement('canvas');
-  s.width = s.height = 96;
-  const g = s.getContext('2d');
-  if (!g) return s;
-  const grad = g.createRadialGradient(48, 48, 0, 48, 48, 48);
-  grad.addColorStop(0, 'rgba(255, 247, 194, 1)'); // #FFF7C2
-  grad.addColorStop(0.14, 'rgba(255, 247, 194, 0.95)');
-  grad.addColorStop(0.26, 'rgba(233, 255, 112, 0.7)'); // #E9FF70
-  grad.addColorStop(0.5, 'rgba(228, 215, 80, 0.2)');
-  grad.addColorStop(1, 'rgba(220, 180, 60, 0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 96, 96);
+  g.fillRect(0, 0, px, px);
   return s;
 }
 
@@ -148,24 +142,36 @@ function drawStreak(ctx: CanvasRenderingContext2D, f: Fly, size: number, speed: 
   const k = Math.min(1, (speed - TAIL_MIN_SPEED) / (TAIL_FULL_SPEED - TAIL_MIN_SPEED));
   const strength = k * k * (3 - 2 * k) * b * 0.55;
   if (strength < 0.02) return;
-  const half = size * (f.near ? 0.12 : 0.16);
+  const half = size * (f.near ? 0.07 : 0.09);
   const hs = f.hist;
-  for (let i = 0; i < HIST - 1; i++) {
-    const u = i / (HIST - 1);
-    ctx.globalAlpha = strength * Math.pow(1 - u, 1.6);
-    ctx.lineWidth = Math.max(0.4, half * 2 * (1 - u));
-    ctx.strokeStyle = i < 2 ? '#fff7c2' : '#e9ff70';
+  const n = Math.min(HIST, f.histLen);
+  if (n < 3) return;
+  // Quadratic curves through the midpoints of the samples: one smooth bend, no corners.
+  // Each piece is drawn thinner and fainter toward the tail; round caps hide the joins.
+  const mx = (i: number) => ((hs[i * 2] ?? f.x) + (hs[i * 2 + 2] ?? f.x)) / 2;
+  const my = (i: number) => ((hs[i * 2 + 1] ?? f.y) + (hs[i * 2 + 3] ?? f.y)) / 2;
+  let px = hs[0] ?? f.x;
+  let py = hs[1] ?? f.y;
+  for (let i = 1; i < n - 1; i++) {
+    const u = i / (n - 1);
+    const ex = mx(i);
+    const ey = my(i);
+    ctx.globalAlpha = strength * Math.pow(1 - u, 1.4);
+    ctx.lineWidth = Math.max(0.35, half * 2 * (1 - u));
+    ctx.strokeStyle = i < 3 ? '#fff7c2' : '#e9ff70';
     ctx.beginPath();
-    ctx.moveTo(hs[i * 2] ?? f.x, hs[i * 2 + 1] ?? f.y);
-    ctx.lineTo(hs[i * 2 + 2] ?? f.x, hs[i * 2 + 3] ?? f.y);
+    ctx.moveTo(px, py);
+    ctx.quadraticCurveTo(hs[i * 2] ?? f.x, hs[i * 2 + 1] ?? f.y, ex, ey);
     ctx.stroke();
+    px = ex;
+    py = ey;
   }
 }
 
 export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
   const ctx = canvas.getContext('2d');
-  const far = makeFarSprite();
-  const near = makeNearSprite();
+  const far = makeSprite(48, 0.1);
+  const near = makeSprite(64, 0.13);
   const flies: Fly[] = [];
   let w = 0;
   let h = 0;
@@ -185,7 +191,8 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       period: rand(2.6, 6.2), phase: rand(0, 1), flashLen: rand(0.45, 0.9),
       z,
       near: isNear,
-      size: isNear ? 30 + ((z - 0.82) / 0.18) * 12 : 15 + (z / 0.82) * 10,
+      // Visible glow is about half the sprite: far 7-12 px across, near 15-19 px.
+      size: isNear ? 30 + ((z - 0.82) / 0.18) * 8 : 15 + (z / 0.82) * 9,
       mob: (0.55 + 0.75 * z) * rand(0.8, 1.2),
       follow,
       streaky: follow && Math.random() < STREAK_SHARE,
@@ -198,6 +205,7 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       sw: rand(-0.9, 0.9),
       kx: 0, ky: 0, kox: 0, koy: 0, nextKick: rand(0, 2),
       hist: new Float32Array(HIST * 2),
+      histLen: 0,
     });
   }
   // Draw far first so near bokeh lights sit on top.
@@ -215,6 +223,7 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       f.hist[i * 2] = f.x;
       f.hist[i * 2 + 1] = f.y;
     }
+    f.histLen = 1;
   }
 
   /** Cursor position at sim time `at`, interpolated along the remembered path. */
@@ -277,6 +286,12 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
   }
 
   function step(dt: number, t: number, p: PointerState, now: number) {
+    const n = Math.max(1, Math.min(6, Math.ceil(dt / MAX_SUBSTEP)));
+    const sub = dt / n;
+    for (let i = 0; i < n; i++) subStep(sub, t - dt + sub * (i + 1), p, now);
+  }
+
+  function subStep(dt: number, t: number, p: PointerState, now: number) {
     const cursorOn = p.inside && now - p.lastMove < CURSOR_HOLD_MS;
     if (cursorOn) {
       pathX.push(p.x);
@@ -337,8 +352,10 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       // quick cursor sweep (about 1000 px/s) instead of lagging far behind it.
       const k = 3.2 * f.mob * (1 + 1.4 * f.engage);
       const c = 2 * Math.sqrt(k) * 0.8;
-      const ax = (tx - f.x) * k - (f.vx - tvx) * c + (Math.random() - 0.5) * 70 * f.mob;
-      const ay = (ty - f.y) * k - (f.vy - tvy) * c + (Math.random() - 0.5) * 70 * f.mob;
+      // Jitter scaled by sqrt(step) so its wobble is the same at any sub-step size.
+      const jit = 70 * f.mob * Math.sqrt(1 / 60 / Math.max(1e-4, dt));
+      const ax = (tx - f.x) * k - (f.vx - tvx) * c + (Math.random() - 0.5) * jit;
+      const ay = (ty - f.y) * k - (f.vy - tvy) * c + (Math.random() - 0.5) * jit;
       f.vx += ax * dt;
       f.vy += ay * dt;
       const maxSpeed = 150 + 110 * f.z + 380 * f.engage;
@@ -352,6 +369,7 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       f.hist.copyWithin(2, 0, HIST * 2 - 2);
       f.hist[0] = f.x;
       f.hist[1] = f.y;
+      if (f.histLen < HIST) f.histLen++;
     }
   }
 
@@ -369,7 +387,7 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
     if (!ctx) return;
     ctx.clearRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'butt';
+    ctx.lineCap = 'round';
     for (const f of drawOrder) {
       const fl = flash(f, t);
       const b = fl * (1 - FOLLOW_DIM * f.engage);
@@ -379,7 +397,7 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
         if (speed > TAIL_MIN_SPEED) drawStreak(ctx, f, s, speed, b);
       }
       // Far fireflies are a touch dimmer than near ones (depth cue).
-      ctx.globalAlpha = b * (0.7 + 0.3 * f.z) * (f.near ? 0.85 : 1);
+      ctx.globalAlpha = b * (0.75 + 0.25 * f.z);
       ctx.drawImage(f.near ? near : far, f.x - s / 2, f.y - s / 2, s, s);
     }
     ctx.globalAlpha = 1;
