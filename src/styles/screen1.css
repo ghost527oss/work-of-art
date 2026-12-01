@@ -1,0 +1,451 @@
+/* @node: F1.7 */
+/* Phase 4 Screen 1: clean cinematic landing + glass/neumorphic popups.
+   Tokens on :root are opaque so verify_wcag_palette can measure them. --bg-glass is the
+   worst case behind popup text: the panel fill rgba(18,24,40,0.8) over the dimmed backdrop
+   (rgba(4,6,12,0.55)) over the brightest art (the moon, near-white) = about #262b37.
+   Everything is scoped under .s1, so other screens are unchanged.
+   Motion: transform and opacity only; prefers-reduced-motion removes every transition. */
+
+:root {
+  --bg-sky: #111923; /* the colour of the background image's top edge */
+  --bg-glass: #262b37;
+  --bg-field: #10151f;
+  --bg-raised: #1b2231;
+  --bg-gold: #f2c45a;
+  --fg-text: #f1f5f9;
+  --fg-muted: #c3cad6;
+  --fg-gold: #f2c45a;
+  --fg-error: #fca5a5;
+  --fg-on-gold: #141824;
+  --ui-field-edge: #8a94a8;
+  --ui-menu-lines: #ffffff;
+  --focus-ring: #f2c45a;
+}
+
+.screen.start.s1 {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  color: var(--fg-text);
+}
+
+/* ---------- Landing scene ---------- */
+
+.s1-landing {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg-sky);
+}
+
+.s1-stars,
+.s1-fireflies {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.s1-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Portrait: the image sits at the bottom; fade its top edge into the drawn-star sky. */
+.s1-stage[data-portrait='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  height: 22%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg-sky) 0%, rgba(17, 25, 35, 0.7) 40%, rgba(17, 25, 35, 0) 100%);
+}
+
+.s1-bg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Soft night vignette in the bottom-right grass; hides the small mark in the art. */
+.s1-corner {
+  position: absolute;
+  width: 20%;
+  height: 26%;
+  translate: -50% -50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(7, 10, 9, 0.97) 0%, rgba(7, 10, 9, 0.88) 38%, rgba(7, 10, 9, 0.45) 68%, rgba(7, 10, 9, 0) 100%);
+}
+
+/* The painted plank is the button: no box, no fill, only a pointer and a focus ring. */
+.s1-plank-hit {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.s1 .s1-plank-hit:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 5px;
+}
+
+/* Cursor light on the art: warm soft-light pool (surfaces warm up, the sky barely changes). */
+.s1-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 560px;
+  height: 560px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.95) 0%, rgba(255, 176, 90, 0.55) 35%, rgba(255, 160, 80, 0) 100%);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+/* Faint shade on the far side of the plank / pumpkin from the cursor light. */
+.s1-shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30vmin;
+  height: 9vmin;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0));
+  opacity: 0;
+}
+
+.s1-shade--small {
+  width: 12vmin;
+  height: 9vmin;
+}
+
+.s1-mage {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.s1-mage[data-ready='true'] {
+  opacity: 1;
+}
+
+/* Tiny translucent menu circle, top-left. */
+.s1-menu-btn {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--ui-menu-lines);
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.s1-menu-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.06);
+}
+
+.s1 .s1-menu-btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.s1-toasts {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  max-width: min(92vw, 32rem);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.s1-toasts p {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  color: var(--fg-text);
+  background: rgba(18, 24, 40, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* ---------- Glass / neumorphic popups ---------- */
+
+.s1-pop {
+  width: min(92vw, 30rem);
+  max-width: none;
+  max-height: min(86vh, 40rem);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-text);
+  overflow: visible;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.96);
+  transition:
+    opacity 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    overlay 0.28s allow-discrete,
+    display 0.28s allow-discrete;
+}
+
+.s1-pop[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .s1-pop[open] {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  .s1-pop--menu[open] {
+    transform: scale(0.9);
+  }
+}
+
+.s1-pop::backdrop {
+  background: rgba(4, 6, 12, 0.55);
+  opacity: 0;
+  transition:
+    opacity 0.28s ease,
+    overlay 0.28s allow-discrete,
+    display 0.28s allow-discrete;
+}
+
+.s1-pop[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .s1-pop[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* The menu grows out of the top-left circle. */
+.s1-pop--menu {
+  position: fixed;
+  inset: 60px auto auto 14px;
+  margin: 0;
+  width: min(calc(100vw - 28px), 24rem);
+  transform-origin: 18px -28px;
+  transform: scale(0.9);
+}
+
+.s1-pop__body {
+  position: relative;
+  max-height: inherit;
+  overflow: auto;
+  padding: 1.4rem 1.4rem 1.2rem;
+  border-radius: 20px;
+  background: rgba(18, 24, 40, 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    14px 14px 32px rgba(0, 0, 0, 0.55),
+    -6px -6px 18px rgba(120, 140, 190, 0.06),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.12),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+.s1-pop__title {
+  margin: 0 2.2rem 1rem 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--fg-text);
+}
+
+.s1 .s1-pop__close {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--ui-field-edge);
+  background: var(--bg-raised);
+  color: var(--fg-text);
+  box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.45), -2px -2px 6px rgba(255, 255, 255, 0.04);
+}
+
+.s1-pop form {
+  margin: 0;
+}
+
+.s1-pop label {
+  margin-bottom: 0.4rem;
+  color: var(--fg-gold);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.s1-pop .note,
+.s1-pop .secondary,
+.s1-pop .secondary label {
+  color: var(--fg-muted);
+}
+
+.s1-pop .error {
+  color: var(--fg-error);
+  margin-bottom: 0;
+}
+
+.s1-pop input[type='text'],
+.s1-pop input[type='text']:disabled,
+.s1-pop select,
+.s1-pop select:disabled {
+  width: 100%;
+  max-width: none;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--ui-field-edge);
+  border-radius: 12px;
+  background: var(--bg-field);
+  color: var(--fg-text);
+  box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.6), inset -2px -2px 5px rgba(255, 255, 255, 0.04);
+}
+
+.s1-pop select,
+.s1-pop select:disabled {
+  width: auto;
+  max-width: 100%;
+  margin: 0 0.5rem 0.5rem 0;
+}
+
+.s1-pop input[type='text']::placeholder {
+  color: var(--fg-muted);
+  opacity: 1;
+}
+
+.s1-pop button:not(.s1-pop__close),
+.s1-pop button:not(.s1-pop__close):disabled {
+  min-height: 44px;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--ui-field-edge);
+  border-radius: 12px;
+  background: var(--bg-raised);
+  color: var(--fg-text);
+  box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.5), -3px -3px 8px rgba(255, 255, 255, 0.04);
+  transition: transform 0.15s ease;
+}
+
+.s1-pop button[type='submit'],
+.s1-pop button[type='submit']:disabled {
+  border-color: var(--bg-gold);
+  background: var(--bg-gold);
+  color: var(--fg-on-gold);
+  font-weight: 700;
+}
+
+.s1-pop button:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.s1-pop button:disabled,
+.s1-pop select:disabled,
+.s1-pop input:disabled {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.s1-pop :focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.s1-pop .secondary {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.s1-pop .secondary label {
+  display: block;
+  font-weight: 600;
+}
+
+.s1-pop .resume-banner,
+.s1-pop .saved-data {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ui-field-edge);
+  border-radius: 14px;
+  background: var(--bg-field);
+  color: var(--fg-text);
+}
+
+.s1-pop .saved-data {
+  margin: 1rem 0 0;
+}
+
+.s1-pop .saved-data ul {
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+  color: var(--fg-muted);
+}
+
+@media (max-width: 480px) {
+  .s1-pop__body {
+    padding: 1.1rem 1rem 1rem;
+  }
+  .s1-menu-btn {
+    top: 10px;
+    left: 10px;
+  }
+  .s1-pop--menu {
+    inset: 54px auto auto 10px;
+    width: calc(100vw - 20px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s1-pop,
+  .s1-pop::backdrop,
+  .s1-glow,
+  .s1-mage,
+  .s1-menu-btn,
+  .s1-pop button {
+    transition: none;
+  }
+  .s1-menu-btn:hover {
+    transform: none;
+  }
+}

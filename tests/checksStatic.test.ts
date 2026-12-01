@@ -71,9 +71,9 @@ describe('3B-1 static checks', () => {
     for (const m of css.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) expect(['#000', '#fff', '#000000', '#ffffff']).toContain(m[0].toLowerCase());
     for (const p of ['src/components/BlockedList.tsx', 'src/components/LintSummary.tsx']) expect(read(p)).not.toMatch(/style=|#[0-9a-f]{3,6}\b|transition|animation/i);
   });
-  it('runtime dependencies are exactly acorn, react, react-dom, and zod', () => {
+  it('runtime dependencies are exactly acorn, react, react-dom, three (Phase 4 Screen 1), and zod', () => {
     const pkg = JSON.parse(read('package.json')) as { dependencies: Record<string, string> };
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(['acorn', 'react', 'react-dom', 'zod']);
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(['acorn', 'react', 'react-dom', 'three', 'zod']);
   });
   it('picture bytes (the media list) are read only by the loader, coverage code, the Sandbox panel, and the preview builder', () => {
     const allowed = new Set(['src/types/contracts.ts', 'src/engine/mediaLoader.ts', 'src/engine/ingestPipeline.ts', 'src/engine/fileSelector.ts', 'src/components/SandboxPanel.tsx', 'src/components/CoveragePanel.tsx', 'src/preview/previewDocument.ts', 'src/engine/imageSniff.ts', 'src/config/budgets.ts']);

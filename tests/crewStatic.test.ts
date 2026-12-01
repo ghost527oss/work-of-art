@@ -209,9 +209,9 @@ describe('the AI cannot carry the run mode, Autopilot, or the queue flag', () =>
 });
 
 describe('dependencies and the phase line did not move', () => {
-  it('package.json has exactly acorn, react, react-dom, and zod as runtime dependencies, and no other dependency block', () => {
+  it('package.json has exactly acorn, react, react-dom, three (Phase 4 Screen 1), and zod as runtime dependencies, and no other dependency block', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as Record<string, Record<string, string> | undefined>;
-    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['acorn', 'react', 'react-dom', 'zod']);
+    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['acorn', 'react', 'react-dom', 'three', 'zod']);
     expect(pkg.optionalDependencies).toBeUndefined();
     expect(pkg.peerDependencies).toBeUndefined();
     expect(pkg.bundledDependencies).toBeUndefined();
