@@ -22,9 +22,9 @@ const NEW_MODULES = SRC.filter((p) => /^src\/(skillbook\/(library|templates)\/|e
   .concat(['src/engine/designTarget.ts', 'src/components/LibraryRecipe.tsx', 'src/components/DesignUpgradePick.tsx', 'src/hooks/useLibraryPacks.ts', 'src/hooks/repoMapForState.ts', 'src/engine/live/libraryPicker.ts', 'src/config/knowledgeLimits.ts']);
 
 describe('dependencies', () => {
-  it('the runtime dependencies are still exactly acorn, react, react-dom, and zod', () => {
+  it('the runtime dependencies are still exactly acorn, react, react-dom, three (Phase 4 Screen 1), and zod', () => {
     const pkg = JSON.parse(text('package.json'));
-    expect(Object.keys(pkg.dependencies).sort()).toEqual(['acorn', 'react', 'react-dom', 'zod']);
+    expect(Object.keys(pkg.dependencies).sort()).toEqual(['acorn', 'react', 'react-dom', 'three', 'zod']);
     expect(pkg.optionalDependencies).toBeUndefined();
     expect(pkg.bundledDependencies).toBeUndefined();
   });

@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { installBrowserCssProbe } from './engine/checks/cssProbeBrowser';
 import './styles.css';
+import './styles/screen1.css';
 
 installBrowserCssProbe(); // @node: F12.4
 const root = document.getElementById('root');
