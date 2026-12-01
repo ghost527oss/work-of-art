@@ -67,45 +67,50 @@ function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
-/** Far firefly: a hard bright point with a tight yellow-green halo. */
+/** Far firefly: a crisp #FFF7C2 core, an #E9FF70 ring, and a wide soft amber-lime halo. */
 function makeFarSprite(): HTMLCanvasElement {
-  const s = document.createElement('canvas');
-  s.width = s.height = 32;
-  const g = s.getContext('2d');
-  if (!g) return s;
-  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, 'rgba(255, 255, 225, 1)');
-  grad.addColorStop(0.1, 'rgba(248, 255, 160, 1)');
-  grad.addColorStop(0.2, 'rgba(225, 250, 90, 0.75)');
-  grad.addColorStop(0.42, 'rgba(200, 240, 70, 0.18)');
-  grad.addColorStop(1, 'rgba(180, 230, 60, 0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
-  return s;
-}
-
-/** Near firefly: out of focus, a soft round bokeh disc. */
-function makeNearSprite(): HTMLCanvasElement {
   const s = document.createElement('canvas');
   s.width = s.height = 64;
   const g = s.getContext('2d');
   if (!g) return s;
   const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255, 250, 190, 0.95)');
-  grad.addColorStop(0.22, 'rgba(240, 240, 110, 0.85)');
-  grad.addColorStop(0.42, 'rgba(215, 235, 80, 0.32)');
-  grad.addColorStop(1, 'rgba(190, 225, 60, 0)');
+  grad.addColorStop(0, 'rgba(255, 247, 194, 1)'); // #FFF7C2
+  grad.addColorStop(0.07, 'rgba(255, 247, 194, 1)');
+  grad.addColorStop(0.13, 'rgba(233, 255, 112, 0.95)'); // #E9FF70
+  grad.addColorStop(0.26, 'rgba(225, 240, 90, 0.42)');
+  grad.addColorStop(0.5, 'rgba(230, 200, 70, 0.14)'); // warm amber outer halo
+  grad.addColorStop(1, 'rgba(220, 180, 60, 0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return s;
 }
 
-/** 0..1 brightness: a faint glow most of the time, a smooth half-second flash once a cycle. */
+/** Near firefly: out of focus, a bright bokeh disc with a wide warm glow. */
+function makeNearSprite(): HTMLCanvasElement {
+  const s = document.createElement('canvas');
+  s.width = s.height = 96;
+  const g = s.getContext('2d');
+  if (!g) return s;
+  const grad = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+  grad.addColorStop(0, 'rgba(255, 247, 194, 1)'); // #FFF7C2
+  grad.addColorStop(0.14, 'rgba(255, 247, 194, 0.95)');
+  grad.addColorStop(0.26, 'rgba(233, 255, 112, 0.7)'); // #E9FF70
+  grad.addColorStop(0.5, 'rgba(228, 215, 80, 0.2)');
+  grad.addColorStop(1, 'rgba(220, 180, 60, 0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 96, 96);
+  return s;
+}
+
+/** Brightness floor between flashes: high enough that every firefly stays visible. */
+const GLOW_MIN = 0.48;
+
+/** 0..1 brightness: a steady glow most of the time, a smooth half-second flash once a cycle. */
 function flash(f: Fly, t: number): number {
   const u = ((t / f.period + f.phase) % 1) * f.period; // seconds into this cycle
-  if (u >= f.flashLen) return 0.14;
+  if (u >= f.flashLen) return GLOW_MIN;
   const k = Math.sin((u / f.flashLen) * Math.PI);
-  return 0.14 + 0.86 * k * k;
+  return GLOW_MIN + (1 - GLOW_MIN) * k * k;
 }
 
 export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
@@ -125,7 +130,8 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       f1: rand(0.04, 0.1), f2: rand(0.09, 0.19), p1: rand(0, 6.283), p2: rand(0, 6.283),
       period: rand(2.6, 6.2), phase: rand(0, 1), flashLen: rand(0.45, 0.9),
       near: isNear,
-      size: isNear ? rand(20, 30) : rand(9, 14),
+      // Larger sprites carry the wider halo; the crisp core stays about 2px.
+      size: isNear ? rand(30, 42) : rand(16, 24),
       follow: i / COUNT < FOLLOW_SHARE,
       // Golden-angle slots so ring positions start evenly spread around the cursor.
       ringR: 0, ringA: i * 2.39996, ringW: rand(0.14, 0.3),
@@ -271,20 +277,20 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
     ctx.lineCap = 'round';
     for (const f of flies) {
       const b = flash(f, t);
-      // Faint streak behind fast movers (a camera-like trail, a few px long).
+      // Glowing streak behind fast movers (a camera-like trail, a few px long).
       const sx = f.x - f.px;
       const sy = f.y - f.py;
       if (!f.near && b > 0.4 && sx * sx + sy * sy > 4) {
-        ctx.globalAlpha = 0.22 * b;
-        ctx.strokeStyle = 'rgb(225, 250, 110)';
-        ctx.lineWidth = 1.2;
+        ctx.globalAlpha = 0.36 * b;
+        ctx.strokeStyle = 'rgb(233, 255, 112)'; // #E9FF70
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(f.x - sx * 3, f.y - sy * 3);
         ctx.lineTo(f.x, f.y);
         ctx.stroke();
       }
       const s = f.size * (0.85 + 0.25 * b);
-      ctx.globalAlpha = f.near ? b * 0.75 : b;
+      ctx.globalAlpha = f.near ? b * 0.85 : b;
       ctx.drawImage(f.near ? near : far, f.x - s / 2, f.y - s / 2, s, s);
     }
     ctx.globalAlpha = 1;

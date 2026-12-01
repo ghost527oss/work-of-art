@@ -54,7 +54,9 @@ export function computeLayout(vw: number, vh: number): SceneLayout {
 
   // Mage: ~25% of the viewport height (width-capped on narrow screens so the hat never
   // reaches the plank), standing in the grass at the bottom-right.
-  const unit = Math.min(vh * 0.25, vw * 0.3);
+  // MAGE_SCALE 1.05: the mage drawn 5% larger than the original 25%-of-height size.
+  const MAGE_SCALE = 1.05;
+  const unit = Math.min(vh * 0.25, vw * 0.3) * MAGE_SCALE;
   const width = unit * 1.1;
   const height = unit * 1.45;
   const art = map(MAGE_FOOT);
