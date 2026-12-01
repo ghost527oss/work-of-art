@@ -5,8 +5,10 @@
 //   2. eight drifting clouds in three depths (CSS transform + opacity only)
 //   3. plank-web-overlay.webp, so clouds always pass behind the web and the plank
 //   4. the transparent plank button
-// Above the stage: the 3D Skeleton Mage, the fireflies, the menu circle. No moon, no cursor
-// light, no cast shadows: the only lights are the pumpkin, the fireflies and the mage's eyes.
+// Above the stage: the fireflies' reflected light (screen-blended onto the art), the 3D
+// Skeleton Mage, the fireflies, the menu circle. No moon, no cursor light, no cast shadows:
+// the only lights are the pumpkin, the fireflies (which also light the art and the mage) and
+// the mage's eyes.
 // One requestAnimationFrame loop drives the JS parts (fireflies every display frame, the mage
 // at most ~60 fps, paused while the tab is hidden); with reduced motion nothing moves and the
 // scene redraws only on pointer moves.
@@ -73,6 +75,8 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const fliesRef = useRef<HTMLCanvasElement>(null);
+  const lightRef = useRef<HTMLCanvasElement>(null);
+  const bgRef = useRef<HTMLImageElement>(null);
   const mageRef = useRef<HTMLCanvasElement>(null);
   const layoutRef = useRef<SceneLayout | null>(null);
 
@@ -91,12 +95,14 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
     const stage = stageRef.current;
     const fliesCanvas = fliesRef.current;
     const mageCanvas = mageRef.current;
-    if (!root || !stage || !fliesCanvas || !mageCanvas) return;
+    const lightCanvas = lightRef.current;
+    const bg = bgRef.current;
+    if (!root || !stage || !fliesCanvas || !mageCanvas || !lightCanvas || !bg) return;
 
     const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reduceQuery.matches;
     const pointer = createPointer();
-    const flies = createFireflies(fliesCanvas);
+    const flies = createFireflies(fliesCanvas, lightCanvas);
     let mage: MageHandle | null = null;
     let disposed = false;
     let raf = 0;
@@ -110,6 +116,7 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
       layoutRef.current = l;
       placeStage(stage, l);
       flies.resize(l.vw, l.vh);
+      if (bg) flies.setSurface(bg, l);
       mage?.setLayout(l);
       if (reduced) {
         flies.settle(0);
@@ -126,6 +133,8 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
         animate,
         gaze: following ? { x: p.x, y: p.y } : l.pumpkin,
         gazeSmooth: following ? 0.16 : 0.55,
+        // Firefly light reaching the mage's upper body (the swarm lights him as it passes).
+        fireflyLight: flies.lightAt(l.mage.left + l.mage.width / 2, l.mage.top + l.mage.height * 0.45, l.mage.unit * 0.55),
       });
     }
 
@@ -181,6 +190,12 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
       reduced = reduceQuery.matches;
       start();
     };
+    // The reflection needs the decoded background; re-bake once it has loaded.
+    const onBgLoad = () => {
+      const l = layoutRef.current;
+      if (l) flies.setSurface(bg, l);
+    };
+    bg.addEventListener('load', onBgLoad);
     const ro = new ResizeObserver(() => layout());
     ro.observe(root);
     document.addEventListener('visibilitychange', onVisibility);
@@ -221,6 +236,7 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
       cancelAnimationFrame(raf);
       cancelAnimationFrame(pendingStatic);
       ro.disconnect();
+      bg.removeEventListener('load', onBgLoad);
       document.removeEventListener('visibilitychange', onVisibility);
       reduceQuery.removeEventListener('change', onReduceChange);
       pointer.dispose();
@@ -233,7 +249,7 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
   return (
     <div className="s1-landing" ref={rootRef}>
       <div className="s1-stage" ref={stageRef}>
-        <img className="s1-bg" src={`${ASSET_BASE}bg-moonlit-entrance.webp`} alt="" width={IMG_W} height={IMG_H} decoding="async" />
+        <img className="s1-bg" ref={bgRef} src={`${ASSET_BASE}bg-moonlit-entrance.webp`} alt="" width={IMG_W} height={IMG_H} decoding="async" />
         <div className="s1-clouds" aria-hidden="true">
           {CLOUDS.map((c, i) => (
             <div
@@ -262,6 +278,7 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
         <img className="s1-overlay" src={`${ASSET_BASE}plank-web-overlay.webp`} alt="" width={IMG_W} height={IMG_H} decoding="async" />
         <button type="button" className="s1-plank-hit" style={plankBox} aria-label="Enter repo" aria-haspopup="dialog" onClick={onEnterRepo} />
       </div>
+      <canvas className="s1-firefly-light" ref={lightRef} aria-hidden="true" />
       <canvas className="s1-mage" ref={mageRef} aria-hidden="true" />
       <canvas className="s1-fireflies" ref={fliesRef} aria-hidden="true" />
       <button type="button" className="s1-menu-btn" aria-label="Open menu: sample repositories and saved sessions" aria-haspopup="dialog" onClick={onOpenMenu}>

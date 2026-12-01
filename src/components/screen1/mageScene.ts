@@ -3,9 +3,10 @@
 // a separate chunk and the Start screen never waits for it.
 // Budget: one small canvas around the mage (not full screen), devicePixelRatio <= 1.25,
 // no shadow maps, no post-processing.
-// Light: no moon and no cursor light. A faint night-sky fill keeps him readable; the real
+// Light: no moon and no cursor light. A faint night-sky fill keeps his silhouette; the real
 // lights are his own eyes (two additive glow sprites fixed to the head bone, so they turn with
-// his gaze) and a faint warm point light inside the hat.
+// his gaze), a faint warm point light inside the hat, and one yellow-green point light placed
+// at the fireflies near him, whose strength follows how many bright ones are close.
 // Gaze: after the Idle_A pose is applied, the chest takes 30% and the head the rest of a
 // world-space yaw/pitch toward the target, clamped to natural neck limits and eased with a
 // critically damped spring. dispose() frees every GPU resource and the WebGL context.
@@ -40,6 +41,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { smoothDamp, type Point, type SceneLayout } from './sceneLayout';
 
 const MAX_DPR = 1.25;
+/** Firefly light on the mage: intensity per unit of strength, and the cap. */
+const FLY_LIGHT_GAIN = 0.55;
+const FLY_LIGHT_MAX = 1.3;
 /** The model's own eye colour (emissive of its "Glow" material). */
 const EYE_COLOR = 0xf2ff5e;
 const BODY_YAW = -0.32; // body turned a little toward the pumpkin (screen left)
@@ -56,6 +60,8 @@ export interface MageFrame {
   gaze: Point;
   /** Smoothing time for the gaze spring (short while following the cursor, longer on return). */
   gazeSmooth: number;
+  /** Combined firefly light near the mage, in viewport px (strength 0 = none). */
+  fireflyLight: { x: number; y: number; strength: number } | null;
 }
 
 export interface MageHandle {
@@ -105,6 +111,10 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
   const front = new DirectionalLight(0x7f93c4, 0.2);
   front.position.set(-0.6, 1.2, 2.5);
   scene.add(front);
+  const flyLight = new PointLight(0xe9ff70, 0, 0, 2);
+  scene.add(flyLight);
+  let flyLevel = 0;
+  const flyVel = { v: 0 };
 
   const loader = new GLTFLoader();
   let modelGltf;
@@ -229,6 +239,16 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
     bone.updateMatrixWorld(true);
   }
 
+  /** Viewport px -> world point on the plane z = zPlane (1 world unit = layout.mage.unit px). */
+  function viewportToWorld(p: Point, zPlane: number): Vector3 {
+    if (!layout) return tmpV.set(0, 0.6, zPlane);
+    const m = layout.mage;
+    const u = m.unit;
+    const cx = m.left + m.width / 2;
+    const cy = m.top + m.height / 2;
+    return tmpV.set((p.x - cx) / u, camera.position.y - (p.y - cy) / u, zPlane);
+  }
+
   function setLayout(l: SceneLayout) {
     layout = l;
     const m = l.mage;
@@ -279,6 +299,17 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
       qChestInv.copy(qChest).invert();
       rotateBoneWorld(head, qFull.multiply(qChestInv));
     }
+
+    // Firefly light: sits at the light-weighted centre of the nearby fireflies, a little in
+    // front of him, and eases its strength so a passing swarm brightens and fades smoothly.
+    const fl = f.fireflyLight;
+    const target = fl ? Math.min(FLY_LIGHT_MAX, fl.strength * FLY_LIGHT_GAIN) : 0;
+    flyLevel = f.animate ? smoothDamp(flyLevel, target, flyVel, 0.18, f.dt) : target;
+    if (fl) {
+      const wp = viewportToWorld(fl, 0.45);
+      flyLight.position.set(wp.x, Math.max(0.05, wp.y), wp.z);
+    }
+    flyLight.intensity = flyLevel;
 
     // Eyes breathe very slowly (about a 4.5 s cycle); steady with reduced motion.
     if (f.animate) glowClock += f.dt;

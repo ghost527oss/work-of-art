@@ -1,9 +1,13 @@
 // @node: F1.7
 // Phase 4 Screen 1: 56 fireflies on one 2D canvas, modelled on a real meadow at night.
 // - Look: one bright core with a short soft edge (no wide outer halo ring).
-// - Fake 3D depth: each firefly has a depth z (0 = far, 1 = near). Far ones are small,
-//   slightly dimmer and slow; near ones are larger and quick. Drawn far-to-near,
-//   with no keep-apart force, so fireflies at different depths cross over each other.
+// - 3D flight: each firefly has a depth z (0 = far, 1 = near) that keeps changing, so it
+//   flies toward and away from the viewer on its own random path. Closer = larger, brighter
+//   and faster across the screen. Re-sorted far-to-near every frame, with no keep-apart
+//   force, so fireflies at different depths pass in front of each other.
+// - Reflected light: a second, 1/3-resolution canvas draws a soft yellow-green light pool
+//   around every firefly and multiplies it by the background picture, so grass, leaves and
+//   the plank light up near a firefly while empty sky stays dark. Shown with screen blending.
 // - Flash: a steady glow with a smooth half-second flash once per personal rhythm.
 // - Height: most hover low over the grass and the lower sky; only a few drift high.
 // - Randomness: every firefly wobbles around a wandering home, takes random "kicks" in new
@@ -18,7 +22,8 @@
 import type { PointerState } from './pointer';
 
 const COUNT = 56;
-const FOLLOW_SHARE = 0.62;
+/** Every firefly joins the cursor stream. */
+const FOLLOW_SHARE = 1;
 /** Share of followers that may draw a motion streak when fast. */
 const STREAK_SHARE = 0.25;
 /** Fireflies keep following the cursor this long after it stops moving. */
@@ -32,8 +37,18 @@ const HIST = 24;
 /** Longest physics sub-step, seconds. */
 const MAX_SUBSTEP = 1 / 120;
 /** Followers lose up to this share of brightness, so a crowd is not hotter than idle. */
-const FOLLOW_DIM = 0.32;
+const FOLLOW_DIM = 0.15;
 const MAX_DPR = 1.5;
+/** Reflected-light canvas resolution (fraction of CSS px). */
+const LIGHT_SCALE = 1 / 3;
+/** Reflected light pool radius, CSS px: far .. near. */
+const LIGHT_R_FAR = 46;
+const LIGHT_R_NEAR = 120;
+/** Strength of the light pools before they are multiplied by the background. */
+const LIGHT_GAIN = 0.85;
+/** Background brightening for the reflection (the night art is dark); the floor keeps sky dark. */
+const ALBEDO_GAIN = 4.2;
+const ALBEDO_FLOOR = 0.035;
 const TAU = Math.PI * 2;
 
 interface Fly {
@@ -52,11 +67,13 @@ interface Fly {
   period: number;
   phase: number;
   flashLen: number;
-  /** Depth: 0 far .. 1 near. */
+  /** Depth: 0 far .. 1 near; changes over time (3D flight). */
   z: number;
-  near: boolean;
-  /** Sprite draw size in CSS px. */
-  size: number;
+  /** Depth the firefly is currently flying toward, and its depth velocity. */
+  zt: number;
+  zv: number;
+  /** Personal agility factor; the live agility also grows with nearness (parallax). */
+  mobR: number;
   /** Agility: spring stiffness and top speed scale (far = slow, like parallax). */
   mob: number;
   follow: boolean;
@@ -80,10 +97,26 @@ interface Fly {
   hist: Float32Array;
   /** How many hist samples are real (grows after a reset). */
   histLen: number;
+  /** Brightness drawn last frame (0..1), used for the reflected light. */
+  glow: number;
+}
+
+export interface FireflyLight {
+  x: number;
+  y: number;
+  /** 0 = no light reaching the point; about 1 = a few close, bright fireflies. */
+  strength: number;
 }
 
 export interface FireflyField {
   resize(w: number, h: number): void;
+  /**
+   * Surface the reflected light falls on: the background image and its stage box (viewport
+   * px). Call after resize and whenever the stage moves.
+   */
+  setSurface(img: HTMLImageElement, stage: { sx: number; sy: number; sw: number; sh: number }): void;
+  /** Combined firefly light reaching a viewport point (for lighting the 3D mage). */
+  lightAt(x: number, y: number, radius: number): FireflyLight;
   /** Advance the simulation; t and dt in seconds. */
   step(dt: number, t: number, pointer: PointerState, now: number): void;
   /** Place every firefly on its idle target with no motion (reduced motion). */
@@ -109,8 +142,8 @@ function makeSprite(px: number, core: number): HTMLCanvasElement {
   const grad = g.createRadialGradient(c, c, 0, c, c, c);
   grad.addColorStop(0, 'rgba(255, 247, 194, 1)'); // #FFF7C2
   grad.addColorStop(core, 'rgba(255, 247, 194, 1)');
-  grad.addColorStop(core + 0.1, 'rgba(233, 255, 112, 0.85)'); // #E9FF70
-  grad.addColorStop(core + 0.22, 'rgba(228, 240, 96, 0.25)');
+  grad.addColorStop(core + 0.1, 'rgba(233, 255, 112, 0.95)'); // #E9FF70
+  grad.addColorStop(core + 0.22, 'rgba(228, 240, 96, 0.4)');
   grad.addColorStop(0.5, 'rgba(225, 230, 90, 0)');
   grad.addColorStop(1, 'rgba(225, 230, 90, 0)');
   g.fillStyle = grad;
@@ -119,7 +152,7 @@ function makeSprite(px: number, core: number): HTMLCanvasElement {
 }
 
 /** Brightness floor between flashes: high enough that every firefly stays visible. */
-const GLOW_MIN = 0.48;
+const GLOW_MIN = 0.65;
 
 /** 0..1 brightness: a steady glow most of the time, a smooth half-second flash once a cycle. */
 function flash(f: Fly, t: number): number {
@@ -138,11 +171,32 @@ const TAIL_FULL_SPEED = 200;
  * Faint curved streak along the firefly's last few positions: tapers from the inner halo's
  * width to a point and fades from #FFF7C2 to #E9FF70 to nothing. Additive ('lighter').
  */
+/** Soft round light pool for the reflection canvas: white, tinted when drawn. */
+function makeLightSprite(): HTMLCanvasElement {
+  const s = document.createElement('canvas');
+  s.width = s.height = 64;
+  const g = s.getContext('2d');
+  if (!g) return s;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(233, 255, 140, 1)');
+  grad.addColorStop(0.25, 'rgba(225, 245, 120, 0.55)');
+  grad.addColorStop(0.6, 'rgba(215, 235, 110, 0.14)');
+  grad.addColorStop(1, 'rgba(210, 230, 100, 0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return s;
+}
+
+/** Sprite size in CSS px for a depth (visible glow is about half of it). */
+function sizeFor(z: number): number {
+  return 14 + 26 * Math.pow(z, 1.25);
+}
+
 function drawStreak(ctx: CanvasRenderingContext2D, f: Fly, size: number, speed: number, b: number) {
   const k = Math.min(1, (speed - TAIL_MIN_SPEED) / (TAIL_FULL_SPEED - TAIL_MIN_SPEED));
   const strength = k * k * (3 - 2 * k) * b * 0.55;
   if (strength < 0.02) return;
-  const half = size * (f.near ? 0.07 : 0.09);
+  const half = size * (f.z > 0.8 ? 0.07 : 0.09);
   const hs = f.hist;
   const n = Math.min(HIST, f.histLen);
   if (n < 3) return;
@@ -168,8 +222,15 @@ function drawStreak(ctx: CanvasRenderingContext2D, f: Fly, size: number, speed: 
   }
 }
 
-export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
+export function createFireflies(canvas: HTMLCanvasElement, lightCanvas?: HTMLCanvasElement): FireflyField {
   const ctx = canvas.getContext('2d');
+  const lctx = lightCanvas?.getContext('2d') ?? null;
+  const lightSprite = makeLightSprite();
+  /** Brightened, low-res copy of the background at viewport geometry (the lit surface). */
+  const albedo = document.createElement('canvas');
+  let albedoReady = false;
+  let surfaceImg: HTMLImageElement | null = null;
+  let surfaceStage: { sx: number; sy: number; sw: number; sh: number } | null = null;
   const far = makeSprite(48, 0.1);
   const near = makeSprite(64, 0.13);
   const flies: Fly[] = [];
@@ -181,19 +242,19 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
   const pathT: number[] = [];
 
   for (let i = 0; i < COUNT; i++) {
-    // Skewed toward far: about 13% end up near (z > 0.82).
+    // Skewed toward far; the depth then keeps changing as each firefly flies.
     const z = Math.pow(Math.random(), 1.4);
-    const isNear = z > 0.82;
     const follow = Math.random() < FOLLOW_SHARE;
+    const mobR = rand(0.8, 1.2);
     flies.push({
       x: 0, y: 0, vx: 0, vy: 0, hx: 0, hy: 0, ax: 0, ay: 0,
       f1: rand(0.04, 0.12), f2: rand(0.09, 0.22), p1: rand(0, TAU), p2: rand(0, TAU),
       period: rand(2.6, 6.2), phase: rand(0, 1), flashLen: rand(0.45, 0.9),
       z,
-      near: isNear,
-      // Visible glow is about half the sprite: far 7-12 px across, near 15-19 px.
-      size: isNear ? 30 + ((z - 0.82) / 0.18) * 8 : 15 + (z / 0.82) * 9,
-      mob: (0.55 + 0.75 * z) * rand(0.8, 1.2),
+      zt: z,
+      zv: 0,
+      mobR,
+      mob: (0.55 + 0.75 * z) * mobR,
       follow,
       streaky: follow && Math.random() < STREAK_SHARE,
       // Most aim close behind the cursor, a few far back: dense head, thin fanned tail.
@@ -206,10 +267,11 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       kx: 0, ky: 0, kox: 0, koy: 0, nextKick: rand(0, 2),
       hist: new Float32Array(HIST * 2),
       histLen: 0,
+      glow: GLOW_MIN,
     });
   }
-  // Draw far first so near bokeh lights sit on top.
-  const drawOrder = [...flies].sort((a, b) => a.z - b.z);
+  // Far first so nearer lights sit on top; re-sorted every frame as depths change.
+  const drawOrder = [...flies];
 
   function idleTarget(f: Fly, t: number): [number, number] {
     return [
@@ -252,6 +314,13 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
     canvas.width = Math.round(nw * dpr);
     canvas.height = Math.round(nh * dpr);
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (lightCanvas && lctx) {
+      lightCanvas.width = albedo.width = Math.max(1, Math.round(nw * LIGHT_SCALE));
+      lightCanvas.height = albedo.height = Math.max(1, Math.round(nh * LIGHT_SCALE));
+      lctx.setTransform(LIGHT_SCALE, 0, 0, LIGHT_SCALE, 0, 0);
+      albedoReady = false;
+      bakeAlbedo();
+    }
     pathX.length = pathY.length = pathT.length = 0;
 
     // Homes on a jittered grid over 30%..95% of the height, with rows packed toward the
@@ -283,6 +352,60 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
       }
       fillHist(f);
     });
+  }
+
+  /** Bake the lit surface: background at viewport geometry, darkest tones cut, then brightened. */
+  function bakeAlbedo() {
+    if (!lctx || !surfaceImg || !surfaceStage || !surfaceImg.complete || surfaceImg.naturalWidth === 0) return;
+    const g = albedo.getContext('2d', { willReadFrequently: true });
+    if (!g) return;
+    const st = surfaceStage;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, albedo.width, albedo.height);
+    g.drawImage(surfaceImg, st.sx * LIGHT_SCALE, st.sy * LIGHT_SCALE, st.sw * LIGHT_SCALE, st.sh * LIGHT_SCALE);
+    try {
+      const data = g.getImageData(0, 0, albedo.width, albedo.height);
+      const px = data.data;
+      const floor = ALBEDO_FLOOR * 255;
+      for (let i = 0; i < px.length; i += 4) {
+        px[i] = Math.min(255, Math.max(0, (px[i] ?? 0) - floor) * ALBEDO_GAIN);
+        px[i + 1] = Math.min(255, Math.max(0, (px[i + 1] ?? 0) - floor) * ALBEDO_GAIN);
+        px[i + 2] = Math.min(255, Math.max(0, (px[i + 2] ?? 0) - floor) * ALBEDO_GAIN);
+        px[i + 3] = 255;
+      }
+      g.putImageData(data, 0, 0);
+      albedoReady = true;
+    } catch (err) {
+      // A tainted canvas (cross-origin image) cannot be read: skip the reflection, keep the glow.
+      console.warn('[screen1] firefly reflection disabled:', err);
+      albedoReady = false;
+    }
+  }
+
+  function setSurface(img: HTMLImageElement, stage: { sx: number; sy: number; sw: number; sh: number }) {
+    surfaceImg = img;
+    surfaceStage = { ...stage };
+    bakeAlbedo();
+  }
+
+  function lightAt(x: number, y: number, radius: number): FireflyLight {
+    let sum = 0;
+    let lx = 0;
+    let ly = 0;
+    const r2 = radius * radius;
+    for (const f of flies) {
+      const dx = f.x - x;
+      const dy = f.y - y;
+      // Steep falloff: only fireflies within about one radius really count, so the resting
+      // field across the screen does not add up to daylight.
+      const q = 1 + (dx * dx + dy * dy) / r2;
+      const wgt = (f.glow * (0.4 + 0.6 * f.z)) / (q * q * q);
+      sum += wgt;
+      lx += f.x * wgt;
+      ly += f.y * wgt;
+    }
+    if (sum < 1e-4) return { x, y, strength: 0 };
+    return { x: lx / sum, y: ly / sum, strength: sum };
   }
 
   function step(dt: number, t: number, p: PointerState, now: number) {
@@ -317,7 +440,13 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
         const r = rand(0.3, 1);
         f.kx = Math.cos(a) * r;
         f.ky = Math.sin(a) * r;
+        // Now and then pick a new depth to fly toward (skewed far, so near ones stay rarer).
+        if (Math.random() < 0.45) f.zt = Math.max(0.02, Math.pow(Math.random(), 1.3));
       }
+      // Depth: a soft spring toward the target, so flying in or out takes a second or more.
+      f.zv += ((f.zt - f.z) * 1.1 - f.zv * 1.9) * dt;
+      f.z = Math.min(1, Math.max(0, f.z + f.zv * dt));
+      f.mob = (0.55 + 0.75 * f.z) * f.mobR;
       const ke = Math.min(1, dt * 1.6);
       f.kox += (f.kx - f.kox) * ke;
       f.koy += (f.ky - f.koy) * ke;
@@ -377,6 +506,7 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
     for (const f of flies) {
       [f.x, f.y] = idleTarget(f, t);
       f.vx = f.vy = 0;
+      f.zv = 0;
       f.engage = 0;
       f.kox = f.koy = 0;
       fillHist(f);
@@ -385,23 +515,48 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
 
   function draw(t: number) {
     if (!ctx) return;
+    drawOrder.sort((a, b) => a.z - b.z);
     ctx.clearRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (const f of drawOrder) {
       const fl = flash(f, t);
       const b = fl * (1 - FOLLOW_DIM * f.engage);
-      const s = f.size * (0.85 + 0.25 * fl);
+      f.glow = b;
+      const s = sizeFor(f.z) * (0.85 + 0.25 * fl);
       if (f.streaky) {
         const speed = Math.hypot(f.vx, f.vy);
         if (speed > TAIL_MIN_SPEED) drawStreak(ctx, f, s, speed, b);
       }
       // Far fireflies are a touch dimmer than near ones (depth cue).
-      ctx.globalAlpha = b * (0.75 + 0.25 * f.z);
-      ctx.drawImage(f.near ? near : far, f.x - s / 2, f.y - s / 2, s, s);
+      ctx.globalAlpha = Math.min(1, b * (0.8 + 0.25 * f.z));
+      ctx.drawImage(f.z > 0.8 ? near : far, f.x - s / 2, f.y - s / 2, s, s);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    drawLight();
+  }
+
+  /** Reflected light: light pools on black, multiplied by the lit surface; screen-blended in CSS. */
+  function drawLight() {
+    if (!lctx || !lightCanvas) return;
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.globalAlpha = 1;
+    lctx.fillStyle = '#000';
+    lctx.fillRect(0, 0, w, h);
+    if (!albedoReady) return;
+    lctx.globalCompositeOperation = 'lighter';
+    for (const f of flies) {
+      const r = LIGHT_R_FAR + (LIGHT_R_NEAR - LIGHT_R_FAR) * f.z;
+      lctx.globalAlpha = Math.min(1, f.glow * LIGHT_GAIN * (0.45 + 0.55 * f.z));
+      lctx.drawImage(lightSprite, f.x - r, f.y - r, r * 2, r * 2);
+    }
+    lctx.globalAlpha = 1;
+    lctx.globalCompositeOperation = 'multiply';
+    lctx.setTransform(1, 0, 0, 1, 0, 0);
+    lctx.drawImage(albedo, 0, 0);
+    lctx.setTransform(LIGHT_SCALE, 0, 0, LIGHT_SCALE, 0, 0);
+    lctx.globalCompositeOperation = 'source-over';
   }
 
   function dispose() {
@@ -409,10 +564,14 @@ export function createFireflies(canvas: HTMLCanvasElement): FireflyField {
     canvas.width = canvas.height = 0;
     far.width = far.height = 0;
     near.width = near.height = 0;
+    lightSprite.width = lightSprite.height = 0;
+    albedo.width = albedo.height = 0;
+    if (lightCanvas) lightCanvas.width = lightCanvas.height = 0;
+    surfaceImg = null;
     flies.length = 0;
     drawOrder.length = 0;
     pathX.length = pathY.length = pathT.length = 0;
   }
 
-  return { resize, step, settle, draw, dispose };
+  return { resize, setSurface, lightAt, step, settle, draw, dispose };
 }
