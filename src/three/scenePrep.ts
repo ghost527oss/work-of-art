@@ -1,0 +1,181 @@
+// @node: F1.7
+// Phase 4: staged preparation of the next screens' heavy parts (3D models, textures, images),
+// so a later screen opens without a long freeze and a 4 GB laptop never holds every screen's
+// parts at once.
+// Levels per part:
+//   1. fetched  - downloaded into the browser's HTTP cache (cheap: no decoded memory kept)
+//   2. decoded  - image -> ImageBitmap, model -> parsed glTF, held for the screen that uses it
+//   3. compiled - a model's shaders prepared ahead with renderer.compileAsync (needs WebGL)
+// Memory rule: only the NEXT screen is decoded and compiled; screens further away are at
+// most fetched (prefetchScreen). Screen 2 prepares Screen 3; Screen 3 will prepare Screen 4,
+// and so on (those screens add their parts to PREP_PARTS when they are built).
+// Never blocks: each part has PART_TIMEOUT_MS; a failure or timeout marks it skipped with a
+// reason and preparation goes on. Progress is reported as real counts only.
+// This file imports nothing from three.js at load time; loaders are imported only when a
+// model part exists.
+
+export type PrepScreen = 3 | 4 | 5;
+export type PrepKind = 'model' | 'image';
+
+export interface PrepPart {
+  id: string;
+  screen: PrepScreen;
+  kind: PrepKind;
+  url: string;
+  /** Plain words for the progress list, e.g. "Spider model". */
+  label: string;
+}
+
+export type PartStatus = 'pending' | 'active' | 'done' | 'skipped';
+
+export interface PartView {
+  id: string;
+  label: string;
+  status: PartStatus;
+  /** Why a part was skipped, in plain words. */
+  reason?: string;
+}
+
+export interface PrepView {
+  status: 'pending' | 'active' | 'done';
+  done: number;
+  total: number;
+  skipped: number;
+  parts: PartView[];
+}
+
+/**
+ * The parts each screen needs, in the order they are prepared. Screen 3 (Studio sandbox and
+ * Paint-style editor) has no heavy art yet, so the list is honestly empty for now.
+ */
+export const PREP_PARTS: readonly PrepPart[] = [];
+
+export const PART_TIMEOUT_MS = 10_000;
+
+type Decoded = { kind: 'image'; bitmap: ImageBitmap } | { kind: 'model'; gltf: unknown };
+
+const decoded = new Map<string, Decoded>();
+
+export function partsFor(screen: PrepScreen, list: readonly PrepPart[] = PREP_PARTS): PrepPart[] {
+  return list.filter((p) => p.screen === screen);
+}
+
+function viewOf(parts: readonly PrepPart[], status: Map<string, PartView>): PrepView {
+  const views = parts.map((p) => status.get(p.id) ?? { id: p.id, label: p.label, status: 'pending' as const });
+  const done = views.filter((v) => v.status === 'done' || v.status === 'skipped').length;
+  const skipped = views.filter((v) => v.status === 'skipped').length;
+  return { status: done === parts.length ? 'done' : done > 0 || views.some((v) => v.status === 'active') ? 'active' : 'pending', done, total: parts.length, skipped, parts: views };
+}
+
+/** Rejects after `ms` (or when `signal` aborts) unless `work` settles first. */
+function withTimeout<T>(work: (signal: AbortSignal) => Promise<T>, ms: number, outer?: AbortSignal): Promise<T> {
+  const ctl = new AbortController();
+  const onOuter = () => ctl.abort();
+  outer?.addEventListener('abort', onOuter, { once: true });
+  let timer = 0;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => {
+      ctl.abort();
+      reject(new Error(`took longer than ${Math.round(ms / 1000)} s`));
+    }, ms);
+  });
+  return Promise.race([work(ctl.signal), timeout]).finally(() => {
+    window.clearTimeout(timer);
+    outer?.removeEventListener('abort', onOuter);
+  });
+}
+
+async function fetchBytes(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const res = await fetch(url, { signal, cache: 'force-cache' });
+  if (!res.ok) throw new Error(`the server answered ${res.status}`);
+  return res.arrayBuffer();
+}
+
+async function decodePart(part: PrepPart, bytes: ArrayBuffer): Promise<Decoded> {
+  if (part.kind === 'image') {
+    const bitmap = await createImageBitmap(new Blob([bytes]));
+    return { kind: 'image', bitmap };
+  }
+  const [{ GLTFLoader }, { peekRenderer }, three] = await Promise.all([
+    import('three/examples/jsm/loaders/GLTFLoader.js'),
+    import('./sharedRenderer'),
+    import('three'),
+  ]);
+  const base = part.url.slice(0, part.url.lastIndexOf('/') + 1);
+  const gltf = await new GLTFLoader().parseAsync(bytes, base);
+  // Prepare the shaders now so the first frame on the next screen does not stall. Skipped
+  // quietly when no WebGL renderer exists (that screen shows its plain fallback anyway).
+  const renderer = peekRenderer();
+  if (renderer) {
+    const cam = new three.PerspectiveCamera();
+    await renderer.compileAsync(gltf.scene, cam);
+  }
+  return { kind: 'model', gltf };
+}
+
+function reasonOf(err: unknown): string {
+  if (err instanceof DOMException && err.name === 'AbortError') return 'stopped';
+  if (err instanceof Error && err.message) return err.message;
+  return 'it could not be loaded';
+}
+
+/**
+ * Fetch, decode and compile every part of `screen`, one at a time (so peak memory stays one
+ * part above what is kept). Resolves with the final view; never rejects.
+ */
+export async function prepareScreen(
+  screen: PrepScreen,
+  opts: { onUpdate?(view: PrepView): void; signal?: AbortSignal; list?: readonly PrepPart[]; timeoutMs?: number } = {},
+): Promise<PrepView> {
+  const parts = partsFor(screen, opts.list);
+  const status = new Map<string, PartView>();
+  const emit = () => opts.onUpdate?.(viewOf(parts, status));
+  emit();
+  for (const part of parts) {
+    if (opts.signal?.aborted) break;
+    if (decoded.has(part.url)) {
+      status.set(part.id, { id: part.id, label: part.label, status: 'done' });
+      emit();
+      continue;
+    }
+    status.set(part.id, { id: part.id, label: part.label, status: 'active' });
+    emit();
+    try {
+      const d = await withTimeout(async (signal) => decodePart(part, await fetchBytes(part.url, signal)), opts.timeoutMs ?? PART_TIMEOUT_MS, opts.signal);
+      decoded.set(part.url, d);
+      status.set(part.id, { id: part.id, label: part.label, status: 'done' });
+    } catch (err) {
+      status.set(part.id, { id: part.id, label: part.label, status: 'skipped', reason: reasonOf(err) });
+    }
+    emit();
+  }
+  return viewOf(parts, status);
+}
+
+/** Level 1 only: download a later screen's parts into the HTTP cache, nothing decoded. */
+export async function prefetchScreen(screen: PrepScreen, signal?: AbortSignal, list?: readonly PrepPart[]): Promise<void> {
+  for (const part of partsFor(screen, list)) {
+    if (signal?.aborted) return;
+    try {
+      await withTimeout((s) => fetchBytes(part.url, s), PART_TIMEOUT_MS, signal);
+    } catch {
+      // A later screen retries the part when it needs it.
+    }
+  }
+}
+
+/** Hand a decoded part to the screen that uses it (it then owns and disposes it). */
+export function takeDecoded(url: string): Decoded | undefined {
+  const d = decoded.get(url);
+  decoded.delete(url);
+  return d;
+}
+
+/** Free every decoded part of a screen that is no longer next (bitmaps are closed). */
+export function releaseScreen(screen: PrepScreen, list?: readonly PrepPart[]): void {
+  for (const part of partsFor(screen, list)) {
+    const d = decoded.get(part.url);
+    if (d?.kind === 'image') d.bitmap.close();
+    decoded.delete(part.url);
+  }
+}

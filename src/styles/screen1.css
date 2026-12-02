@@ -183,6 +183,13 @@
   outline-offset: 5px;
 }
 
+/* Holds the app's shared WebGL canvas while Screen 1 owns it; same box as the landing root. */
+.s1-mage-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .s1-mage {
   position: absolute;
   pointer-events: none;

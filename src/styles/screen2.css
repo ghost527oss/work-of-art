@@ -1,0 +1,331 @@
+/* @node: F1.7 */
+/* Phase 4 Screen 2: the loading street. Reuses Screen 1's tokens (:root in screen1.css), its
+   "#"-style circle button (.s1-menu-btn) and its wooden pop-up (.s1-pop). Everything here is
+   scoped under .s2. Motion: transform and opacity only; prefers-reduced-motion removes the
+   word's pulse and the pop-up's grow transition. */
+
+.s2 {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #060914;
+  color: var(--fg-cream);
+}
+
+/* Background box: cover-sized and bottom-anchored by JS; the follow-camera slides it. */
+.s2-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.s2-bg {
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+/* Soft ground shadow under the skeleton's feet, cast away from the street lamp. */
+.s2-shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 55%, rgba(0, 0, 0, 0) 100%);
+  will-change: transform, opacity;
+}
+
+/* Holds the app's shared WebGL canvas while Screen 2 owns it. */
+.s2-warrior-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.s2-warrior {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.s2-warrior[data-ready='true'] {
+  opacity: 1;
+}
+
+/* The single italic word at the top. */
+.s2-word {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  font-family: var(--font-book);
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(1.5rem, 3.2vw, 2.3rem);
+  letter-spacing: 0.04em;
+  color: var(--fg-cream);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  animation: s2-breathe 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes s2-breathe {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The "#" circle (top-left) and its red problem count. */
+.s2 .s2-hash {
+  z-index: 3;
+  overflow: visible;
+}
+
+.s2-hash__mark {
+  font-family: var(--font-carved);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.s2-badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #d9332a;
+  color: #fff;
+  font-family: var(--font-book);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- Progress pop-up: grows out of the "#" circle ---------- */
+
+.s2-pop {
+  position: fixed;
+  inset: 60px auto auto 14px;
+  margin: 0;
+  width: max(35vw, min(320px, 92vw));
+  height: min(80vh, calc(100vh - 74px));
+  max-height: none;
+  transform-origin: 18px -28px;
+  transform: scale(0.4);
+}
+
+@starting-style {
+  .s2-pop[open] {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.s2-pop[open] {
+  transform: none;
+}
+
+.s2-pop .s1-pop__body {
+  height: 100%;
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.s2-pop .screen.loading {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.s2-pop h1 {
+  margin: 0 2.6rem 0.9rem 0;
+  font-family: var(--font-carved);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--fg-gold);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+}
+
+.s2-pop h1 + p {
+  margin: -0.4rem 0 0.9rem;
+  font-size: 0.98rem;
+}
+
+.s2-pop .stages-heading {
+  margin: 1rem 0 0.4rem;
+  font-family: var(--font-carved);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-gold);
+}
+
+.s2-pop .stages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.s2-pop .stages li {
+  margin: 0;
+  padding: 0.38rem 0 0.38rem 1.1rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  position: relative;
+  line-height: 1.35;
+}
+
+/* A small status dot before each step. */
+.s2-pop .stages li::before {
+  content: '';
+  position: absolute;
+  left: 0.1rem;
+  top: 0.8rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: rgba(252, 229, 162, 0.35);
+}
+
+.s2-pop .stages li[data-status='active']::before {
+  background: var(--fg-gold);
+  box-shadow: 0 0 6px var(--fg-gold);
+}
+
+.s2-pop .stages li[data-status='done']::before {
+  background: #9fd36a;
+}
+
+.s2-pop .stages li[data-status='failed'],
+.s2-pop .stages li.problem {
+  color: var(--fg-error);
+}
+
+.s2-pop .stages li[data-status='failed']::before,
+.s2-pop .stages li.problem::before {
+  background: #ff5a4a;
+  box-shadow: 0 0 6px rgba(255, 90, 74, 0.8);
+}
+
+.s2-pop .stages strong {
+  font-family: var(--font-carved);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+
+.s2-pop .notices {
+  margin: 0.8rem 0 0;
+  padding: 0.6rem 0.8rem 0.6rem 1.6rem;
+  border: 1px solid var(--ui-carve);
+  border-radius: 6px;
+  background: var(--bg-field);
+  font-size: 0.95rem;
+}
+
+.s2-pop .error-panel {
+  margin-top: 1rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid rgba(255, 90, 74, 0.75);
+  border-radius: 6px;
+  background: rgba(70, 12, 8, 0.55);
+}
+
+.s2-pop .error-panel h2 {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-carved);
+  font-size: 1rem;
+  color: var(--fg-error);
+}
+
+.s2-pop .error-panel strong {
+  color: var(--fg-error);
+}
+
+.s2-pop p button + button,
+.s2-pop p button {
+  margin: 0.25rem 0.4rem 0.25rem 0;
+}
+
+/* ---------- End of the screen: fade to black, then the Studio fades in ---------- */
+
+.s2-dark {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.s2--dark .s2-dark {
+  opacity: 1;
+}
+
+.s2-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  pointer-events: none;
+  animation: s2-reveal 0.34s ease forwards;
+}
+
+@keyframes s2-reveal {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .s2-pop {
+    inset: 56px auto auto 10px;
+    width: 92vw;
+    height: min(80vh, calc(100vh - 66px));
+  }
+  .s2 .s2-hash {
+    top: 10px;
+    left: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s2-word {
+    animation: none;
+    opacity: 1;
+  }
+  .s2-pop,
+  .s2-pop[open],
+  .s2-warrior,
+  .s2-dark {
+    transition: none;
+  }
+  .s2-pop[open] {
+    transform: none;
+  }
+  .s2-reveal {
+    animation: none;
+    opacity: 0;
+  }
+}

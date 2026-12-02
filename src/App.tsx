@@ -12,7 +12,10 @@
 // @node: F14.12 (calls useCrewRun and useRunResume once; registers the controller with the harness)
 // Switches between the Start, Loading, and Studio screens from the store's experience
 // stage. One ingestion hook instance and one assistant hook instance serve every screen.
-import { LoadingScene } from './components/LoadingScene';
+// Phase 4 Screen 2: the loading street stays up after the store moves to the Studio, until
+// the warrior's leap ends in black; then the Studio mounts under a short fade from black.
+// The store and its stage rules are unchanged.
+import { LoadingStreet } from './components/screen2/LoadingStreet';
 import { StartScreen } from './components/StartScreen';
 import { StudioLayout } from './components/StudioLayout';
 import { useIngestion } from './hooks/useIngestion';
@@ -26,7 +29,7 @@ import { useScan } from './hooks/useScan';
 import { usePreview } from './hooks/usePreview';
 import { useEditPad } from './hooks/useEditPad';
 import { useExports, useJournal } from './hooks/useJournal';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionRestore, useSessionView } from './hooks/useSessionRestore';
 import { describeSavedData } from './store/sessionRecord';
 import { browserStorage } from './store/layoutStorage';
@@ -63,22 +66,41 @@ export function App() {
   useLayoutPersistence();
   useShellReset();
 
+  // Screen 2 hand-off: 'street' while the loading street is up (also after the store reaches
+  // the Studio, until the leap ends), 'reveal' while the Studio fades in from black.
+  const [street, setStreet] = useState<'off' | 'street' | 'reveal'>('off');
+  useEffect(() => {
+    if (experience === 'loading') setStreet('street');
+    else if (experience === 'start') setStreet('off');
+  }, [experience]);
+  useEffect(() => {
+    if (street !== 'reveal') return;
+    const t = window.setTimeout(() => setStreet('off'), 360);
+    return () => window.clearTimeout(t);
+  }, [street]);
+
   // The Loading screen is in restore mode while the restore load runs, and in its failure panel.
   const restoring = sessionView.status === 'pending' || (sessionView.status === 'failed' && sessionView.pendingRunId === ingestionRunId);
 
+  const showStreet = experience === 'loading' || (experience === 'studio' && street === 'street');
+  if (showStreet) {
+    return (
+      <LoadingStreet
+        finished={experience === 'studio'}
+        onDark={() => setStreet('reveal')}
+        onCancel={ingestion.cancel}
+        onRetry={restoring ? session.retry : ingestion.retry}
+        onSample={ingestion.startSample}
+        onBack={session.backToStart}
+        restore={restoring && sessionView.record ? { record: sessionView.record, onReset: session.resetSession } : undefined}
+      />
+    );
+  }
+
   switch (experience) {
-    case 'loading':
-      return (
-        <LoadingScene
-          onCancel={ingestion.cancel}
-          onRetry={restoring ? session.retry : ingestion.retry}
-          onSample={ingestion.startSample}
-          onBack={session.backToStart}
-          restore={restoring && sessionView.record ? { record: sessionView.record, onReset: session.resetSession } : undefined}
-        />
-      );
     case 'studio':
       return (
+        <>
         <StudioLayout
           onLoadFolders={ingestion.loadFolders}
           onCancel={ingestion.cancel}
@@ -95,6 +117,8 @@ export function App() {
           session={studioSession}
           crew={crew}
         />
+        {street === 'reveal' && <div className="s2-reveal" aria-hidden="true" />}
+        </>
       );
     default:
       return (
