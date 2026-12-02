@@ -9,7 +9,8 @@
 // (scenePrep). It grows from the "#" button and opens by itself when loading fails.
 // The warrior reacts only to real state: walking in, looking at the houses while work runs,
 // flinching and throwing on failure, and when every step is done (repo loaded and scenes
-// prepared) he faces the viewer and leaps at the camera; the screen then fades to black
+// prepared) and he has stood in the middle for at least MIN_STAND_MS, he faces the viewer
+// and leaps at the camera (without motion or 3D, the fade waits MIN_STAND_MS from the start); the screen then fades to black
 // and the app shows Screen 3. Never blocks: without WebGL, or if the warrior cannot load,
 // the screen fades on as soon as the work is done; a safety timer ends a stuck leap.
 // One requestAnimationFrame loop drives everything (paused while the tab is hidden). With
@@ -27,8 +28,12 @@ const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const DARK_MS = 420;
 /** After all work is done, wait at most this long for the warrior to finish loading. */
 const WAIT_FOR_WARRIOR_MS = 3000;
-/** After all work is done, go dark after this long whatever happens (stuck leap). */
+/** He stands on the street at least this long before the leap (or the fade, without motion). */
+const MIN_STAND_MS = 5000;
+/** After the leap is allowed, go dark after this long whatever happens (stuck leap). */
 const FINISH_SAFETY_MS = 9000;
+/** After all work is done, go dark after this long whatever happens (he never arrived). */
+const STUCK_MS = 20000;
 
 const EMPTY_PREP: PrepView = { status: 'pending', done: 0, total: 0, skipped: 0, parts: [] };
 
@@ -107,6 +112,9 @@ export function LoadingStreet({ finished, onDark, ...loading }: LoadingStreetPro
     let poll = 0;
     let last = 0;
     let readyAt = 0;
+    const shownAt = performance.now();
+    let standSince = 0; // when he reached the middle of the street (0 = not yet)
+    let leapAt = 0; // when the leap was allowed (0 = not yet)
     let dark = false;
     let darkTimer = 0;
     let disposed = false;
@@ -157,6 +165,12 @@ export function LoadingStreet({ finished, onDark, ...loading }: LoadingStreetPro
       return live.current.finished && live.current.scenesDone && !live.current.failed;
     }
 
+    /** True once he has stood still long enough (without motion or 3D, counted from the start). */
+    function stoodLongEnough(now: number): boolean {
+      const since = reduced || warriorState === 'none' || (!warrior && warriorState === 'loading') ? shownAt : standSince;
+      return since > 0 && now - since >= MIN_STAND_MS;
+    }
+
     function checkFinish(now: number) {
       if (!allDone()) {
         readyAt = 0;
@@ -164,10 +178,13 @@ export function LoadingStreet({ finished, onDark, ...loading }: LoadingStreetPro
       }
       if (!readyAt) readyAt = now;
       const waited = now - readyAt;
-      if (reduced || warriorState === 'none') goDark();
-      else if (!warrior && waited > WAIT_FOR_WARRIOR_MS) goDark();
-      else if (info?.leapDone) goDark();
-      else if (waited > FINISH_SAFETY_MS) goDark();
+      if (reduced || warriorState === 'none') {
+        if (stoodLongEnough(now)) goDark();
+      } else if (!warrior && waited > WAIT_FOR_WARRIOR_MS) {
+        if (stoodLongEnough(now)) goDark();
+      } else if (info?.leapDone) goDark();
+      else if (leapAt && now - leapAt > FINISH_SAFETY_MS) goDark();
+      else if (waited > STUCK_MS) goDark();
     }
 
     function tick(ts: number) {
@@ -182,7 +199,11 @@ export function LoadingStreet({ finished, onDark, ...loading }: LoadingStreetPro
       placeStage();
       if (warrior) {
         warrior.setMood(live.current.failed ? 'failed' : 'loading');
-        if (allDone()) warrior.leap();
+        if (!standSince && info?.arrived) standSince = ts;
+        if (allDone() && stoodLongEnough(ts)) {
+          if (!leapAt) leapAt = ts;
+          warrior.leap();
+        }
         info = warrior.frame(dt, cam);
         placeShadow(info);
       }
