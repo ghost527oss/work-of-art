@@ -8,6 +8,7 @@
 // @node: F14.9 (publishes recipeInfo for the crew run's recipe stage; cleared on unmount with the others)
 // @node: F16.5 (the `stage` variant for Screen 3: only the live app, its controls published for the pop-ups)
 // @node: F16.6 (Compare: the earlier version beside or instead of the current one, stage only)
+// @node: F16.16 (double-buffered stage: a change loads in a hidden frame and swaps in when ready, so nothing flashes)
 // The Sandbox panel: the locked preview iframe and its controls. The iframe is built from `srcdoc` only.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { applyCorrections } from '../engine/understandingView';
@@ -223,11 +224,73 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
   }, [stage, choices.join('|'), pages, entryPage, comps, chosenComp, report, canMeasure, noMeasureText]);
   useEffect(() => () => { if (stage) sandboxControls.setState(null); }, [stage]);
 
+  // F16.16: on the stage (look-only), each new build loads into a hidden second frame. When it has loaded, the
+  // two swap in one step and the old one is removed, so the visible preview never blanks, flashes, or jumps.
+  const buffered = stage && !pv.scripts;
+  const builtHtml = build && build.ok ? build.html : undefined;
+  const frameKey = `${pv.mode}-${contentKey}-${pv.component ?? ''}-${nonce}-${reloadN}`;
+  const [slots, setSlots] = useState<{ active: 'a' | 'b'; a?: { html: string; key: string }; b?: { html: string; key: string } }>(() => ({ active: 'a', ...(builtHtml !== undefined ? { a: { html: builtHtml, key: frameKey } } : {}) }));
+  useEffect(() => {
+    if (!buffered || builtHtml === undefined) return;
+    setSlots((sl) => {
+      const cur = sl[sl.active];
+      if (!cur) return { ...sl, [sl.active]: { html: builtHtml, key: frameKey } };
+      if (cur.key === frameKey) return sl;
+      const other = sl.active === 'a' ? 'b' : 'a';
+      if (sl[other]?.key === frameKey) return sl;
+      return { ...sl, [other]: { html: builtHtml, key: frameKey } };
+    });
+  }, [buffered, builtHtml, frameKey]);
+
   if (!snapshot) return null;
   const noMeasure = pv.scripts ? 'Not available while scripts run.' : pv.mode !== 'static' ? 'Only static pages can be measured.' : pv.status !== 'ready' ? 'Wait for the preview to load.' : null;
   const files = analysis ? applyCorrections(analysis, corrections) : [];
+  const frameReady = (el: HTMLIFrameElement | null) => {
+    // In look-only mode only the built document counts (an empty first page can fire load too).
+    const d = el?.contentDocument;
+    if (!pv.scripts && (!d || d.URL !== 'about:srcdoc')) return false;
+    frame.current = el;
+    previewHandle.frame = el;
+    if (!pv.scripts && previewHandle.pendingScroll && d?.defaultView) { setScroll(d.defaultView, previewHandle.pendingScroll); previewHandle.pendingScroll = null; }
+    previewInfoStore.update((i) => ({ ...i, ready: true, buildId: i.buildId + 1 }));
+    loads.current += 1;
+    preview.onFrameLoad(loads.current);
+    return true;
+  };
+  const slotFrame = (id: 'a' | 'b') => {
+    const sl = slots[id];
+    if (!sl) return null;
+    const active = slots.active === id;
+    return (
+      <iframe
+        key={id}
+        ref={(el) => { if (active) { frame.current = el; if (el) previewHandle.frame = el; } }}
+        className={active ? 's3-frame is-front' : 's3-frame is-back'}
+        title={IFRAME_ATTRS.title}
+        sandbox={sandboxFlags(false)}
+        srcDoc={sl.html}
+        referrerPolicy={IFRAME_ATTRS.referrerPolicy}
+        allow={IFRAME_ATTRS.allow}
+        {...({ csp: cspFor(false) } as object)}
+        {...(active ? {} : { 'aria-hidden': true, tabIndex: -1 })}
+        style={{ width: pv.width === 0 ? '100%' : `${pv.width}px` }}
+        onLoad={(e) => {
+          const el = e.currentTarget;
+          if (active) { frameReady(el); return; }
+          // The hidden frame finished: keep the reader's place, then swap and drop the old frame.
+          const d = el.contentDocument;
+          if (!d || d.URL !== 'about:srcdoc') return;
+          const old = previewHandle.frame?.contentWindow;
+          if (!previewHandle.pendingScroll && old) { try { previewHandle.pendingScroll = { x: old.scrollX, y: old.scrollY }; } catch { /* gone */ } }
+          setSlots((cur) => (cur[id]?.key === sl.key ? { active: id, [id]: sl } as typeof cur : cur));
+          frameReady(el);
+        }}
+      />
+    );
+  };
   const frameBox = (pv.mode !== 'source' && build && build.ok) ? (
     <div className="preview-frame-box" style={{ position: 'relative' }}>
+      {buffered ? <>{slotFrame('a')}{slotFrame('b')}</> : (
       <iframe
         key={`${pv.mode}-${pv.scripts}-${contentKey}-${pv.component ?? ''}-${nonce}-${reloadN}`}
         ref={(el) => { frame.current = el; if (el) previewHandle.frame = el; }}
@@ -248,7 +311,7 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
           loads.current += 1;
           preview.onFrameLoad(loads.current);
         }}
-      />
+      />)}
       {pad && editOpen && <EditOverlay selection={edit.selection} tool={edit.tool} enabled={!pv.scripts && pv.status === 'ready'} pad={pad} />}
     </div>
   ) : null;

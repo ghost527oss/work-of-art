@@ -1465,3 +1465,11 @@ Known limits (Unverified or not done): text buttons *inside* panel content (AI C
 - Files: `src/components/screen3/{EditWorkspace,workspaceTools}.tsx/ts`, `src/edit/{canvasMath,sourceWrite,exportBoard}.ts`, `src/edit/styleModel.ts`, `src/edit/previewEditDom.ts`, `src/hooks/useEditPad.ts` (`writeFile`), `src/components/screen3/icons.tsx`, `src/components/StudioLayout.tsx`, `tests/editWorkspace.test.tsx`, `tests/styleModel.test.ts`, `tests/recipes.test.ts`
 - Depends on: F8, F16.5, F16.7, F16.8
 - verify: `npx vitest run tests/editWorkspace.test.tsx tests/styleModel.test.ts tests/recipes.test.ts && npm run typecheck`
+
+### F16.16 — Smooth editing, shapes that keep their border and text, draggable divider, charcoal theme
+- Inputs: the Edit workspace, the Sandbox stage, the shape model
+- Outputs: canvas drags at one update per animation frame with a single source write on release; a double-buffered stage (each rebuild loads hidden and swaps in when ready, so the preview never flashes); shapes drawn as an app-made SVG fill with an outline that follows the shape (no clip-path), grown and padded so text always fits; a full-length draggable divider that folds either side away at the edges; charcoal backgrounds; readable text added when a background turns dark or light; the ground layer over the Sandbox
+- Invariants: shape pictures are decoded and matched against a strict pattern before they are written or read back; drags write once; the ground and skeleton never take a click
+- Files: `src/edit/shapeModel.ts`, `src/edit/styleModel.ts`, `src/edit/inlineStyle.ts`, `src/components/SandboxPanel.tsx`, `src/components/screen3/{EditWorkspace,SplitDivider}.tsx`, `src/store/screen3Ui.ts`, `src/components/StudioLayout.tsx`, `src/styles/screen3.css`, `tests/shapeModel.test.ts`, `tests/editDock.test.tsx`, `tests/screen3Polish.test.tsx`
+- Depends on: F16.15
+- verify: `npx vitest run tests/shapeModel.test.ts tests/editDock.test.tsx tests/screen3Polish.test.tsx && npm run typecheck`

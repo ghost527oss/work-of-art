@@ -50,7 +50,8 @@ import { SandboxEmpty } from './screen3/SandboxEmpty';
 import { SavePanel } from './screen3/SavePanel';
 import { downloadRepoZip, saveNowInBrowser } from './screen3/saveActions';
 import { useScreen3Ui } from './screen3/CompareView';
-import { closePopup, openPopup } from '../store/screen3Ui';
+import { closePopup, openPopup, setSplit } from '../store/screen3Ui';
+import { SplitDivider } from './screen3/SplitDivider';
 import { LazyPart } from './screen3/LazyPart';
 import { releasePictures } from '../three/scenePrep';
 
@@ -223,10 +224,13 @@ type Screen3Props = StudioLayoutProps & {
 function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, preview, editPad, journal, session, snapshot, work, log, layout }: Screen3Props) {
   const root = useRef<HTMLElement | null>(null);
   const ui = useScreen3Ui();
+  const body = useRef<HTMLDivElement | null>(null);
   useScreenLock();
   useEffect(() => { releasePictures(3); }, []);
   const open = layout.openPanel;
   const covered = open !== null && !layout.collapsed;
+  // The Sandbox's share of the frame: dragged by the divider, else from the panel's Wide / Narrow setting.
+  const split = ui.split ?? (layout.width === 'wide' ? 0.42 : 0.6);
   const shellClass = ['s3-shell', covered ? 's3-panel-open' : '', covered && layout.width === 'wide' ? 's3-wide' : '', layout.collapsed && open ? 's3-panel-folded' : ''].filter(Boolean).join(' ');
   return (
     <main ref={root} className={shellClass}>
@@ -236,19 +240,18 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
         onProject={() => layoutStore.update((s) => togglePanel(s, 'project'))}
         onStarted={() => layoutStore.update((s) => openPanelById(s, 'ai'))}
       />
-      <div className="s3-body">
+      <div ref={body} className={covered ? `s3-body has-split${split <= 0 ? ' fold-left' : split >= 1 ? ' fold-right' : ''}` : 's3-body'} style={covered ? ({ '--s3-left': String(split) } as React.CSSProperties) : undefined}>
         <div className="s3-stage-wrap">
           {preview ? <SandboxPanel preview={preview} pad={editPad} variant="stage" /> : <section className="sandbox s3-stage" aria-label="Sandbox"><SandboxEmpty /></section>}
         </div>
         {covered && (
-          <div className="s3-divider">
-            <IconButton
-              icon="arrows" size="sm" className="s3-divider-handle"
-              label={layout.width === 'narrow' ? 'Wide' : 'Narrow'}
-              hint={layout.width === 'narrow' ? 'Make the panel wider' : 'Make the panel narrower'}
-              onClick={() => layoutStore.update(toggleWidth)}
-            />
-          </div>
+          <SplitDivider
+            frame={() => body.current}
+            split={split}
+            label={layout.width === 'narrow' ? 'Wide' : 'Narrow'}
+            hint="Drag to resize. Drag to an edge to fold a side away"
+            onClick={() => { setSplit(null); layoutStore.update(toggleWidth); }}
+          />
         )}
         <PanelFrame
           title={PANEL_TITLES[open ?? 'ai']}
@@ -257,7 +260,7 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
           width={layout.width}
           tabs={<PanelTabs open={open} />}
           onToggleCollapsed={() => layoutStore.update((s) => setCollapsed(s, !s.collapsed))}
-          onToggleWidth={() => layoutStore.update(toggleWidth)}
+          onToggleWidth={() => { setSplit(null); layoutStore.update(toggleWidth); }}
           onClose={() => {
             const id = open;
             layoutStore.update(closePanel);

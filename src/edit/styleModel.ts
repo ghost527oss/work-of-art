@@ -110,7 +110,7 @@ export const PROP_ORDER: readonly string[] = [
 
 /** Fixed-word values for the canvas properties that take words. */
 export const WORD_VALUES: Readonly<Record<string, readonly string[]>> = {
-  display: ['inline-block', 'flex', 'grid'],
+  display: ['inline-block', 'inline-flex', 'flex', 'grid'],
   position: ['relative'],
   visibility: ['visible', 'hidden'],
   'outline-style': ['none', 'solid', 'dashed', 'dotted'],
@@ -120,10 +120,21 @@ export const WORD_VALUES: Readonly<Record<string, readonly string[]>> = {
   'align-items': ['flex-start', 'center', 'flex-end', 'stretch'],
   'text-align': ['left', 'center', 'right'],
   'font-weight': ['400', '700'],
-  'background-size': ['auto', 'cover', 'contain'],
+  'background-size': ['auto', 'cover', 'contain', '100% 100%'],
   'background-position': ['center'],
   'background-repeat': ['no-repeat', 'repeat'],
 };
+
+/**
+ * @node: F16.16 A shape picture made by the shape model: an encoded SVG with one polygon or ellipse, hex colours and
+ * numbers only. Decoded and matched against a strict pattern, so nothing else (no script, no link) can get in.
+ */
+const SHAPE_SVG = /^<svg xmlns='http:\/\/www\.w3\.org\/2000\/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><(polygon points='[\d., ]{1,800}'|ellipse cx='50' cy='50' rx='[\d.]{1,5}' ry='[\d.]{1,5}') fill='#[0-9a-f]{6}' stroke='#[0-9a-f]{6}' stroke-width='3' vector-effect='non-scaling-stroke' stroke-linejoin='round'\/><\/svg>$/;
+export function isShapePicture(value: string): boolean {
+  const m = /^url\(data:image\/svg\+xml,([A-Za-z0-9%._-]{1,3000})\)$/.exec(value);
+  if (!m) return false;
+  try { return SHAPE_SVG.test(decodeURIComponent(m[1]!)); } catch { return false; }
+}
 
 /** A picture in the repository, by relative path only (no scheme, no `..`, no spaces or quotes). */
 export const PICTURE_URL = /^url\((?!\/\/)(?![a-z]+:)(?!.*\.\.)[A-Za-z0-9_./-]{1,200}\.(png|jpe?g|gif|webp|svg)\)$/i;
@@ -173,7 +184,7 @@ export function isSafeDeclaration(d: StyleDeclaration): boolean {
   // 3B-1 (recipes): `display` is allowed with one value only.
   if (WORD_VALUES[d.prop]) return WORD_VALUES[d.prop]!.includes(d.value);
   if (CANVAS_RULES[d.prop]) return CANVAS_RULES[d.prop]!(d.value);
-  if (d.prop === 'background-image' && d.value.startsWith('url(')) return PICTURE_URL.test(d.value);
+  if (d.prop === 'background-image' && d.value.startsWith('url(')) return PICTURE_URL.test(d.value) || isShapePicture(d.value);
   if (d.prop === 'clip-path') return isSafeClipPath(d.value);
   if (d.prop === 'font-family') return d.value.length <= 90 && (FAMILY_VALUE.test(d.value) || (GENERIC_FAMILIES as readonly string[]).includes(d.value));
   return PROP_ORDER.includes(d.prop) && /^[#a-z0-9 .,%()-]+$/i.test(d.value) && !/url\(|expression\(/i.test(d.value) && d.value.length <= 120;

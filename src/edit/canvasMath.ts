@@ -2,7 +2,7 @@
 // The Edit canvas's arithmetic, as pure functions: fitting the page board into the canvas, snapping, reading and
 // writing move / rotate / flip, align and distribute, crop, layers order, auto layout and constraints, and colour
 // reading for the eyedropper. Every output is a list of validated style declarations (no AI, no page access).
-import { isSafeDeclaration, type StyleDeclaration } from './styleModel';
+import { isSafeDeclaration, isShapePicture, type StyleDeclaration } from './styleModel';
 
 export interface Rect { id: number; left: number; top: number; width: number; height: number; parentId?: number }
 
@@ -163,7 +163,7 @@ export function toHex(css: string | null | undefined): string | null {
 }
 
 /** The style a canvas object copies from the page element (only harmless visual properties; no url()). */
-export const MIRROR_PROPS = ['background-color', 'color', 'border-top-width', 'border-top-style', 'border-top-color', 'border-radius', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-align', 'opacity', 'box-shadow', 'clip-path', 'visibility'] as const;
+export const MIRROR_PROPS = ['background-color', 'color', 'border-top-width', 'border-top-style', 'border-top-color', 'border-radius', 'padding-top', 'padding-left', 'display', 'align-items', 'justify-content', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-align', 'opacity', 'box-shadow', 'clip-path', 'visibility'] as const;
 export function mirrorStyle(read: (prop: string) => string, scale: number): Record<string, string> {
   const out: Record<string, string> = {};
   for (const p of MIRROR_PROPS) {
@@ -176,6 +176,9 @@ export function mirrorStyle(read: (prop: string) => string, scale: number): Reco
   }
   const bg = read('background-image');
   if (bg && /^(linear|radial)-gradient\(/.test(bg) && !/url\(/i.test(bg) && bg.length < 400) out['background-image'] = bg;
+  // The app's own shape picture (decoded and checked against the strict pattern) is shown on the canvas too.
+  const pic = bg ? bg.replace(/^url\("(.*)"\)$/, 'url($1)') : '';
+  if (pic && isShapePicture(pic)) { out['background-image'] = pic; out['background-size'] = '100% 100%'; out['background-repeat'] = 'no-repeat'; }
   return out;
 }
 

@@ -1,9 +1,9 @@
 // @node: F8.1
 // Reads, merges, and writes a style attribute. Refuses ("too complex") anything it cannot rewrite safely.
-import { PROP_ORDER, type StyleDeclaration } from './styleModel';
+import { isShapePicture, PICTURE_URL, PROP_ORDER, type StyleDeclaration } from './styleModel';
 
 export function parseInlineStyle(text: string): StyleDeclaration[] | null {
-  if (/url\(|\{\{/i.test(text)) return null;
+  if (/\{\{/.test(text)) return null;
   const parts: string[] = [];
   let depth = 0;
   let quote: string | null = null;
@@ -27,6 +27,8 @@ export function parseInlineStyle(text: string): StyleDeclaration[] | null {
     const prop = p.slice(0, i).trim().toLowerCase();
     const value = p.slice(i + 1).trim();
     if (prop === '' || /[^a-z0-9-]/.test(prop)) return null;
+    // @node: F16.16 A url() is kept only when it is the app's own shape picture or a plain repository picture.
+    if (/url\(/i.test(value) && !(prop === 'background-image' && (isShapePicture(value) || PICTURE_URL.test(value)))) return null;
     out.push({ prop, value });
   }
   return out;

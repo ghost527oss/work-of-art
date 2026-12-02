@@ -68,15 +68,15 @@ describe('Shape menu and the source rewrite', () => {
   });
   it('a shape replaces the old one in the element style by fixed rules (the same writer every edit uses)', () => {
     const existing = parseInlineStyle('color: #112233; border-radius: 4px')!;
-    const hex = shapeDecls('hexagon');
+    const hex = shapeDecls('hexagon', { width: 100, height: 40 });
     for (const d of hex) expect(isSafeDeclaration(d)).toBe(true);
     const merged = serializeStyle(mergeStyle(existing, hex));
-    expect(merged).toContain('clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)');
-    expect(merged).toContain('border-radius: 0px');
+    expect(merged).toContain('background-image: url(data:image/svg+xml,');
+    expect(merged).toContain('clip-path: none');
     expect(merged).not.toContain('4px');
     const back = serializeStyle(mergeStyle(parseInlineStyle(merged)!, shapeDecls('pill')));
     expect(back).toContain('border-radius: 999px');
-    expect(back).toContain('clip-path: none');
+    expect(back).toContain('background-image: none');
     expect(parseInlineStyle(back)).not.toBeNull();
   });
   it('no AI is reached from the edit dock, the shape model, or the overlay', () => {

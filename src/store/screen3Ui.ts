@@ -16,9 +16,22 @@ export interface Screen3Ui {
   base: CompareBase;
   /** In switch mode: which version is in view. */
   showing: 'before' | 'after';
+  /** @node: F16.16 Share of the frame the Sandbox takes beside an open panel (0 = Sandbox folded away, 1 = panel folded away). */
+  split: number | null;
 }
 
-export const INITIAL_SCREEN3_UI: Screen3Ui = { popup: null, compare: 'off', base: 'original', showing: 'after' };
+export const INITIAL_SCREEN3_UI: Screen3Ui = { popup: null, compare: 'off', base: 'original', showing: 'after', split: null };
+
+/** Below this share a side folds away when the divider is let go. */
+export const FOLD_AT = 0.07;
+/** Where the divider lands when let go at `ratio` (folds near the edges, else stays). Pure. */
+export function settleSplit(ratio: number): number {
+  const r = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0.5));
+  if (r < FOLD_AT) return 0;
+  if (r > 1 - FOLD_AT) return 1;
+  return Math.round(r * 1000) / 1000;
+}
+export const setSplit = (v: number | null) => screen3Ui.update((s) => (s.split === v ? s : { ...s, split: v }));
 
 export const screen3Ui: Store<Screen3Ui> = createStore<Screen3Ui>(INITIAL_SCREEN3_UI);
 

@@ -5,12 +5,13 @@
 // rotated, styled and reshaped; drawings, shapes, text, frames and pictures can be added; the screen background can
 // be changed. Every change is written into the practice copy of the real source file by the app's own code engine
 // (style rules in styleModel/canvasMath, markup in sourceWrite) — never by AI — and the Sandbox rebuilds at once.
+// @node: F16.16 (60 fps dragging with one write on release; readable text on dark backgrounds; clear canvas text)
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { alignOffsets, autoLayoutDecls, blurDecls, constraintDecls, cropDecls, distributeOffsets, fitScale, flipDecls, layerDecls, mirrorStyle, moveDecls, opacityDecls, parseRotate, parseScale, parseTranslate, relativePath, rotateDecls, sizeDecls, toHex, zoomStep, type AlignMode, type AutoLayout, type Constraint, type Rect } from '../../edit/canvasMath';
 import { boardSvg, canvasBytes, jpegPdf, svgToCanvas, type Board } from '../../edit/exportBoard';
 import { previewHandle, previewInfoStore } from '../../edit/previewHandle';
 import { contentSize, readMirror, readPageBackground, readRects } from '../../edit/previewEditDom';
-import { loopSelect, type Pt } from '../../edit/shapeModel';
+import { contrast, loopSelect, readableOn, type Pt } from '../../edit/shapeModel';
 import { bodyBackground, drawingMarkup, duplicateElement, frameMarkup, imageMarkup, insertBeforeBodyEnd, removeDrawing, removeElement, rewriteBodyStyle, shapeMarkup, textMarkup, type ShapeKind, type Stroke } from '../../edit/sourceWrite';
 import * as S from '../../edit/styleModel';
 import type { StyleDeclaration } from '../../edit/styleModel';
@@ -37,7 +38,7 @@ const SWATCHES = ['#000000', '#ffffff', '#7f7f7f', '#c3c3c3', '#880015', '#ed1c2
 const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
 interface Obj { id: number; key: string; rect: Rect; style: Record<string, string>; text?: string; leaf: boolean; translate: string; rotate: string; scale: string; z: number; draw: boolean }
-interface BoardData { w: number; h: number; scrollX: number; scrollY: number; bg: string; bgImage: string; objects: Obj[] }
+interface BoardData { w: number; h: number; scrollX: number; scrollY: number; bg: string; bgImage: string; text: string; objects: Obj[] }
 
 let seq = 0;
 const newDrawId = () => `pb${Date.now().toString(36)}${(seq++).toString(36)}`.slice(0, 20).toLowerCase();
@@ -63,7 +64,7 @@ function readBoard(elements: ReturnType<typeof previewInfoStore.getState>['eleme
     objects.push({ id: r.id, key: e.key!, rect: r, style: mirrorStyle(m.style, 1), text: m.text, leaf: m.leaf, translate: m.translate, rotate: m.rotate, scale: m.scale, z: Number.parseInt(m.zIndex, 10) || 0, draw: drawKeys.has(e.key!) });
   }
   const bg = readPageBackground(doc);
-  return { w: win.innerWidth, h: win.innerHeight, scrollX: win.scrollX, scrollY: win.scrollY, bg: bg.color, bgImage: /url\(/i.test(bg.image) ? '' : bg.image, objects };
+  return { w: win.innerWidth, h: win.innerHeight, scrollX: win.scrollX, scrollY: win.scrollY, bg: bg.color, bgImage: /url\(/i.test(bg.image) ? '' : bg.image, text: win.getComputedStyle(doc.body).color, objects };
 }
 
 export interface EditWorkspaceProps { pad: EditActions; preview: PreviewActions; harness: HarnessActions }
@@ -158,6 +159,21 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
   };
   const say = (t: string) => setNotice(t);
 
+  /**
+   * When a background colour is set, make sure the text on it stays readable: if the current text colour has less
+   * than 4.5:1 contrast with the new background, add light or dark text (unless the change already sets a colour).
+   */
+  const readable = (decls: StyleDeclaration[], currentText: string | null | undefined): StyleDeclaration[] => {
+    if (decls.some((d) => d.prop === 'color')) return decls;
+    const bgDecl = decls.find((d) => d.prop === 'background-color' && /^#[0-9a-f]{6}$/i.test(d.value));
+    const grad = decls.find((d) => d.prop === 'background-image' && /^linear-gradient/.test(d.value))?.value.match(/#[0-9a-f]{6}/gi);
+    const bg = bgDecl?.value ?? (grad && grad.length ? grad[0]! : null);
+    if (!bg) return decls;
+    const cur = toHex(currentText) ?? '#000000';
+    const worst = grad && grad.length > 1 ? Math.min(...grad.map((g) => contrast(cur, g))) : contrast(cur, bg);
+    return worst >= 4.5 ? decls : [...decls, { prop: 'color', value: readableOn(bg) }];
+  };
+
   // ---- The code engine entry points (all fixed rules, no AI) ----
   const commitTo = (keys: readonly string[], decls: StyleDeclaration[] | ((o: Obj) => StyleDeclaration[])) => {
     const before = studioStore.getState().edit.selection;
@@ -171,7 +187,12 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
     }
     pad.select([...before]);
   };
-  const commitSel = (d: StyleDeclaration[]) => { if (selection.length) { const r = pad.commit(d); if (r.previewOnly > 0 && r.reasons[0]) say(r.reasons[0]); } };
+  const commitSel = (d0: StyleDeclaration[]) => {
+    if (!selection.length) return;
+    const d = readable(d0, selObjs[0]?.style.color);
+    const r = pad.commit(d);
+    if (r.previewOnly > 0 && r.reasons[0]) say(r.reasons[0]);
+  };
   const writePage = (fn: (text: string) => string | null, title: string) => {
     if (!page || content === undefined) { say('Open a page in the Sandbox first.'); return false; }
     const next = fn(content);
@@ -221,8 +242,8 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
       const d = S.background(color);
       if (!d.ok) return;
       remember(color);
-      if (o) commitTo([o.key], [d.decl, { prop: 'background-image', value: 'none' }]);
-      else writePage((t) => rewriteBodyStyle(t, [d.decl, { prop: 'background-image', value: 'none' }]), 'Canvas: screen background colour');
+      if (o) commitTo([o.key], readable([d.decl, { prop: 'background-image', value: 'none' }], o.style.color));
+      else writePage((t) => rewriteBodyStyle(t, readable([d.decl, { prop: 'background-image', value: 'none' }], board.text)), 'Canvas: screen background colour');
       return;
     }
     if (tool === 'eyedropper') {
@@ -231,9 +252,18 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
       if (c) { setColor(c); remember(c); say(`Picked ${c}`); }
     }
   };
+  // One update per animation frame while dragging (smooth at 60 fps); nothing is written until release.
+  const moveRaf = useRef(0);
+  const lastMove = useRef<Pt | null>(null);
+  useEffect(() => () => { if (moveRaf.current) cancelAnimationFrame(moveRaf.current); }, []);
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
     if (!drag) return;
-    const p = local(e);
+    lastMove.current = local(e);
+    if (moveRaf.current) return;
+    moveRaf.current = requestAnimationFrame(() => { moveRaf.current = 0; const p = lastMove.current; if (p) moveTo(p); });
+  };
+  const moveTo = (p: Pt) => {
+    if (!drag) return;
     if (drag.kind === 'pan') { setPan({ x: drag.pan0!.x + (p.x - drag.x0) * scale, y: drag.pan0!.y + (p.y - drag.y0) * scale }); return; }
     const last = drag.pts[drag.pts.length - 1]!;
     const pts = Math.hypot(p.x - last.x, p.y - last.y) * scale >= 2 && drag.pts.length < 3000 ? [...drag.pts, p] : drag.pts;
@@ -241,9 +271,25 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
     if (drag.kind === 'move' && single && !locked.has(single.key)) {
       pad.live(moveDecls(parseTranslate(single.translate), p.x - drag.x0, p.y - drag.y0, grid.size, grid.snap));
     }
+    if (drag.kind === 'resize' && single) { const g = resizeGhost(drag, p); pad.live(sizeDecls(g.w, g.h)); }
+    if (drag.kind === 'rotate' && single) pad.live(rotateDecls(rotateGhost(drag, p), grid.snap));
+  };
+  const startSize = useRef<{ w: number; h: number } | null>(null);
+  const resizeGhost = (d: { x0: number; y0: number }, p: Pt) => {
+    const s0 = startSize.current ?? { w: single?.rect.width ?? 0, h: single?.rect.height ?? 0 };
+    return { w: Math.max(1, s0.w + (p.x - d.x0)), h: Math.max(1, s0.h + (p.y - d.y0)) };
+  };
+  const rotateGhost = (d: { x0: number; y0: number }, p: Pt) => {
+    if (!single) return 0;
+    const c = { x: single.rect.left + single.rect.width / 2, y: single.rect.top + single.rect.height / 2 };
+    return parseRotate(single.rotate) + ((Math.atan2(p.y - c.y, p.x - c.x) - Math.atan2(d.y0 - c.y, d.x0 - c.x)) * 180) / Math.PI;
   };
   const onUp = () => {
-    const d = drag;
+    if (moveRaf.current) { cancelAnimationFrame(moveRaf.current); moveRaf.current = 0; }
+    const d0 = drag;
+    const lp = lastMove.current;
+    const d = d0 && lp ? { ...d0, x1: lp.x, y1: lp.y, pts: Math.hypot(lp.x - d0.pts[d0.pts.length - 1]!.x, lp.y - d0.pts[d0.pts.length - 1]!.y) > 0 ? [...d0.pts, lp] : d0.pts } : d0;
+    lastMove.current = null;
     setDrag(null);
     if (!d || !board) return;
     const dx = d.x1 - d.x0;
@@ -323,6 +369,9 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
     const board0 = (e.currentTarget as HTMLElement).closest('.s3-board') as HTMLElement | null;
     if (!board0) return;
     board0.setPointerCapture?.(e.pointerId);
+    const doc = previewHandle.frame?.contentDocument;
+    const cs = doc ? contentSize(doc, single.id) : null;
+    startSize.current = cs ? { w: cs.width, h: cs.height } : { w: single.rect.width, h: single.rect.height };
     const r = board0.getBoundingClientRect();
     const p = { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
     setDrag({ kind, x0: p.x, y0: p.y, x1: p.x, y1: p.y, pts: [p] });
@@ -330,19 +379,11 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
   const handleUp = () => {
     const d = drag;
     if (!d || !single || (d.kind !== 'resize' && d.kind !== 'rotate')) { onUp(); return; }
+    if (moveRaf.current) { cancelAnimationFrame(moveRaf.current); moveRaf.current = 0; }
     setDrag(null);
-    const doc = previewHandle.frame?.contentDocument;
-    if (d.kind === 'resize') {
-      const cs = doc ? contentSize(doc, single.id) : null;
-      const w0 = cs?.width ?? single.rect.width;
-      const h0 = cs?.height ?? single.rect.height;
-      commitSel(sizeDecls(w0 + (d.x1 - d.x0), h0 + (d.y1 - d.y0)));
-    } else {
-      const c = { x: single.rect.left + single.rect.width / 2, y: single.rect.top + single.rect.height / 2 };
-      const a0 = Math.atan2(d.y0 - c.y, d.x0 - c.x);
-      const a1 = Math.atan2(d.y1 - c.y, d.x1 - c.x);
-      commitSel(rotateDecls(parseRotate(single.rotate) + ((a1 - a0) * 180) / Math.PI, grid.snap));
-    }
+    const end = lastMove.current ?? { x: d.x1, y: d.y1 };
+    if (d.kind === 'resize') { const g = resizeGhost(d, end); commitSel(sizeDecls(g.w, g.h)); }
+    else commitSel(rotateDecls(rotateGhost(d, end), grid.snap));
   };
 
   // ---- Ribbon actions ----
@@ -403,8 +444,8 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
       case 'fill': return <><BackgroundFields {...commitP} />{pictures.length > 0 && <><p className="s3-menu-title">Picture fill</p><ul className="s3-pick-list">{pictures.slice(0, 40).map((p) => <li key={p}><button type="button" onClick={() => page && commitSel([{ prop: 'background-image', value: `url(${relativePath(page, p)})` }, { prop: 'background-size', value: 'cover' }, { prop: 'background-position', value: 'center' }, { prop: 'background-repeat', value: 'no-repeat' }].filter(S.isSafeDeclaration))}>{p}</button></li>)}</ul></>}</>;
       case 'stroke': return <><BorderFields {...commitP} /><p className="s3-menu-title">Outline</p><div className="s3-menu-choices">{[0, 1, 2, 4].map((n) => choice(`${n} px`, () => commitSel([{ prop: 'outline-width', value: `${n}px` }, { prop: 'outline-style', value: n ? 'solid' : 'none' }, ...(S.color('outline-color', stroke.color).ok ? [{ prop: 'outline-color', value: stroke.color }] : [])].filter(S.isSafeDeclaration))))}</div><p><label>Line colour <input type="color" value={stroke.color} onChange={(e) => setStroke((s) => ({ ...s, color: e.target.value }))} /></label> <label>Line width <input type="number" min={0} max={40} value={stroke.width} onChange={(e) => setStroke((s) => ({ ...s, width: Math.max(0, Math.min(40, +e.target.value || 0)) }))} /></label></p></>;
       case 'palette': return <><div className="s3-swatches">{[...recent, ...SWATCHES.filter((c) => !recent.includes(c))].slice(0, 28).map((c) => <button key={c} type="button" className="s3-swatch" aria-label={c} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)} />)}</div><p><label>Custom colour <input type="color" value={color} onChange={(e) => { setColor(e.target.value); remember(e.target.value); }} /></label></p></>;
-      case 'effects': return <><ShadowFields {...commitP} /><p><label>Blur <input type="range" min={0} max={20} defaultValue={0} onChange={(e) => commitSel(blurDecls(+e.target.value))} /></label></p></>;
-      case 'opacity': return <><p><label>Opacity <input type="range" min={0} max={100} defaultValue={100} onChange={(e) => commitSel(opacityDecls(+e.target.value / 100))} /></label></p><CornerFields {...commitP} /></>;
+      case 'effects': return <><ShadowFields {...commitP} /><LiveRange label="Blur" min={0} max={20} start={0} onLive={(v) => pad.live(blurDecls(v))} onCommit={(v) => commitSel(blurDecls(v))} /></>;
+      case 'opacity': return <><LiveRange label="Opacity" min={0} max={100} start={100} onLive={(v) => pad.live(opacityDecls(v / 100))} onCommit={(v) => commitSel(opacityDecls(v / 100))} /><CornerFields {...commitP} /></>;
       case 'layers': {
         const list = [...(board?.objects ?? [])].slice(0, 80);
         return <ul className="s3-layers">{list.map((o) => {
@@ -444,8 +485,9 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
       }
       case 'background': {
         const cur = toHex(board?.bg) ?? '#ffffff';
-        const write = (d: StyleDeclaration[], what: string) => writePage((t) => rewriteBodyStyle(t, d), `Canvas: screen background ${what}`);
-        return <BackgroundMenu current={cur} pictures={pictures} page={page} onColour={(c) => write([{ prop: 'background-color', value: c }], 'colour')} onGradient={(a, b, ang) => { const g = S.gradient(a, b, ang); if (g.ok) write([g.decl], 'gradient'); }} onPicture={(p) => page && write([{ prop: 'background-image', value: `url(${relativePath(page, p)})` }, { prop: 'background-size', value: 'cover' }, { prop: 'background-position', value: 'center' }, { prop: 'background-repeat', value: 'no-repeat' }].filter(S.isSafeDeclaration), 'picture')} onRemove={() => write([{ prop: 'background-color', value: 'transparent' }, { prop: 'background-image', value: 'none' }], 'removed')} />;
+        const write = (d: StyleDeclaration[], what: string) => writePage((t) => rewriteBodyStyle(t, readable(d, board?.text)), `Canvas: screen background ${what}`);
+        const liveBody = (c: string) => { try { const b = previewHandle.frame?.contentDocument?.body; if (b && /^#[0-9a-f]{6}$/i.test(c)) b.style.setProperty('background-color', c); } catch { /* the page changed */ } };
+        return <BackgroundMenu current={cur} pictures={pictures} page={page} onLive={liveBody} onColour={(c) => write([{ prop: 'background-color', value: c }], 'colour')} onGradient={(a, b, ang) => { const g = S.gradient(a, b, ang); if (g.ok) write([g.decl], 'gradient'); }} onPicture={(p) => page && write([{ prop: 'background-image', value: `url(${relativePath(page, p)})` }, { prop: 'background-size', value: 'cover' }, { prop: 'background-position', value: 'center' }, { prop: 'background-repeat', value: 'no-repeat' }].filter(S.isSafeDeclaration), 'picture')} onRemove={() => write([{ prop: 'background-color', value: 'transparent' }, { prop: 'background-image', value: 'none' }], 'removed')} />;
       }
       default: return null;
     }
@@ -536,6 +578,19 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
               if (o.leaf || sel) Object.assign(st, mirrorStyleScaled(o.style, scale));
               else if (o.style['background-color']) st.backgroundColor = o.style['background-color'];
               if (sel && live && !locked.has(o.key)) st.transform = `translate(${live.dx}px, ${live.dy}px)`;
+              if (sel && single && drag && lastMove.current && (drag.kind === 'resize' || drag.kind === 'rotate')) {
+                if (drag.kind === 'resize') { const g = resizeGhost(drag, lastMove.current); st.width = (g.w + (o.rect.width - (startSize.current?.w ?? o.rect.width))) * scale; st.height = (g.h + (o.rect.height - (startSize.current?.h ?? o.rect.height))) * scale; }
+                else st.transform = `rotate(${rotateGhost(drag, lastMove.current) - parseRotate(o.rotate)}deg)`;
+              }
+              // The canvas always shows text clearly: on a background it cannot be read on, show it light or dark.
+              if (o.leaf && o.text) {
+                const fg = toHex(o.style.color);
+                // A shape picture carries its own fill (and the shape model already chose readable text for it).
+                const pic = o.style['background-image'];
+                const fill = pic ? /fill%3D%27(%23|#)([0-9a-f]{6})/i.exec(pic) : null;
+                const bgc = fill ? `#${fill[2]!.toLowerCase()}` : toHex(o.style['background-color']) ?? toHex(board.bg) ?? '#ffffff';
+                if (fg && contrast(fg, bgc) < 3) st.color = readableOn(bgc);
+              }
               return (
                 <div key={o.key} className={`s3-obj${sel ? ' is-sel' : ''}${o.leaf ? ' is-leaf' : ''}${locked.has(o.key) ? ' is-locked' : ''}`} style={st} data-key={o.key}>
                   {o.leaf && o.text ? <span className="s3-obj-text">{o.text}</span> : null}
@@ -590,6 +645,8 @@ function mirrorStyleScaled(style: Record<string, string>, scale: number): Record
     let val = v;
     if (k === 'font-size' || k === 'border-top-width') { const n = parseFloat(v); if (Number.isFinite(n)) val = `${Math.max(k === 'font-size' ? 1 : 0, n * scale)}px`; }
     if (k === 'border-radius') val = v.replace(/([\d.]+)px/g, (_, n: string) => `${+n * scale}px`);
+    if (k === 'padding-top' || k === 'padding-left') { const n = parseFloat(v); if (!Number.isFinite(n)) continue; val = `${n * scale}px`; }
+    if (k === 'display') { if (v === 'inline-flex' || v === 'flex') { out.display = 'flex'; } continue; }
     if (k === 'visibility') { if (v === 'hidden') out.opacity = '0.25'; continue; }
     if (k.startsWith('border-top-')) out[camel(k.replace('border-top-', 'border-'))] = val;
     else out[camel(k)] = val;
@@ -638,15 +695,43 @@ function CropMenu({ onCrop, onReset }: { onCrop(t: number, r: number, b: number,
   return <><div className="s3-crop-grid">{f('t', 'Top')}{f('r', 'Right')}{f('b', 'Bottom')}{f('l', 'Left')}</div><p><button type="button" onClick={() => onCrop(v.t, v.r, v.b, v.l)}>Crop</button> <button type="button" onClick={onReset}>Uncrop</button></p></>;
 }
 
-function BackgroundMenu({ current, pictures, page, onColour, onGradient, onPicture, onRemove }: { current: string; pictures: readonly string[]; page?: string; onColour(c: string): void; onGradient(a: string, b: string, angle: string): void; onPicture(p: string): void; onRemove(): void }) {
+function BackgroundMenu({ current, pictures, page, onColour, onLive, onGradient, onPicture, onRemove }: { current: string; pictures: readonly string[]; page?: string; onColour(c: string): void; onLive(c: string): void; onGradient(a: string, b: string, angle: string): void; onPicture(p: string): void; onRemove(): void }) {
   const [g, setG] = useState({ a: current, b: '#000000', angle: '180' });
   return (
     <>
       <p className="s3-bg-now"><span className="s3-swatch-sm" style={{ background: current }} /> {page ?? ''}</p>
-      <p><label>Colour <input type="color" defaultValue={current} onChange={(e) => onColour(e.target.value)} /></label></p>
+      <p><label>Colour <LiveColor value={current} onLive={onLive} onCommit={onColour} /></label></p>
       <p><label>Gradient <input type="color" value={g.a} onChange={(e) => setG({ ...g, a: e.target.value })} /></label> <input type="color" aria-label="Gradient end" value={g.b} onChange={(e) => setG({ ...g, b: e.target.value })} /> <input type="number" aria-label="Angle" min={0} max={360} value={g.angle} onChange={(e) => setG({ ...g, angle: e.target.value })} /> <button type="button" onClick={() => onGradient(g.a, g.b, g.angle)}>Use</button></p>
       {pictures.length > 0 && <ul className="s3-pick-list">{pictures.slice(0, 40).map((p) => <li key={p}><button type="button" onClick={() => onPicture(p)}>{p}</button></li>)}</ul>}
       <p><button type="button" onClick={onRemove}>Remove background</button></p>
     </>
   );
+}
+
+/** A slider that shows the change live while it moves and writes it once when let go. */
+function LiveRange({ label, min, max, start, onLive, onCommit }: { label: string; min: number; max: number; start: number; onLive(v: number): void; onCommit(v: number): void }) {
+  const [v, setV] = useState(start);
+  const done = (x: number) => onCommit(x);
+  return (
+    <p><label>{label} <input type="range" min={min} max={max} value={v}
+      onChange={(e) => { const x = +e.target.value; setV(x); onLive(x); }}
+      onPointerUp={(e) => done(+(e.target as HTMLInputElement).value)}
+      onKeyUp={(e) => done(+(e.target as HTMLInputElement).value)}
+    /></label></p>
+  );
+}
+
+/** A colour picker that previews while it moves and writes once when the picker closes (the native change). */
+function LiveColor({ value, onLive, onCommit }: { value: string; onLive(c: string): void; onCommit(c: string): void }) {
+  const ref = useRef<HTMLInputElement | null>(null);
+  const commit = useRef(onCommit);
+  commit.current = onCommit;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const h = () => commit.current(el.value);
+    el.addEventListener('change', h);
+    return () => el.removeEventListener('change', h);
+  }, []);
+  return <input ref={ref} type="color" defaultValue={value} onInput={(e) => onLive((e.target as HTMLInputElement).value)} />;
 }
