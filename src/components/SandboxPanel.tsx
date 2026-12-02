@@ -7,8 +7,9 @@
 // @node: F14.8 (publishes canMeasureNow, ensureMeasurable, and checkAll for the crew run; clears them on unmount)
 // @node: F14.9 (publishes recipeInfo for the crew run's recipe stage; cleared on unmount with the others)
 // @node: F16.5 (the `stage` variant for Screen 3: only the live app, its controls published for the pop-ups)
+// @node: F16.6 (Compare: the earlier version beside or instead of the current one, stage only)
 // The Sandbox panel: the locked preview iframe and its controls. The iframe is built from `srcdoc` only.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { applyCorrections } from '../engine/understandingView';
 import { hashText } from '../engine/diffApply';
 import { practiceContent } from '../engine/practiceScript';
@@ -30,6 +31,7 @@ import { LintSummary } from './LintSummary';
 import { findEntryPage } from '../preview/previewMode';
 import { openPopup, sandboxControls } from '../store/screen3Ui';
 import { SandboxEmpty } from './screen3/SandboxEmpty';
+import { CompareControls, earlierApplied, linkScroll, useScreen3Ui, VersionTag } from './screen3/CompareView';
 
 import { studioStore } from '../store/useStudioStore';
 const studioStoreLayout = () => studioStore.getState().preview.layout;
@@ -46,12 +48,12 @@ export interface SandboxPanelProps {
   pad?: EditActions;
   /** `stage` (Screen 3): the live app only, nothing over it; the controls live in pop-ups. Default `full`. */
   variant?: 'full' | 'stage';
-  /** Drawn over the stage's top-left corner (the Compare button and view, Screen 3 only). */
-  stageExtra?: (frameBox: { width: string; html?: string }) => ReactNode;
 }
 
-export function SandboxPanel({ preview, pad, variant = 'full', stageExtra }: SandboxPanelProps) {
+export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelProps) {
   const stage = variant === 'stage';
+  const ui = useScreen3Ui();
+  const beforeFrame = useRef<HTMLIFrameElement | null>(null);
   const edit = useStudioStore((s) => s.edit);
   const editOpen = useLayout((l) => l.openPanel === 'edit' && !l.collapsed);
   const snapshot = useStudioStore((s) => s.snapshot);
@@ -109,6 +111,32 @@ export function SandboxPanel({ preview, pad, variant = 'full', stageExtra }: San
       return { ok: false, reason: 'The preview could not be built.' };
     }
   }, [snapshot, pv.mode, pv.entryPath, pv.scripts, pv.component, effective, loaded, nonce, origin, analysis, previewStyles, mediaOf, mediaNote]);
+
+  // F16.6: the earlier version, built only while Compare is on (look-only, no Preview Only styles).
+  const comparing = stage && ui.compare !== 'off' && applied.length > 0;
+  const before = useMemo(() => {
+    if (!comparing || !snapshot) return null;
+    try {
+      const kept = earlierApplied(applied, ui.base);
+      const eff = (p: string) => practiceContent(snapshot, kept, p);
+      if (pv.mode === 'static' && pv.entryPath) return buildStaticPreview({ entryPath: pv.entryPath, effective: eff, loaded, scripts: false, nonce, origin, previewStyles: [], media: mediaOf, mediaNote });
+      if (pv.mode === 'workbench') return buildWorkbench({ paths: [...loaded], effective: eff, analysis, componentKey: pv.component, nonce, origin, previewStyles: [] });
+      return null;
+    } catch {
+      return null;
+    }
+  }, [comparing, snapshot, applied, ui.base, pv.mode, pv.entryPath, pv.component, loaded, nonce, origin, mediaOf, mediaNote, analysis]);
+  const side = comparing && ui.compare === 'side' && !!before && before.ok;
+  useEffect(() => {
+    if (!side || pv.scripts) return undefined;
+    let off: (() => void) | null = null;
+    const t = setTimeout(() => {
+      const a = beforeFrame.current?.contentWindow;
+      const b = frame.current?.contentWindow;
+      try { if (a && b && a.document && b.document) off = linkScroll(a as unknown as Parameters<typeof linkScroll>[0], b as unknown as Parameters<typeof linkScroll>[0]); } catch { off = null; }
+    }, 300);
+    return () => { clearTimeout(t); off?.(); };
+  }, [side, before, contentKey, pv.scripts, reloadN]);
 
   // Publish what the Edit pad needs (plain data) and the iframe handle.
   useEffect(() => {
@@ -227,12 +255,35 @@ export function SandboxPanel({ preview, pad, variant = 'full', stageExtra }: San
 
   if (stage) {
     const device = pv.width === 375 ? 'phone' : pv.width === 768 ? 'tablet' : 'laptop';
+    const switching = comparing && ui.compare === 'switch' && !!before && before.ok;
+    const showBefore = side || (switching && ui.showing === 'before');
+    const earlier = (side || switching) && before && before.ok ? (
+      <div className="s3-compare-pane" hidden={switching && ui.showing !== 'before'}>
+        <VersionTag which="before" />
+        <div className="preview-frame-box">
+          <iframe
+            ref={beforeFrame}
+            title="Earlier version of the project preview"
+            sandbox={sandboxFlags(false)}
+            srcDoc={before.html}
+            referrerPolicy={IFRAME_ATTRS.referrerPolicy}
+            allow={IFRAME_ATTRS.allow}
+            {...({ csp: cspFor(false) } as object)}
+            style={{ width: pv.width === 0 ? '100%' : `${pv.width}px` }}
+          />
+        </div>
+      </div>
+    ) : null;
     return (
-      <section className={`sandbox s3-stage s3-device-${device}`} aria-label="Sandbox">
-        {frameBox ?? (build && !build.ok
-          ? <SandboxEmpty failed onRetry={() => preview.setWidth(pv.width)} />
-          : <SandboxEmpty source={pv.mode === 'source'} onOpenCode={() => openPopup('code')} />)}
-        {frameBox && stageExtra?.({ width: pv.width === 0 ? '100%' : `${pv.width}px`, html: build && build.ok ? build.html : undefined })}
+      <section className={`sandbox s3-stage s3-device-${device}${side ? ' s3-compare-side' : ''}`} aria-label="Sandbox">
+        {earlier}
+        <div className="s3-compare-pane" hidden={switching && showBefore}>
+          {(side || switching) && <VersionTag which="after" />}
+          {frameBox ?? (build && !build.ok
+            ? <SandboxEmpty failed onRetry={() => preview.setWidth(pv.width)} />
+            : <SandboxEmpty source={pv.mode === 'source'} onOpenCode={() => openPopup('code')} />)}
+        </div>
+        {frameBox && <CompareControls changes={applied.length} />}
       </section>
     );
   }
