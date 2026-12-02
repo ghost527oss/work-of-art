@@ -1319,3 +1319,117 @@ Deviations from the spec text (details in `PHASE_3B2_REPORT.md`):
 - **F13.7:** the Design upgrade is a normal queue item (`design:<template id>`, origin `measured`, skill `scan.frontend.design-upgrade`, not in the scan skill list) with a stand-in finding built from the item and the current practice copy; `findCrewFinding` makes it. `designPatch.ts` refuses any template patch that changes more than style (review fix 1). `decideKeep` also compares measured sizes for a Design upgrade (review fix 2). Vendor stylesheets are never the target (review fix 3). The queue row says "Design upgrade" instead of "AI fix / Measured". The F14-only files carry the 3B-2 note inside their F14 tag (parenthetical) so the 3B-3 static tests that count F14-only files still hold.
 - **F13.8:** 72 mutation rows (4 of them combined, where two redundant layers are removed together) all killed on the final code; 70 browser checks in headless Chromium (live 65, mock 5), all passed.
 - Known limits: real AI answer quality with recipes, maps, and templates is Unverified (fakes only); the map's names come from a pattern scan, not a parser; a template cannot fix colours set by classes you wrote.
+
+## F16 — Studio Screen 3 Halloween (Phase 4)
+plan_id: `P4-S3` (spec `.kiro/specs/16-studio-screen3-halloween/`). Status: draft for approval; no F16 node is approved for modification.
+Contract: Redesign Screen 3 to the Halloween reference (lava oval bar, ground layer, cursor-following skeleton, round icon toolbar), lock the page, add hover help, a bare live Sandbox with Compare, Lasso shape editing with no AI, one merged Project section, and a Settings window. Front end only.
+Shared invariants: no new runtime dependency; no new network call; no change to `api/*`, the AI adapter, the crew run loop, or `contracts.ts`; no emoji; every icon is inline SVG; page never scrolls (only pop-ups and the previewed app's own iframe); every lazy part has a loading state and an error boundary.
+
+### F16.1 — Foundations: tokens, icons, hover help, pop-ups, lazy wrapper
+- Inputs: design 3.1 to 3.3, 3.14
+- Outputs: `screen3.css`, icon set, `IconButton`, `HoverHint` (2 s), `PopupWindow`, `AnchoredMenu`, `LazyPart`
+- Invariants: one hint timer, cleared on unmount; pop-ups scroll inside only; every icon button has `aria-label`; contrast checked
+- Files: `src/styles/screen3.css`, `src/main.tsx`, `src/components/screen3/{icons,IconButton,HoverHint,PopupWindow,AnchoredMenu,LazyPart}.tsx`, `tests/screen3Foundations.test.tsx`
+- Depends on: F3.5
+- verify: `npx vitest run tests/screen3Foundations.test.tsx && npm run typecheck`
+
+### F16.2 — Lava bar with Start and Stop
+- Inputs: lava asset, `HarnessActions`
+- Outputs: top oval bar with `lava-header.gif`; two icon buttons only: Project (opens the merged section) and one Start/Stop toggle with a progress ring
+- Invariants: pauses when the tab is hidden; poster only for reduced motion; GIF fallback if video fails
+- Files: `src/components/screen3/{LavaBar,StartStopToggle}.tsx`, `public/asset/screen3/lava-header.gif`, `tests/lavaBar.test.tsx`
+- Depends on: F16.1, F4.9
+- verify: `npx vitest run tests/lavaBar.test.tsx && npm run typecheck`
+
+### F16.3 — Ground layer and cursor-following skeleton
+- Inputs: `public/asset/screen3/pumpkin-ground.png`, `public/asset/screen3/Skeleton_Warrior.glb`, shared renderer
+- Outputs: click-through ground layer; lazy skeleton (bent-leg pose by bone rotation, no animation file) that follows the cursor with glowing eyes lighting its body
+- Invariants: both have `pointer-events: none`; one renderer lease; resources disposed on unmount; failure renders nothing
+- Files: `src/components/screen3/{GroundLayer,SkeletonGuard}.tsx`, `src/three/studioSkeleton.ts`, `src/three/scenePrep.ts`, `tests/groundSkeleton.test.tsx`
+- Depends on: F16.1, F1.7
+- verify: `npx vitest run tests/groundSkeleton.test.tsx && npm run typecheck`
+
+### F16.4 — New shell, toolbar, page lock, label removal
+- Inputs: design 2 and 3.7
+- Outputs: round icon toolbar (Settings gear, Edit palette, History clock, Save download, AI Chat smiley bot, Log notebook, Journal book, Skeleton Crew skeleton), tab strip, divider handle, body lock class; removed main-screen labels
+- Invariants: old saved layouts load; AI panel never unmounts; `Back to Start` and `Reset session` leave the main view
+- Files: `src/components/{StudioLayout,StudioToolbar,PanelFrame,StopBar}.tsx`, `src/store/{layoutSlice,layoutStorage}.ts`, `src/styles/screen3.css`, listed tests
+- Depends on: F16.1 to F16.3, F3.1 to F3.5
+- verify: `npx vitest run tests/studioLayout.test.tsx tests/layoutState.test.ts tests/layoutStorage.test.ts tests/sessionUi.test.tsx tests/harnessUi.test.tsx && npm run typecheck && npm run build`
+
+### F16.5 — Bare live Sandbox stage
+- Inputs: `SandboxPanel`, design 3.8
+- Outputs: stage with the app only; `sandboxUiStore`; moved controls in pop-ups
+- Invariants: preview logic, `previewHandle`, `previewInfoStore`, and `crewHooks` unchanged; edits update the view in the same render
+- Files: `src/components/SandboxPanel.tsx`, `src/store/sandboxUiStore.ts`, `src/components/screen3/SandboxMenus.tsx`, `tests/sandboxStage.test.tsx`, listed tests
+- Depends on: F16.4, F7.9, F8.8, F14.8
+- verify: `npx vitest run tests/sandboxStage.test.tsx tests/preview*.test.ts* tests/crewRun*.test.ts* && npm run typecheck`
+
+### F16.6 — Compare
+- Inputs: `practiceContent`, applied history
+- Outputs: side-by-side and switch views of earlier and current
+- Invariants: second frame exists only while open; scroll sync never loops
+- Files: `src/components/screen3/CompareView.tsx`, `tests/compare.test.tsx`
+- Depends on: F16.5
+- verify: `npx vitest run tests/compare.test.tsx && npm run typecheck`
+
+### F16.7 — Font rule and shape model (no AI)
+- Inputs: `styleModel`, lasso path
+- Outputs: `fontFamily` validator; presets and free outline as `StyleDeclaration[]`
+- Invariants: pure code; hostile strings never reach a declaration; clip-path limited to 3 to 40 points in 0 to 100 percent
+- Files: `src/edit/styleModel.ts`, `src/edit/shapeModel.ts`, `tests/fontFamily.test.ts`, `tests/shapeModel.test.ts`
+- Depends on: F8.7
+- verify: `npx vitest run tests/fontFamily.test.ts tests/shapeModel.test.ts && npm run typecheck`
+
+### F16.8 — Edit dock, small pop-up menus, Lasso pull-out
+- Inputs: `EditPads`, `EditOverlay`, F16.7
+- Outputs: icon dock; small menus beside each tool; Fonts menu; lifted lasso selection with shape chips
+- Invariants: same commit path, History entry, undo and redo, Preview Only fallback; no AI call
+- Files: `src/components/screen3/EditDock.tsx`, `src/components/{EditPads,EditPanel,EditOverlay}.tsx`, `tests/editDock.test.tsx`, listed tests
+- Depends on: F16.5, F16.7
+- verify: `npx vitest run tests/editDock.test.tsx tests/editPad*.test.ts* && npm run typecheck`
+
+### F16.9 — Project model (files, missed files, repository facts)
+- Inputs: `RepoSnapshot`, `AnalysisResult`, corrections
+- Outputs: `buildProjectView` with files, missed (folder and reason), totals, facts with sources
+- Invariants: every inventory entry once; every fact has a real source path; totals equal `RepoCoverage`
+- Files: `src/project/projectModel.ts`, `tests/projectModel.test.ts`
+- Depends on: F5, F1.1
+- verify: `npx vitest run tests/projectModel.test.ts && npm run typecheck`
+
+### F16.10 — Project panel (Inventory + Coverage + Understanding)
+- Inputs: F16.9
+- Outputs: one lazy panel, opened from the Project icon in the lava bar, with Files, Missed, Understanding views and a file detail pop-up
+- Invariants: old three blocks not rendered on Screen 3; understanding flow unchanged; loading, empty, and error states
+- Files: `src/components/screen3/ProjectPanel.tsx`, `src/components/StudioLayout.tsx`, `tests/projectPanel.test.tsx`
+- Depends on: F16.9, F16.4
+- verify: `npx vitest run tests/projectPanel.test.tsx tests/understanding*.test.ts* && npm run typecheck`
+
+### F16.11 — Zip writer and binary download
+- Inputs: file texts and pictures in memory
+- Outputs: store-method zip with CRC-32; `downloadBytes`
+- Invariants: no dependency; budgets respected; object URL released
+- Files: `src/export/zipWriter.ts`, `src/export/download.ts`, `tests/zipWriter.test.ts`
+- Depends on: F9.7
+- verify: `npx vitest run tests/zipWriter.test.ts tests/download*.test.ts && npm run typecheck`
+
+### F16.12 — Settings: Generalized and Studio
+- Inputs: session actions, harness, F16.9, F16.11
+- Outputs: window with repository name, Save, Save and Stop (confirm, stop, save, zip), Reset Session (save or not, then Screen 1), Back to Start (keeps saved work)
+- Invariants: zip states what could not be included; reset clears everything; Back to Start does not delete resumable work
+- Files: `src/components/screen3/SettingsWindow.tsx`, `src/hooks/useSessionRestore.ts`, `src/components/StudioLayout.tsx`, `tests/settingsWindow.test.tsx`, listed tests
+- Depends on: F16.4, F16.9, F16.11, F10
+- verify: `npx vitest run tests/settingsWindow.test.tsx tests/sessionReset.test.ts tests/sessionRestore.test.ts tests/sessionUi.test.tsx && npm run typecheck`
+
+### F16.13 — Settings: Sandbox (device views, Code and Code Files)
+- Inputs: `preview.setWidth`, Project model, diffs
+- Outputs: Phone, Tablet, Laptop icon buttons; code tree and viewer with dotted branches for uncommitted changes
+- Invariants: large files page; changed files show dotted branch; unchanged files show none
+- Files: `src/components/screen3/{SettingsWindow,CodeFilesWindow}.tsx`, `tests/deviceViews.test.tsx`, `tests/codeFilesWindow.test.tsx`
+- Depends on: F16.5, F16.9, F16.12
+- verify: `npx vitest run tests/deviceViews.test.tsx tests/codeFilesWindow.test.tsx && npm run typecheck`
+
+### F16 gate
+- verify: `npm test && npm run typecheck && npm run build`
+- gate: Phase 2 and Phase 3 suites pass again; no page scroll or horizontal overflow at laptop, narrow, and phone sizes; zero console errors in a browser run; hints appear after 2 to 3 s; ground layer passes clicks; skeleton follows the cursor and its body is lit; lava loops; every R1 to R10 item works end to end on a sample repository
+- manual gate (Unverified until run): the visual match to the reference, the glow tuning, the lava look in a wide bar, local fonts permission flow, and the independent review
