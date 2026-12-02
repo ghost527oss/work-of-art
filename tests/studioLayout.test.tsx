@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import ProjectPanel from '../src/components/screen3/ProjectPanel';
 import { StudioLayout } from '../src/components/StudioLayout';
 import { buildSampleSnapshot } from '../src/data/sampleRepos';
 import { layoutStore } from '../src/hooks/useLayout';
@@ -54,16 +55,36 @@ describe('Studio shell (Screen 3)', () => {
     expect(render()).toBe('');
   });
 
-  it('contains the toolbar, the sandbox placeholder, Project info, and the AI panel (default layout)', () => {
+  // F16.4: Screen 3 is the locked Halloween studio. Project info moved into the Project panel; Back to Start and
+  // Reset session moved into the Settings window; the removed labels are gone from the main view.
+  it('contains the lava bar, the toolbar, the sandbox, and the AI panel (default layout), and no removed label', () => {
     const html = render();
-    expect(html.match(/<nav class="toolbar"/g)).toHaveLength(1);
-    expect(html).toContain('Sandbox (coming in sub-phase 2E)');
-    expect(html).toContain('Sample: static-site');
-    expect(html).toContain('ref ' + snapshot.ref);
-    expect(html).toContain('>Back to Start</button>');
-    expect(html).toContain('Inventory (');
+    expect(html.match(/<nav class="toolbar s3-toolbar"/g)).toHaveLength(1);
+    expect(html).toContain('<main class="s3-shell s3-panel-open">');
+    expect(html).toContain('class="s3-lava"');
+    expect(html).toContain('Sandbox Preview');
     expect(html).toContain('Mock mode: responses are canned examples.');
     expect(html).toMatch(/<div><section class="assistant"/); // the wrapper is not hidden when AI Chat is open
+    for (const gone of ['Sample: static-site', '>Back to Start</button>', 'Reset session</button>', 'Saved in this browser', 'Inventory (']) expect(html).not.toContain(gone);
+    expect(html).toContain('class="s3-ground"');
+    expect(html).toContain('class="s3-layer"');
+  });
+
+  it('the Project icon opens the merged Project section (loaded on demand) in the right panel', () => {
+    setLayout({ openPanel: 'project', collapsed: false, width: 'narrow' });
+    const html = render();
+    expect(html).toContain('aria-label="Loading Project"');
+    expect(html).toMatch(/aria-label="Project"[^>]*aria-pressed="true"/);
+    // F16.10: the old separate blocks are not rendered on Screen 3 any more.
+    expect(html).not.toContain('Inventory (');
+    expect(html).not.toContain('id="coverage-heading"');
+  });
+
+  it('locks the page: the root is fixed to the screen size with no page scroll', () => {
+    const css = readFileSync(fileURLToPath(new URL('../src/styles/screen3.css', import.meta.url)), 'utf8');
+    expect(css).toMatch(/\.studio-root\.s3-root \{[^}]*height: 100dvh;[^}]*overflow: hidden/);
+    expect(css).toMatch(/\.s3-shell \{[^}]*height: 100dvh;[^}]*overflow: hidden/);
+    expect(render()).toContain('class="studio-root s3-root"');
   });
 
   it('keeps the AI panel in the page but hidden when another panel or none is open', () => {
@@ -109,13 +130,16 @@ describe('Studio shell (Screen 3)', () => {
     expect(render()).toContain('Journal');
   });
 
-  it('collapsed panel shows Expand and marks the left area as not covered', () => {
+  it('collapsed panel shows Expand and marks the shell as folded (no divider)', () => {
     setLayout({ openPanel: 'ai', collapsed: true, width: 'narrow' });
     const html = render();
     expect(html).toContain('aria-label="Expand AI Chat"');
-    expect(html).toContain('class="shell-left"');
-    setLayout({ openPanel: 'ai', collapsed: false, width: 'narrow' });
-    expect(render()).toContain('class="shell-left covered"');
+    expect(html).toContain('<main class="s3-shell s3-panel-folded">');
+    expect(html).not.toContain('s3-divider');
+    setLayout({ openPanel: 'ai', collapsed: false, width: 'wide' });
+    const open = render();
+    expect(open).toContain('<main class="s3-shell s3-panel-open s3-wide">');
+    expect(open).toContain('class="s3-divider"');
   });
 
   it('has no Apply, Approve, Reject, Pause, Resume, Step, or Stop button', () => {
@@ -126,7 +150,9 @@ describe('Studio shell (Screen 3)', () => {
   it('still shows the background reload status and error blocks (existing behavior)', () => {
     const s = studioStore.getState();
     studioStore.setState(beginIngestion(s, target, 3, { keepSnapshot: true }));
-    expect(render()).toContain('Reloading selected folders from');
+    // F16.10: the status lives in the Project section.
+    const m = renderToStaticMarkup(createElement(ProjectPanel, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop }));
+    expect(m).toContain('Reloading selected folders from');
   });
 });
 

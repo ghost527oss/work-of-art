@@ -1,0 +1,1886 @@
+/* @node: F16.1 — Screen 3 (Studio) Halloween look (Phase 4). Everything is scoped to .s3-shell or the
+   s3-locked page class, so Screens 1, 2, 4 and 5 are not touched. Animations use transform and opacity only
+   and stop under prefers-reduced-motion. */
+
+html.s3-locked,
+body.s3-locked {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.s3-locked #root {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.studio-root.s3-root {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: #070708;
+}
+
+.s3-shell {
+  /* Purple and black frame */
+  --s3-bg: #070708;
+  --s3-frame: #0b0b0c;
+  --s3-panel: #111112;
+  --s3-panel-2: #1a1a1b;
+  /* Lines, text and icons are gold; dark blue / purple is used for backgrounds only. */
+  --s3-line: rgba(236, 184, 92, 0.32);
+  --s3-line-hi: rgba(255, 206, 120, 0.62);
+  --s3-glow: rgba(255, 168, 64, 0.16);
+  --s3-text: #f7e6b4;
+  --s3-dim: #dcb96e;
+  --s3-faint: #b99558;
+  /* Goldish-red buttons (from the lava loop: deep crimson, ember, gold) */
+  --s3-btn-deep: #3d0c07;
+  --s3-btn-mid: #7e1c0f;
+  --s3-btn-hot: #c2501b;
+  --s3-btn-edge: rgba(255, 176, 96, 0.62);
+  --s3-gold: #ffd27a;
+  --s3-gold-hi: #ffe8b0;
+  --s3-ember: #ff7a2e;
+  /* The ground strip along the bottom: about 21% of the screen height. */
+  --s3-ground-h: min(21dvh, calc(100vw / 4.44));
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  padding: 5px 6px 6px;
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--s3-text);
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  background:
+    radial-gradient(90% 70% at 96% 108%, rgba(52, 52, 54, 0.32) 0%, rgba(36, 36, 38, 0.18) 34%, transparent 64%),
+    radial-gradient(60% 50% at 0% 110%, rgba(255, 96, 30, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #0b0b0c 0%, #0b0b0c 55%, #141415 100%);
+}
+
+.s3-shell *,
+.s3-shell *::before,
+.s3-shell *::after {
+  box-sizing: border-box;
+}
+
+.s3-shell h2,
+.s3-shell h3,
+.s3-shell h4 {
+  margin: 0 0 0.5rem;
+  color: var(--s3-text);
+  font-weight: 600;
+}
+
+.s3-shell a {
+  color: var(--s3-gold);
+}
+
+.s3-shell code,
+.s3-shell pre {
+  font-family: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+}
+
+/* ---------- Round icon buttons ---------- */
+.s3-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--s3-gold);
+  cursor: pointer;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.s3-btn-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--s3-btn-edge);
+  background: rgba(12, 12, 13, 0.42);
+  color: var(--s3-gold);
+  box-shadow: 0 0 8px rgba(255, 150, 60, 0.22), inset 0 0 6px rgba(255, 170, 80, 0.08);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.s3-btn-sm .s3-btn-face {
+  width: 32px;
+  height: 32px;
+}
+
+.s3-btn-lg .s3-btn-face {
+  width: 48px;
+  height: 48px;
+}
+
+.s3-btn:hover .s3-btn-face {
+  border-color: var(--s3-gold-hi);
+  box-shadow: 0 0 12px rgba(255, 170, 70, 0.42), inset 0 0 8px rgba(255, 190, 90, 0.12);
+  transform: translateY(-1px);
+}
+
+.s3-btn:active .s3-btn-face {
+  transform: translateY(0) scale(0.96);
+}
+
+.s3-btn.is-on .s3-btn-face,
+.s3-btn[aria-pressed='true'] .s3-btn-face {
+  border-color: var(--s3-gold-hi);
+  background: rgba(40, 20, 12, 0.45);
+  color: var(--s3-gold-hi);
+  box-shadow: 0 0 0 1px rgba(255, 214, 130, 0.5), 0 0 14px rgba(255, 160, 60, 0.5);
+}
+
+.s3-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.s3-btn:disabled .s3-btn-face {
+  transform: none;
+  box-shadow: none;
+}
+
+.s3-btn:focus-visible {
+  outline: none;
+}
+
+.s3-btn:focus-visible .s3-btn-face {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 3px;
+}
+
+.s3-btn-caption {
+  max-width: 86px;
+  color: var(--s3-text);
+  font-size: 0.74rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.s3-icon {
+  display: block;
+  flex: none;
+}
+
+/* Plain text buttons and fields inside panels and pop-ups get the same palette. */
+.s3-shell .s3-panel-body button:not(.s3-btn),
+.s3-shell .s3-popup button:not(.s3-btn),
+.s3-shell .s3-menu button:not(.s3-btn) {
+  min-height: 32px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--s3-btn-edge);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #8b2412 0%, #5a140b 100%);
+  color: var(--s3-gold-hi);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.s3-shell .s3-panel-body button:not(.s3-btn):hover,
+.s3-shell .s3-popup button:not(.s3-btn):hover,
+.s3-shell .s3-menu button:not(.s3-btn):hover {
+  filter: brightness(1.15);
+}
+
+.s3-shell .s3-panel-body button:not(.s3-btn):disabled,
+.s3-shell .s3-popup button:not(.s3-btn):disabled,
+.s3-shell .s3-menu button:not(.s3-btn):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.s3-shell input[type='text'],
+.s3-shell input[type='search'],
+.s3-shell input[type='number'],
+.s3-shell select,
+.s3-shell textarea {
+  width: 100%;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--s3-line);
+  border-radius: 10px;
+  background: #0c0c0d;
+  color: var(--s3-text);
+  font: inherit;
+}
+
+.s3-shell input:focus-visible,
+.s3-shell select:focus-visible,
+.s3-shell textarea:focus-visible,
+.s3-shell button:not(.s3-btn):focus-visible,
+.s3-shell summary:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+}
+
+.s3-shell label {
+  display: block;
+  font-weight: 500;
+  color: var(--s3-dim);
+}
+
+.s3-shell table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.s3-shell th,
+.s3-shell td {
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid rgba(236, 184, 92, 0.16);
+  text-align: left;
+  vertical-align: top;
+}
+
+.s3-shell details {
+  margin: 0.4rem 0;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--s3-line);
+  border-radius: 12px;
+  background: rgba(21, 21, 22, 0.6);
+}
+
+.s3-shell summary {
+  cursor: pointer;
+  color: var(--s3-gold);
+}
+
+.s3-shell .note {
+  color: var(--s3-faint);
+}
+
+.s3-shell .error,
+.s3-shell [role='alert'] {
+  color: #ffb4a0;
+}
+
+/* ---------- Hover help ---------- */
+.s3-hint {
+  position: fixed;
+  z-index: 95;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--s3-btn-edge);
+  border-radius: 10px;
+  background: #1a0e12;
+  color: var(--s3-gold-hi);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  animation: s3-fade 0.14s ease-out;
+}
+
+@keyframes s3-fade {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Pop-up windows and small menus (the only scrolling places) ---------- */
+.s3-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.s3-layer > * {
+  pointer-events: auto;
+}
+
+.s3-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(5, 5, 6, 0.62);
+}
+
+.s3-popup {
+  display: flex;
+  flex-direction: column;
+  width: min(580px, 96vw);
+  max-height: min(86dvh, 720px);
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #161617 0%, #0e0e0f 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 168, 64, 0.22), 0 18px 44px rgba(0, 0, 0, 0.6);
+  color: var(--s3-text);
+}
+
+.s3-popup-wide {
+  width: min(1120px, 97vw);
+  height: min(86dvh, 760px);
+}
+
+.s3-popup:focus {
+  outline: none;
+}
+
+.s3-popup-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 8px 16px;
+  border-bottom: 1px solid rgba(236, 184, 92, 0.2);
+  color: var(--s3-gold);
+}
+
+.s3-popup-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.s3-popup-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 16px;
+}
+
+.s3-menu {
+  position: fixed;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  max-height: min(62dvh, 440px);
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 12px;
+  background: #151516;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 168, 64, 0.18);
+  color: var(--s3-text);
+}
+
+.s3-menu-title {
+  margin: 0;
+  padding: 6px 10px 4px;
+  border-bottom: 1px solid rgba(236, 184, 92, 0.2);
+  color: var(--s3-gold);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.s3-menu-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px 10px;
+}
+
+.s3-menu-body p {
+  margin: 0.3rem 0;
+}
+
+/* ---------- Lazy parts ---------- */
+.s3-part-loading {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin: 8px;
+  border: 2px solid rgba(255, 210, 122, 0.25);
+  border-top-color: var(--s3-gold);
+  border-radius: 50%;
+  animation: s3-spin 0.9s linear infinite;
+}
+
+.s3-part-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px;
+  color: var(--s3-dim);
+}
+
+@keyframes s3-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s3-shell *,
+  .s3-hint {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* @node: F16.2 — The lava oval bar: the user's loop, an ember rim, and two icons on the left. */
+.s3-lava {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: #6a160a;
+  /* The 1440 x 180 picture covers the bar at its own proportions (never stretched), centred on the lava. */
+  background-position: center 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  box-shadow:
+    0 0 0 1px rgba(255, 205, 130, 0.7) inset,
+    0 -10px 22px rgba(70, 0, 0, 0.45) inset,
+    0 0 20px rgba(255, 92, 22, 0.45),
+    0 0 46px rgba(255, 60, 10, 0.18);
+}
+
+.s3-lava::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 236, 190, 0.22) 0%, transparent 38%, transparent 70%, rgba(40, 0, 0, 0.3) 100%);
+  pointer-events: none;
+}
+
+.s3-lava-controls {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.s3-lava .s3-btn-face {
+  background: rgba(24, 6, 4, 0.5);
+  border-color: rgba(255, 220, 150, 0.85);
+  color: var(--s3-gold-hi);
+  box-shadow: 0 0 10px rgba(30, 0, 0, 0.55), inset 0 0 6px rgba(255, 200, 120, 0.12);
+}
+
+.s3-toggle .s3-btn-face,
+.s3-toggle.is-running .s3-btn-face {
+  color: var(--s3-gold-hi);
+}
+
+.s3-ring {
+  position: absolute;
+  inset: -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 10px);
+  color: var(--s3-gold-hi);
+  pointer-events: none;
+}
+
+.s3-ring-spin {
+  animation: s3-spin 1.3s linear infinite;
+}
+
+.s3-lava .s3-btn-lg .s3-btn-face {
+  width: 34px;
+  height: 34px;
+}
+
+.s3-lava-controls {
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .s3-lava {
+    height: 40px;
+  }
+  .s3-lava .s3-btn-lg .s3-btn-face {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* @node: F16.3 — Ground and pumpkin layer and the sitting skeleton. Neither ever takes a click. */
+.s3-ground {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  /* Over the Sandbox frame (45) and the panels; under the skeleton (50) and pop-ups (60+). */
+  z-index: 48;
+  width: 100vw;
+  height: var(--s3-ground-h);
+  object-fit: cover;
+  object-position: left bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.s3-skeleton {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  /* In front of the panels (no z-index), the preview frame (45) and the ground (40); below pop-ups (60+). */
+  z-index: 50;
+  /* 160 x 180 px, shorter on short screens so it always stays below the last toolbar icon (which ends
+     about 485 px from the top). */
+  height: clamp(90px, calc(100dvh - 500px), 150px);
+  aspect-ratio: 8 / 9;
+  pointer-events: none;
+}
+
+.s3-skeleton canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (max-width: 760px), (max-height: 560px) {
+  .s3-skeleton {
+    height: clamp(80px, calc(100dvh - 430px), 126px);
+  }
+}
+
+/* @node: F16.4 — The split frame (Sandbox | dotted divider | panel), the right panel with tabs, the round toolbar. */
+.s3-body {
+  position: relative;
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--s3-line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(11, 11, 12, 0.94) 0%, rgba(13, 13, 14, 0.94) 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55) inset, 0 0 24px var(--s3-glow);
+}
+
+.s3-stage-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: radial-gradient(70% 60% at 50% 45%, #101011 0%, #09090a 100%);
+}
+
+.s3-divider {
+  position: relative;
+  z-index: 46;
+  flex: none;
+  width: 14px;
+  margin: 0 -6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* The dotted line runs the full height; the whole strip is the drag area. */
+.s3-divider::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  border-left: 2px dashed rgba(255, 206, 120, 0.55);
+}
+
+.s3-divider:hover::before,
+.s3-dragging .s3-divider::before {
+  border-left-color: var(--s3-gold-hi);
+}
+
+.s3-divider-handle {
+  position: absolute;
+  top: 50%;
+  left: 7px;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  cursor: col-resize;
+}
+
+/* @node: F16.16 — The shared frame: the Sandbox takes --s3-left of the width, the panel the rest. Near an edge a
+   side folds away (0 or 1) and the divider's handle stays on that edge. */
+.s3-body.has-split .s3-stage-wrap {
+  flex: 0 0 calc(var(--s3-left, 0.6) * (100% - 14px));
+  transition: flex-basis 0.18s ease;
+}
+
+.s3-shell .s3-body.has-split .shell-panel.s3-panel,
+.s3-shell .s3-body.has-split .shell-panel.s3-panel.panel-wide {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.s3-body.s3-dragging .s3-stage-wrap {
+  transition: none;
+}
+
+.s3-body.s3-dragging iframe,
+.s3-body.s3-dragging .s3-canvas {
+  pointer-events: none;
+}
+
+.s3-body.s3-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.s3-divider.at-left .s3-divider-handle {
+  left: 26px;
+}
+
+.s3-divider.at-right .s3-divider-handle {
+  left: 0;
+}
+
+.s3-divider-handle .s3-btn-face {
+  background: rgba(15, 15, 16, 0.75);
+  border-color: var(--s3-line-hi);
+  color: var(--s3-gold);
+  box-shadow: 0 0 12px rgba(255, 168, 64, 0.3);
+}
+
+.s3-shell .shell-panel.s3-panel {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: min(40%, 560px);
+  border: 0;
+  background:
+    radial-gradient(90% 70% at 100% 100%, rgba(46, 46, 48, 0.4) 0%, transparent 60%),
+    linear-gradient(180deg, #131314 0%, #111112 100%);
+  color: var(--s3-text);
+}
+
+.s3-shell .shell-panel.s3-panel.panel-wide {
+  width: min(58%, 900px);
+}
+
+.s3-shell .shell-panel.s3-panel.panel-collapsed {
+  width: 56px;
+}
+
+.s3-shell .shell-panel.s3-panel[hidden] {
+  display: none;
+}
+
+.s3-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border-bottom: 1px solid rgba(236, 184, 92, 0.22);
+}
+
+.s3-panel-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--s3-dim);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-collapsed .s3-panel-head {
+  justify-content: center;
+}
+
+.s3-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--s3-line);
+  border-radius: 14px;
+  background: rgba(32, 32, 33, 0.85);
+}
+
+.s3-tabs .s3-btn-face {
+  width: 40px;
+  height: 28px;
+  border-radius: 11px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--s3-gold);
+}
+
+.s3-tabs .s3-btn[aria-pressed='true'] .s3-btn-face {
+  background: rgba(40, 22, 10, 0.6);
+  border-color: var(--s3-gold-hi);
+  box-shadow: 0 0 12px rgba(255, 168, 64, 0.3);
+  color: var(--s3-gold-hi);
+}
+
+.s3-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* The last lines can scroll above the grass line. */
+  padding: 8px 10px max(calc(var(--s3-ground-h) * 0.3), 150px);
+}
+
+.s3-panel-body > section,
+.s3-panel-body > div > section {
+  margin-bottom: 1rem;
+}
+
+.s3-panel-body h2 {
+  font-size: 1rem;
+}
+
+.s3-panel-body h3 {
+  font-size: 0.92rem;
+}
+
+/* The round toolbar on the far right edge. */
+.s3-shell .toolbar.s3-toolbar {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  margin: 0;
+  padding: 6px 4px;
+  overflow: hidden;
+  border: 1px solid var(--s3-line);
+  border-radius: 20px;
+  background: linear-gradient(180deg, #151516 0%, #0c0c0d 100%);
+  box-shadow: 0 0 20px var(--s3-glow), 0 0 0 1px rgba(0, 0, 0, 0.5) inset;
+}
+
+.s3-toolbar .s3-btn-face {
+  width: 38px;
+  height: 38px;
+}
+
+.s3-toolbar-divider {
+  flex: none;
+  width: 26px;
+  height: 1px;
+  margin: 2px 0;
+  background: rgba(255, 206, 120, 0.4);
+}
+
+@media (max-height: 560px) {
+  .s3-shell .toolbar.s3-toolbar {
+    gap: 4px;
+    padding: 6px 5px;
+  }
+  .s3-toolbar .s3-btn-face {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 760px) {
+  .s3-body.has-split .s3-stage-wrap {
+    flex: 1 1 auto;
+  }
+  .s3-shell {
+    gap: 6px;
+    padding: 6px;
+  }
+  .s3-shell .shell-panel.s3-panel,
+  .s3-shell .shell-panel.s3-panel.panel-wide {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: calc(100% - 22px);
+    border-left: 1px solid var(--s3-line-hi);
+    border-radius: 18px 0 0 18px;
+  }
+  .s3-shell .shell-panel.s3-panel.panel-collapsed {
+    width: 52px;
+  }
+  .s3-divider {
+    display: none;
+  }
+  .s3-toolbar .s3-btn-face {
+    width: 36px;
+    height: 36px;
+  }
+  .s3-shell .toolbar.s3-toolbar {
+    gap: 5px;
+    padding: 7px 4px;
+  }
+}
+
+/* @node: F16.5 — The bare Sandbox stage: only the live app (or the empty picture), in a device outline. */
+.s3-shell .sandbox.s3-stage {
+  max-height: none;
+}
+
+.s3-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: transparent;
+  color: var(--s3-text);
+}
+
+.s3-stage .preview-frame-box {
+  flex: 1 1 auto;
+  align-self: center;
+  display: flex;
+  max-width: 100%;
+  min-height: 0;
+  margin: 0;
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 10px;
+  overflow: auto;
+  background: #fff;
+  box-shadow: 0 0 22px rgba(255, 168, 64, 0.16);
+  position: relative;
+  z-index: 45;
+}
+
+.s3-stage.s3-device-laptop .preview-frame-box,
+.s3-compare-side .preview-frame-box {
+  align-self: stretch;
+}
+
+.s3-stage .preview-frame-box iframe {
+  display: block;
+  flex: none;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.s3-stage.s3-device-phone .preview-frame-box {
+  border: 8px solid #1d1d1e;
+  border-radius: 30px;
+}
+
+.s3-stage.s3-device-tablet .preview-frame-box {
+  border: 10px solid #1d1d1e;
+  border-radius: 22px;
+}
+
+.s3-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--s3-faint);
+  text-align: center;
+}
+
+.s3-empty-icon {
+  color: rgba(255, 206, 120, 0.45);
+}
+
+.s3-empty-title {
+  margin: 6px 0 0;
+  color: var(--s3-gold);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.s3-empty-line {
+  margin: 0 0 8px;
+  color: var(--s3-dim);
+}
+
+.s3-sandbox-menus > * + * {
+  margin-top: 0.6rem;
+}
+
+/* @node: F16.6 — Compare: earlier and now, side by side or switched. */
+.s3-compare-pane {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.s3-compare-pane[hidden] {
+  display: none;
+}
+
+.s3-compare-side {
+  gap: 12px;
+}
+
+.s3-compare-side .s3-compare-pane .preview-frame-box {
+  width: 100%;
+}
+
+.s3-compare-controls {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 47;
+  display: flex;
+  gap: 6px;
+}
+
+.s3-compare-controls .s3-btn-face {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.s3-tag {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 47;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--s3-btn-edge);
+  border-radius: 999px;
+  background: rgba(26, 12, 20, 0.92);
+  color: var(--s3-gold-hi);
+  font-size: 0.72rem;
+  pointer-events: none;
+}
+
+.s3-menu-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.s3-menu button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px rgba(255, 214, 130, 0.6);
+}
+
+/* @node: F16.8 — Edit dock, small tool menus, the lifted Lasso selection and its chip row. */
+.s3-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0.4rem 0 0.8rem;
+  padding: 8px;
+  border: 1px solid var(--s3-line);
+  border-radius: 16px;
+  background: rgba(25, 25, 26, 0.7);
+}
+
+.s3-dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.s3-pick {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+
+.s3-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.s3-undo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.s3-font-list {
+  max-height: 220px;
+  margin: 6px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.s3-shell .s3-menu .s3-font-row {
+  display: block;
+  width: 100%;
+  margin: 2px 0;
+  border-radius: 8px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--s3-text);
+  font-size: 0.95rem;
+  text-align: left;
+}
+
+.s3-shell .s3-menu .s3-font-row:hover,
+.s3-shell .s3-menu .s3-font-row:focus-visible {
+  background: rgba(255, 190, 90, 0.14);
+}
+
+.s3-shape-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.s3-shell .s3-shape-grid button {
+  padding: 0.3rem 0.4rem;
+  font-size: 0.78rem;
+}
+
+.s3-shell .edit-outline.is-lifted {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 170, 60, 0.55);
+}
+
+.s3-chips {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.edit-lasso-path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.edit-lasso-path polyline {
+  fill: rgba(255, 196, 90, 0.12);
+  stroke: #ffb347;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+/* @node: F16.10 — The merged Project section. */
+.s3-project-head p {
+  margin: 0 0 0.3rem;
+}
+
+.s3-repo-name {
+  color: var(--s3-gold-hi);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.s3-project-tabs {
+  display: flex;
+  gap: 10px;
+  margin: 0.6rem 0;
+}
+
+.s3-shell .s3-panel-body button.s3-fact,
+.s3-shell .s3-panel-body button.s3-file-link {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--s3-text);
+  text-align: left;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.s3-shell .s3-panel-body button.s3-fact:hover,
+.s3-shell .s3-panel-body button.s3-file-link:hover {
+  color: var(--s3-gold-hi);
+  text-decoration: underline;
+}
+
+.s3-facts ul,
+.s3-missed ul {
+  margin: 0 0 0.6rem;
+  padding-left: 1.1rem;
+}
+
+.s3-files-tools {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 0.5rem;
+}
+
+.s3-files-tools select {
+  width: auto;
+}
+
+.s3-file-table td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.s3-row-missed td {
+  color: #ffc2a8;
+}
+
+.s3-fact-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--s3-gold);
+}
+
+.s3-detail th {
+  width: 9rem;
+  color: var(--s3-dim);
+}
+
+.s3-detail ul {
+  margin: 0;
+  padding-left: 1rem;
+}
+
+/* @node: F16.12 — Settings window and the Save panel. */
+.s3-settings-section {
+  margin: 0 0 1rem;
+  padding: 0 0 0.8rem;
+  border-bottom: 1px solid rgba(236, 184, 92, 0.2);
+}
+
+.s3-settings-section:last-child {
+  border-bottom: 0;
+}
+
+.s3-settings-section h3 {
+  color: var(--s3-gold);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.s3-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  margin: 0.4rem 0;
+}
+
+.s3-confirm {
+  margin: 0.6rem 0;
+  padding: 10px 12px;
+  border: 1px solid var(--s3-btn-edge);
+  border-radius: 12px;
+  background: rgba(60, 16, 12, 0.55);
+}
+
+.s3-confirm p {
+  margin: 0.3rem 0;
+}
+
+/* @node: F16.13 — Code and Code Files: tree, code, and the dotted not-committed branch. */
+.s3-code-window {
+  display: grid;
+  grid-template-columns: minmax(180px, 30%) minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.s3-popup-wide .s3-popup-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.s3-popup-wide .s3-code-window {
+  flex: 1;
+}
+
+.s3-code-tree,
+.s3-code-view {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--s3-line);
+  border-radius: 12px;
+  background: #0b0b0c;
+}
+
+.s3-code-tree {
+  padding: 6px;
+}
+
+.s3-code-view {
+  padding: 8px 10px;
+}
+
+.s3-tree {
+  margin: 0;
+  padding-left: 0.7rem;
+  list-style: none;
+}
+
+.s3-code-tree > .s3-tree {
+  padding-left: 0;
+}
+
+.s3-shell .s3-code-tree details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.s3-shell .s3-code-tree summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--s3-dim);
+}
+
+.s3-shell .s3-popup button.s3-tree-file {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 24px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--s3-text);
+  font-size: 0.84rem;
+  text-align: left;
+}
+
+.s3-shell .s3-popup button.s3-tree-file.is-on {
+  background: rgba(255, 190, 90, 0.16);
+}
+
+.s3-tree-unread {
+  opacity: 0.55;
+}
+
+.s3-shell .s3-popup button.s3-tree-changed {
+  color: var(--s3-gold-hi);
+}
+
+.s3-tree-count {
+  color: var(--s3-gold);
+  font-size: 0.75rem;
+}
+
+.s3-code {
+  margin: 0;
+  color: var(--s3-text);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.s3-code-n {
+  display: inline-block;
+  width: 3.4em;
+  margin-right: 0.8em;
+  color: var(--s3-faint);
+  text-align: right;
+  user-select: none;
+}
+
+.s3-code-line.is-hot {
+  background: rgba(255, 170, 60, 0.18);
+}
+
+.s3-code-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.s3-branch {
+  display: grid;
+  grid-template-columns: auto;
+  justify-items: start;
+  gap: 0;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.s3-branch-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 999px;
+  color: var(--s3-dim);
+  font-size: 0.78rem;
+}
+
+.s3-branch-line {
+  width: 0;
+  height: 18px;
+  margin-left: 18px;
+  border-left: 2px dotted var(--s3-gold);
+}
+
+.s3-branch-new {
+  border-style: dotted;
+  border-color: var(--s3-gold);
+  color: var(--s3-gold-hi);
+}
+
+.s3-branch-list {
+  margin: 4px 0 6px 18px;
+  padding-left: 12px;
+  border-left: 2px dotted var(--s3-gold);
+  color: var(--s3-dim);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .s3-code-window {
+    grid-template-columns: 1fr;
+    grid-template-rows: 34% 1fr;
+  }
+}
+
+/* @node: F16.14 — Gold everywhere in Screen 3 panels and the Edit workspace: no blue link, focus, form or
+   selection colours from the browser. Dark blue / purple stays in the backgrounds only. */
+.s3-shell {
+  accent-color: var(--s3-gold);
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 196, 100, 0.45) transparent;
+}
+
+.s3-shell ::selection {
+  background: rgba(255, 190, 90, 0.35);
+  color: #fff8e2;
+}
+
+.s3-shell a,
+.s3-shell a:visited {
+  color: var(--s3-gold-hi);
+}
+
+.s3-shell *:focus-visible {
+  outline-color: var(--s3-gold-hi);
+}
+
+.s3-shell p,
+.s3-shell li,
+.s3-shell td,
+.s3-shell th,
+.s3-shell legend,
+.s3-shell h2,
+.s3-shell h3,
+.s3-shell h4,
+.s3-shell summary,
+.s3-shell label,
+.s3-shell code {
+  color: inherit;
+}
+
+.s3-shell .s3-panel,
+.s3-shell .s3-popup,
+.s3-shell .s3-menu {
+  color: var(--s3-text);
+}
+
+.s3-shell fieldset,
+.s3-shell hr,
+.s3-shell .finding-detail,
+.s3-shell .error-panel,
+.s3-shell .proposal-card,
+.s3-shell table,
+.s3-shell th,
+.s3-shell td,
+.s3-shell pre {
+  border-color: var(--s3-line);
+}
+
+.s3-shell pre,
+.s3-shell code {
+  color: var(--s3-text);
+  background: rgba(11, 11, 12, 0.6);
+}
+
+.s3-shell .edit-outline,
+.s3-shell .edit-lasso {
+  border: 2px dashed var(--s3-gold);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.s3-shell .edit-handle {
+  background: #1a1008;
+  border: 2px solid var(--s3-gold-hi);
+}
+
+.s3-shell .s3-panel-body *:not(.s3-btn-face):not(svg):not(path):not(circle):not(rect):not(ellipse) {
+  border-color: var(--s3-line);
+}
+
+/* @node: F16.15 — The Edit workspace: Word-style ribbon on top, large open canvas below. Gold lines and icons
+   on dark backgrounds only. */
+.s3-panel-body:has(> .s3-workspace) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.s3-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+
+.s3-ribbon {
+  flex: none;
+  border-bottom: 1px solid var(--s3-line);
+  background: rgba(14, 14, 15, 0.85);
+}
+
+.s3-ribbon-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.s3-shell .s3-panel-body button.s3-rtab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--s3-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.s3-shell .s3-panel-body button.s3-rtab[aria-selected='true'] {
+  border-color: var(--s3-line-hi);
+  background: rgba(40, 22, 10, 0.55);
+  color: var(--s3-gold-hi);
+}
+
+.s3-ribbon-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--s3-line-hi);
+}
+
+.s3-ribbon-gap {
+  flex: 1;
+}
+
+.s3-ws-notice {
+  flex: none;
+  margin: 0;
+  padding: 3px 10px;
+  color: var(--s3-gold-hi);
+  font-size: 0.78rem;
+}
+
+.s3-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 206, 120, 0.12) 1px, transparent 1.5px) 0 0 / 18px 18px,
+    #0b0b0c;
+}
+
+.s3-canvas.has-rulers .s3-board {
+  margin: 18px 0 0 18px;
+}
+
+.s3-canvas[data-tool='hand'] .s3-board {
+  cursor: grab;
+}
+
+.s3-canvas[data-tool='select'] .s3-board {
+  cursor: default;
+}
+
+.s3-canvas-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: rgba(255, 206, 120, 0.35);
+}
+
+.s3-board {
+  position: absolute;
+  overflow: hidden;
+  outline: 1px solid var(--s3-line-hi);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 22px rgba(255, 168, 64, 0.16);
+  background-repeat: no-repeat;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.s3-board:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+}
+
+.s3-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 190, 90, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 190, 90, 0.18) 1px, transparent 1px);
+  pointer-events: none;
+}
+
+.s3-obj {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  outline: 1px dashed rgba(255, 196, 100, 0.16);
+  pointer-events: none;
+}
+
+.s3-obj.is-sel {
+  z-index: 5;
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 1px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(255, 170, 60, 0.5);
+}
+
+.s3-obj.is-locked {
+  outline-style: dotted;
+}
+
+.s3-obj-text {
+  display: block;
+  overflow: hidden;
+  padding: 0 1px;
+  line-height: 1.2;
+  white-space: pre-wrap;
+}
+
+.s3-handles {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.s3-h-resize,
+.s3-h-rotate {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--s3-gold-hi);
+  background: #1a1008;
+  pointer-events: auto;
+}
+
+.s3-h-resize {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
+}
+
+.s3-h-rotate {
+  top: -26px;
+  left: calc(50% - 6px);
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.s3-h-rotate::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 3px;
+  width: 2px;
+  height: 14px;
+  background: var(--s3-gold-hi);
+}
+
+.s3-guide {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.s3-guide-v {
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #ffb347;
+}
+
+.s3-guide-h {
+  left: 0;
+  right: 0;
+  border-top: 1px solid #ffb347;
+}
+
+.s3-board-ink {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.s3-board-ink polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.s3-board-ink .ink-lasso {
+  fill: rgba(255, 196, 90, 0.12);
+  stroke: #ffb347;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.s3-board-ink .ink-erase {
+  stroke: rgba(255, 230, 190, 0.6);
+  stroke-width: 14;
+}
+
+.s3-board-ink .ink-pen {
+  stroke: #ffb347;
+  stroke-width: 2;
+}
+
+.s3-board-ink .ink-box {
+  fill: rgba(255, 196, 90, 0.1);
+  stroke: #ffb347;
+  stroke-dasharray: 4 3;
+}
+
+.s3-text-input {
+  position: absolute;
+  z-index: 9;
+  min-width: 120px;
+  padding: 2px 4px;
+  border: 1px dashed var(--s3-gold-hi);
+  background: rgba(255, 255, 255, 0.9);
+  color: #000;
+  font: inherit;
+}
+
+.s3-ruler {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  background: #121213;
+  color: var(--s3-faint);
+  font-size: 9px;
+  cursor: copy;
+}
+
+.s3-ruler-x {
+  top: 0;
+  left: 18px;
+  right: 0;
+  height: 18px;
+  border-bottom: 1px solid var(--s3-line);
+}
+
+.s3-ruler-y {
+  top: 18px;
+  left: 0;
+  bottom: 0;
+  width: 18px;
+  border-right: 1px solid var(--s3-line);
+}
+
+.s3-ruler span {
+  position: absolute;
+  padding-left: 2px;
+  border-left: 1px solid var(--s3-line);
+  line-height: 18px;
+}
+
+.s3-ruler-y span {
+  padding-top: 1px;
+  border-top: 1px solid var(--s3-line);
+  border-left: 0;
+  line-height: 1;
+}
+
+.s3-swatches {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.s3-shell .s3-menu button.s3-swatch {
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 206, 120, 0.4);
+  border-radius: 6px;
+}
+
+.s3-shell .s3-menu button.s3-swatch[aria-pressed='true'] {
+  border: 2px solid var(--s3-gold-hi);
+}
+
+.s3-swatch-sm {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+
+.s3-dot {
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--s3-gold);
+}
+
+.s3-pick-list {
+  max-height: 220px;
+  margin: 4px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.s3-shell .s3-menu .s3-pick-list button {
+  display: block;
+  width: 100%;
+  margin: 2px 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--s3-text);
+  font-size: 0.82rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.s3-shell .s3-menu .s3-pick-list button[aria-pressed='true'] {
+  border-color: var(--s3-gold-hi);
+  background: rgba(255, 190, 90, 0.14);
+}
+
+.s3-layers {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.s3-layers li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255, 206, 120, 0.12);
+}
+
+.s3-layers li.is-on .s3-layer-name {
+  color: var(--s3-gold-hi);
+}
+
+.s3-shell .s3-menu button.s3-layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--s3-text);
+  font-size: 0.8rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s3-crop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.s3-bg-now {
+  color: var(--s3-gold-hi);
+}
+
+/* @node: F16.16 — Double-buffered stage frames: the next build loads hidden, then swaps in (no flash). */
+.s3-stage .preview-frame-box .s3-frame.is-back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* A folded side takes no room at all (it stays mounted, so the AI form and the preview keep their state). */
+.s3-shell .s3-body.fold-right .shell-panel.s3-panel {
+  flex: 0 0 0;
+  padding: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.s3-body.fold-left .s3-stage-wrap {
+  visibility: hidden;
+}
+
+.s3-body.fold-right .s3-stage-wrap {
+  flex-basis: calc(100% - 14px);
+}
+
+/* Icons that sit over the user's page (selection chips, Compare) get a solid dark face so they read on any page. */
+.s3-shell .s3-chips .s3-btn-face,
+.s3-shell .s3-compare-controls .s3-btn-face {
+  background: rgba(16, 16, 17, 0.9);
+}

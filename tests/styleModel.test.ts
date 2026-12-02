@@ -16,7 +16,9 @@ describe('style model (3B-1 recipe properties)', () => {
     expect(isSafeDeclaration({ prop: 'min-width', value: '44px' })).toBe(true);
     expect(isSafeDeclaration({ prop: 'min-height', value: '44px; color: red' })).toBe(false);
     expect(isSafeDeclaration({ prop: 'display', value: 'inline-block' })).toBe(true);
-    for (const v of ['none', 'block', 'flex', 'grid', 'inline', 'INLINE-BLOCK', 'inline-block ', '']) expect(isSafeDeclaration({ prop: 'display', value: v }), JSON.stringify(v)).toBe(false);
+    // F16.15: the Edit canvas's auto layout also writes flex and grid; every other value is still refused.
+    for (const v of ['none', 'block', 'inline', 'INLINE-BLOCK', 'inline-block ', '', 'flex; color: red']) expect(isSafeDeclaration({ prop: 'display', value: v }), JSON.stringify(v)).toBe(false);
+    for (const v of ['flex', 'grid']) expect(isSafeDeclaration({ prop: 'display', value: v })).toBe(true);
   });
   it('new properties are appended in the fixed order after the existing ones', () => {
     const merged = mergeStyle([{ prop: 'color', value: 'red' }], [{ prop: 'display', value: 'inline-block' }, { prop: 'min-height', value: '44px' }, { prop: 'min-width', value: '44px' }, { prop: 'width', value: '10px' }]);

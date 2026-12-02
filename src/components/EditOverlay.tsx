@@ -1,4 +1,5 @@
 // @node: F8.7
+// @node: F16.8 (free-form Lasso loop that lifts the element out, and a small chip row of tool icons beside it)
 // The overlay above the preview in Edit mode: it takes the pointer (so no page code ever gets an event),
 // draws dashed outlines, three handles for one element, and the lasso box. Black, white, and dashes only.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -9,6 +10,18 @@ import { size as sizeDecl } from '../edit/styleModel';
 import type { EditActions } from '../hooks/useEditPad';
 import type { ElementEntry } from '../preview/previewDocument';
 import type { EditTool } from '../store/editSlice';
+import { loopSelect, type Pt } from '../edit/shapeModel';
+import { editMenu, openEditMenu, type EditMenuId } from '../store/screen3Ui';
+import { IconButton } from './screen3/IconButton';
+import type { IconName } from './screen3/icons';
+
+const CHIPS: ReadonlyArray<{ id: EditMenuId; icon: IconName; label: string }> = [
+  { id: 'shape', icon: 'shape', label: 'Shape' },
+  { id: 'fonts', icon: 'font', label: 'Fonts' },
+  { id: 'colour', icon: 'drop', label: 'Colour' },
+  { id: 'size', icon: 'resize', label: 'Size' },
+];
+const MAX_LOOP_POINTS = 4000;
 
 export interface EditOverlayProps {
   selection: readonly string[];
@@ -23,7 +36,7 @@ export function EditOverlay({ selection, tool, enabled, pad }: EditOverlayProps)
   const buildId = info.buildId;
   const frame = previewHandle.frame;
   const [rects, setRects] = useState<Rect[]>([]);
-  const [lasso, setLasso] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const [lasso, setLasso] = useState<Pt[] | null>(null);
   const drag = useRef<{ handle: Handle; rect: Rect; x: number; y: number; px: number; py: number; last?: { width?: number; height?: number }; frame: number | null } | null>(null);
   const known = useRef(new Map<number, string>());
   known.current = new Map(elements.filter((e) => e.key).map((e) => [e.id, e.key!]));
@@ -61,7 +74,7 @@ export function EditOverlay({ selection, tool, enabled, pad }: EditOverlayProps)
         if (!doc) return;
         const p = local(e);
         (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-        if (tool === 'lasso') { setLasso({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }); return; }
+        if (tool === 'lasso') { setLasso([p]); return; }
         if (tool === 'background') {
           // The page body is not an element of the table, so Background selects the outermost elements (the page's top level).
           const all = readRects(doc, [...known.current.keys()]);
@@ -76,7 +89,11 @@ export function EditOverlay({ selection, tool, enabled, pad }: EditOverlayProps)
       }}
       onPointerMove={(e) => {
         const p = local(e);
-        if (lasso) { setLasso({ ...lasso, x1: p.x, y1: p.y }); return; }
+        if (lasso) {
+          const last = lasso[lasso.length - 1]!;
+          if (lasso.length < MAX_LOOP_POINTS && Math.hypot(p.x - last.x, p.y - last.y) >= 3) setLasso([...lasso, p]);
+          return;
+        }
         const d = drag.current;
         if (!d) return;
         d.px = p.x;
@@ -95,10 +112,17 @@ export function EditOverlay({ selection, tool, enabled, pad }: EditOverlayProps)
       onPointerUp={() => {
         const doc = docNow();
         if (lasso && doc) {
-          const box = { left: Math.min(lasso.x0, lasso.x1), top: Math.min(lasso.y0, lasso.y1), width: Math.abs(lasso.x1 - lasso.x0), height: Math.abs(lasso.y1 - lasso.y0) };
+          const xs = lasso.map((q) => q.x);
+          const ys = lasso.map((q) => q.y);
+          const box = { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
           const all = readRects(doc, [...known.current.keys()]);
-          const r = lassoSelect(all, box);
-          pad.select(r.ids.map((id) => known.current.get(id)!).filter(Boolean));
+          // A drawn loop selects what it goes around; a short straight drag falls back to the box.
+          let ids = lasso.length >= 6 ? loopSelect(all, lasso).slice(0, 20) : [];
+          if (ids.length === 0) ids = lassoSelect(all, box).ids;
+          const keys = ids.map((id) => known.current.get(id)!).filter(Boolean);
+          pad.select(keys);
+          const one = ids.length === 1 ? all.find((r) => r.id === ids[0]) : undefined;
+          editMenu.update((st) => ({ ...st, loop: one && keys[0] && lasso.length >= 3 ? { points: lasso, key: keys[0], box: { left: one.left, top: one.top, width: one.width, height: one.height } } : null }));
           setLasso(null);
           return;
         }
@@ -114,7 +138,14 @@ export function EditOverlay({ selection, tool, enabled, pad }: EditOverlayProps)
       onPointerCancel={() => { const d = drag.current; drag.current = null; if (d?.frame) cancelAnimationFrame(d.frame); pad.cancelLive(['width', 'height']); setLasso(null); }}
       onWheel={(e) => { const doc = docNow(); if (doc?.defaultView) scrollPreview(doc.defaultView, e.deltaX, e.deltaY); }}
     >
-      {rects.map((r) => <div key={r.id} className="edit-outline" style={{ left: r.left, top: r.top, width: r.width, height: r.height }} />)}
+      {rects.map((r) => <div key={r.id} className={tool === 'lasso' ? 'edit-outline is-lifted' : 'edit-outline'} style={{ left: r.left, top: r.top, width: r.width, height: r.height }} />)}
+      {single && tool !== 'background' && (
+        <div className="s3-chips" style={{ left: Math.max(4, single.left + single.width + 8), top: Math.max(4, single.top) }}>
+          {CHIPS.map((c) => (
+            <IconButton key={c.id} icon={c.icon} label={c.label} size="sm" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => openEditMenu(c.id, e.currentTarget)} />
+          ))}
+        </div>
+      )}
       {single && (['right', 'bottom', 'corner'] as Handle[]).map((h) => (
         <div
           key={h}
@@ -133,7 +164,11 @@ export function EditOverlay({ selection, tool, enabled, pad }: EditOverlayProps)
           }}
         />
       ))}
-      {lasso && <div className="edit-lasso" style={{ left: Math.min(lasso.x0, lasso.x1), top: Math.min(lasso.y0, lasso.y1), width: Math.abs(lasso.x1 - lasso.x0), height: Math.abs(lasso.y1 - lasso.y0) }} />}
+      {lasso && (
+        <svg className="edit-lasso-path" aria-hidden="true">
+          <polyline points={lasso.map((q) => `${q.x},${q.y}`).join(' ')} />
+        </svg>
+      )}
     </div>
   );
 }

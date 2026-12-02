@@ -45,10 +45,26 @@ export interface PrepView {
 }
 
 /**
- * The parts each screen needs, in the order they are prepared. Screen 3 (Studio sandbox and
- * Paint-style editor) has no heavy art yet, so the list is honestly empty for now.
+ * The parts each screen needs, in the order they are prepared. Screen 3 (@node: F16.3): the
+ * sitting skeleton model (decoded and compiled ahead), then the ground and lava pictures
+ * (warmed into the HTTP cache; Screen 3 closes their decoded copies when it opens).
  */
-export const PREP_PARTS: readonly PrepPart[] = [];
+const ASSET3 = `${import.meta.env.BASE_URL}asset/screen3/`;
+export const PREP_PARTS: readonly PrepPart[] = [
+  { id: 's3-skeleton', screen: 3, kind: 'model', url: `${ASSET3}Skeleton_Warrior.glb`, label: 'Skeleton model' },
+  { id: 's3-ground', screen: 3, kind: 'image', url: `${ASSET3}pumpkin-ground.png`, label: 'Ground and pumpkin picture' },
+  { id: 's3-lava', screen: 3, kind: 'image', url: `${ASSET3}lava-header.jpg`, label: 'Lava bar picture' },
+];
+
+/** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */
+export function releasePictures(screen: PrepScreen): void {
+  for (const part of partsFor(screen)) {
+    if (part.kind !== 'image') continue;
+    const d = decoded.get(part.url);
+    if (d?.kind === 'image') d.bitmap.close();
+    decoded.delete(part.url);
+  }
+}
 
 export const PART_TIMEOUT_MS = 10_000;
 

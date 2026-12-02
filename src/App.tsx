@@ -62,7 +62,7 @@ export function App() {
   const session = useSessionRestore(ingestion, preview);
   const sessionView = useSessionView();
   const ingestionRunId = useStudioStore((s) => s.ingestion.runId);
-  const studioSession = useMemo(() => ({ onReset: session.resetSession, savedRows: () => describeSavedData(browserStorage()) }), [session]);
+  const studioSession = useMemo(() => ({ onReset: session.resetSession, savedRows: () => describeSavedData(browserStorage()), onBackKeep: session.backToStartKeep }), [session]); // @node: F16.12 (Back to Start keeps the saved work)
   useLayoutPersistence();
   useShellReset();
 

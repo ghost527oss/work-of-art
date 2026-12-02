@@ -74,3 +74,35 @@ export function contentSize(doc: Document, id: number): { width: number; height:
   const h = parseFloat(cs.height);
   return { width: clamp(Number.isFinite(w) ? w : el.clientWidth), height: clamp(Number.isFinite(h) ? h : el.clientHeight) };
 }
+
+/**
+ * @node: F16.15 What the Edit canvas needs to mirror one element: a style reader (computed style, read only), its
+ * own text when it holds no child elements (at most 120 characters), and its transform values. Never writes.
+ */
+export function readMirror(doc: Document, id: number): { style(prop: string): string; text?: string; leaf: boolean; translate: string; rotate: string; scale: string; zIndex: string } | null {
+  const el = byId(doc, id);
+  const win = doc.defaultView;
+  if (!el || !win) return null;
+  const cs = win.getComputedStyle(el);
+  const leaf = el.children.length === 0;
+  const raw = leaf ? (el.textContent ?? '').replace(/\s+/g, ' ').trim() : '';
+  return {
+    style: (p) => cs.getPropertyValue(p),
+    ...(raw ? { text: raw.slice(0, 120) } : {}),
+    leaf,
+    translate: cs.getPropertyValue('translate'),
+    rotate: cs.getPropertyValue('rotate'),
+    scale: cs.getPropertyValue('scale'),
+    zIndex: cs.getPropertyValue('z-index'),
+  };
+}
+
+/** The page background as the canvas shows it (body, else html), read only. */
+export function readPageBackground(doc: Document): { color: string; image: string } {
+  const win = doc.defaultView;
+  if (!win || !doc.body) return { color: '#ffffff', image: '' };
+  const b = win.getComputedStyle(doc.body);
+  const h = win.getComputedStyle(doc.documentElement);
+  const transparent = (c: string) => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
+  return { color: transparent(b.backgroundColor) ? (transparent(h.backgroundColor) ? '#ffffff' : h.backgroundColor) : b.backgroundColor, image: b.backgroundImage !== 'none' ? b.backgroundImage : '' };
+}

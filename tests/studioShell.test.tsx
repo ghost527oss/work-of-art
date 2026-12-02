@@ -30,23 +30,32 @@ function read(rel: string) {
 }
 
 describe('StudioToolbar', () => {
-  it('renders six buttons in the approved order inside a labelled nav', () => {
+  // F16.4: the toolbar became round custom-icon buttons (names in aria-label, hover help in data-hint), with Settings first.
+  const names = (html: string) => [...html.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+  it('renders the round icon buttons in the approved order inside a labelled nav, with no visible text', () => {
     const html = toolbar(null);
-    expect(html).toContain('<nav class="toolbar" aria-label="Studio tools">');
-    const labels = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
-    expect(labels).toEqual(['Edit', 'AI Chat', 'Log', 'History', 'Journal', 'Skeleton Crew']);
-    expect(TOOLBAR_PANELS.map((p) => p.id)).toEqual(['edit', 'ai', 'log', 'history', 'journal']);
+    expect(html).toContain('<nav class="toolbar s3-toolbar" aria-label="Studio tools">');
+    expect(names(html)).toEqual(['Edit', 'History', 'Save', 'AI Chat', 'Log', 'Journal', 'Skeleton Crew']);
+    expect(TOOLBAR_PANELS.map((p) => p.id)).toEqual(['edit', 'history', 'save', 'ai', 'log', 'journal']);
+    expect(html.replace(/<[^>]+>/g, '')).toBe('');
+    const withSettings = renderToStaticMarkup(createElement(StudioToolbar, { openPanel: null, onTogglePanel: noop, onSkeleton: noop, onSettings: noop }));
+    expect(names(withSettings)[0]).toBe('Settings');
+  });
+  it('uses the asked-for icons: skeleton for Skeleton Crew, notebook for Log, smiley bot for AI Chat, clock for History', () => {
+    expect(Object.fromEntries(TOOLBAR_PANELS.map((p) => [p.id, p.icon]))).toMatchObject({ log: 'notebook', ai: 'bot', history: 'clock', edit: 'palette', save: 'download', journal: 'book' });
+    expect(read('../src/components/StudioToolbar.tsx')).toContain('icon="skull" label={SKELETON_LABEL}');
   });
   it('marks only the open panel as pressed and gives Skeleton Crew no aria-pressed', () => {
     const html = toolbar('log');
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-    expect(html).toMatch(/aria-pressed="true">Log</);
-    expect(html.match(/aria-pressed="false"/g)).toHaveLength(4);
-    expect(html).toMatch(/<button type="button">Skeleton Crew<\/button>/);
+    expect(html).toMatch(/aria-label="Log" data-hint="Log" aria-pressed="true" data-panel="log"/);
+    expect(html.match(/aria-pressed="false"/g)).toHaveLength(5);
+    expect(html).toMatch(/aria-label="Skeleton Crew" data-hint="Skeleton Crew" data-crew=""/);
+    expect(html).not.toMatch(/aria-label="Skeleton Crew"[^>]*aria-pressed/);
   });
   it('gives each panel button a data-panel id so focus can return to it', () => {
     const html = toolbar(null);
-    for (const id of ['edit', 'ai', 'log', 'history', 'journal']) expect(html).toContain(`data-panel="${id}"`);
+    for (const id of ['edit', 'ai', 'log', 'history', 'journal', 'save']) expect(html).toContain(`data-panel="${id}"`);
   });
   it('shows nothing pressed when no panel is open', () => {
     expect(toolbar(null)).not.toContain('aria-pressed="true"');
@@ -57,36 +66,39 @@ describe('StudioToolbar', () => {
 });
 
 describe('PanelFrame', () => {
+  // F16.4: Collapse, Wide/Narrow, and Close are icon buttons (names in aria-label).
   it('expanded narrow: title and the Collapse, Wide, and Close buttons', () => {
     const html = frame();
     expect(html).toContain('aria-label="AI Chat"');
     expect(html).toContain('panel-narrow');
     expect(html).toContain('<h2>AI Chat</h2>');
-    expect(html).toContain('>Collapse<');
-    expect(html).toContain('>Wide<');
-    expect(html).toContain('>Close<');
+    expect(html).toContain('aria-label="Collapse"');
+    expect(html).toContain('aria-label="Wide"');
+    expect(html).toContain('aria-label="Close"');
     expect(html).not.toContain('Expand');
     expect(html).not.toMatch(/<aside[^>]* hidden/);
   });
   it('the collapse/expand toggle is the same button in the same place in both states (keeps keyboard focus)', () => {
-    const expanded = frame();
-    const collapsed = frame({ collapsed: true });
-    const firstButton = (html: string) => html.match(/<button[^>]*>[^<]*<\/button>/)![0];
-    expect(firstButton(expanded)).toContain('>Collapse<');
-    expect(firstButton(collapsed)).toContain('>Expand<');
+    const firstButton = (html: string) => html.match(/<button[^>]*>/)![0];
+    expect(firstButton(frame())).toContain('aria-label="Collapse"');
+    expect(firstButton(frame({ collapsed: true }))).toContain('aria-label="Expand AI Chat"');
   });
   it('wide shows the Narrow button and the wide class', () => {
     const html = frame({ width: 'wide' });
     expect(html).toContain('panel-wide');
-    expect(html).toContain('>Narrow<');
-    expect(html).not.toContain('>Wide<');
+    expect(html).toContain('aria-label="Narrow"');
+    expect(html).not.toContain('aria-label="Wide"');
   });
   it('collapsed: one Expand button named with the title, and a hidden body that still holds the children', () => {
     const html = frame({ collapsed: true });
     expect(html).toContain('aria-label="Expand AI Chat"');
-    expect(html).not.toContain('>Collapse<');
-    expect(html).toMatch(/<div class="panel-body" hidden="">BODY<\/div>/);
+    expect(html).not.toContain('aria-label="Collapse"');
+    expect(html).toMatch(/<div class="panel-body s3-panel-body" hidden="">BODY<\/div>/);
     expect(html).toContain('panel-collapsed');
+  });
+  it('shows the tab strip only while expanded', () => {
+    expect(frame({ tabs: createElement('span', { className: 'tabs' }) })).toContain('class="tabs"');
+    expect(frame({ collapsed: true, tabs: createElement('span', { className: 'tabs' }) })).not.toContain('class="tabs"');
   });
   it('closed: the whole aside is hidden but its children are still rendered', () => {
     const html = frame({ open: false });

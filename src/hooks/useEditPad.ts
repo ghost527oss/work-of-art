@@ -43,6 +43,12 @@ export interface EditActions {
   keepSuggestion(elementKey: string, property: string): void;
   discardSuggestion(elementKey: string, property: string): void;
   setReply(text: string): void;
+  /**
+   * @node: F16.15 The Edit canvas's code engine: replace a whole file of the practice copy (a drawing inserted,
+   * the page background changed, an element duplicated or removed) as one History entry, like any other edit.
+   * Returns null when recorded, else the plain reason.
+   */
+  writeFile(path: string, newContent: string, title: string, editKey?: string): string | null;
 }
 
 export interface EditController { actions: EditActions; dispose(): void }
@@ -187,6 +193,24 @@ export function createEditController(studio: Store<StudioState> = studioStore, i
       scheduleRecheck();
     },
     setReply(text) { if (!disposed) studio.update((s) => setReply(s, text)); },
+    writeFile(path, newContent, title, editKey) {
+      if (disposed) return 'The editor is closed.';
+      const s0 = studio.getState();
+      if (!s0.snapshot) return 'Nothing is loaded.';
+      const base = practiceContent(s0.snapshot, s0.work.applied, path);
+      if (base === undefined) return 'This file was not loaded.';
+      if (base === newContent) return null;
+      const doc = services.doc();
+      if (doc?.defaultView) previewHandle.pendingScroll = getScroll(doc.defaultView);
+      let reason: string | undefined;
+      studio.update((s) => {
+        const r = applyUserEdit(s, { path, baseHash: hashText(base), newContent, editKey: editKey ?? `canvas:${path}:${services.newId()}`, title }, { now: services.now(), mode: 'self_editing', newId: services.newId });
+        reason = r.recorded ? undefined : r.reason;
+        return r.state;
+      });
+      scheduleRecheck();
+      return reason ?? null;
+    },
   };
 
   return {
@@ -215,6 +239,7 @@ export function useEditPad(): EditActions {
     keepSuggestion: (k, p) => ref.current?.actions.keepSuggestion(k, p),
     discardSuggestion: (k, p) => ref.current?.actions.discardSuggestion(k, p),
     setReply: (t) => ref.current?.actions.setReply(t),
+    writeFile: (p, c, t, k) => (ref.current ? ref.current.actions.writeFile(p, c, t, k) : 'The editor is not ready.'),
   }), []);
   useEffect(() => {
     const c = createEditController(studioStore, previewInfoStore, {

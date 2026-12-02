@@ -1,5 +1,7 @@
 // @node: F4.8
 // @node: F8.7 (the full Edit pad when `pad` is given; otherwise the 2B text)
+// @node: F16.4 (no "Mode" line on Screen 3)
+// @node: F16.8 (the Edit dock with small menus replaces the long form; Undo and Redo are icons)
 // The Edit panel. Opening it pauses the practice run (2B). With the Edit pad (2E-2) it edits the preview's page.
 import { useEffect, useSyncExternalStore } from 'react';
 import { EDIT_LIMITS } from '../config/editLimits';
@@ -12,8 +14,11 @@ import type { HarnessActions } from '../hooks/useHarness';
 import type { EditActions } from '../hooks/useEditPad';
 import type { PreviewActions } from '../hooks/usePreview';
 import { useRecipe, offerFor, NEED_FULL_CHECK, FULL_WIDTHS } from '../hooks/useRecipe';
+import { sandboxControls } from '../store/screen3Ui';
 import { studioStore, useStudioStore } from '../store/useStudioStore';
-import { EditTools, LayoutFixList, PreviewOnlyList, PropertyForm, SelectionInfo } from './EditPads';
+import { LayoutFixList, PreviewOnlyList, SelectionInfo } from './EditPads';
+import { EditDock } from './screen3/EditDock';
+import { IconButton } from './screen3/IconButton';
 
 export interface EditPanelProps {
   mode: 'automation' | 'self_editing';
@@ -63,20 +68,15 @@ function Pad({ pad, preview, harness }: Required<Omit<EditPanelProps, 'mode'>>) 
       {availability && <p role="status">{availability}</p>}
       {edit.reply && <p className="note">{edit.reply}</p>}
       <p>Changes here edit PatchBay&apos;s practice copy only. Your repository is never changed.</p>
-      <p>
-        <button type="button" onClick={() => harness.run('undo')}>Undo</button>{' '}
-        <button type="button" onClick={() => harness.run('redo')}>Redo</button>{' '}
+      <p className="s3-undo-row">
+        <IconButton icon="undo" size="sm" label="Undo" hint="Undo the last change" onClick={() => harness.run('undo')} />
+        <IconButton icon="redo" size="sm" label="Redo" hint="Redo" onClick={() => harness.run('redo')} />
         {lastReply && (lastReply.command === 'undo' || lastReply.command === 'redo') && <span className="note">{lastReply.reply}</span>}
       </p>
       <p className="note">History: {applied.length + undone.length} changes. Type undo or redo in AI Chat, or use the buttons above.</p>
-      <EditTools tool={edit.tool} disabled={disabled} onTool={pad.setTool} elements={info.elements} onPick={(k) => pad.select([k])} />
+      <EditDock pad={pad} tool={edit.tool} selection={edit.selection} disabled={disabled} elements={info.elements} />
       {edit.notice && <p className="note">{edit.notice}</p>}
       <SelectionInfo selected={selected} mappedCount={mappedCount} describe={describe} />
-      <PropertyForm
-        disabled={disabled || selected.length === 0}
-        onCommit={(decls) => { pad.commit(decls); }}
-        onResetGroup={(props) => { const keys = new Set(edit.selection); pad.removePreviewOnly((c) => keys.has(c.elementKey) && props.includes(c.property)); }}
-      />
       <PreviewOnlyList
         items={edit.previewOnly} suggestions={edit.suggestions} existing={existing}
         onRemove={(c) => pad.removePreviewOnly((x) => x === c)} onRemoveAll={() => pad.removePreviewOnly(() => true)}
@@ -90,8 +90,8 @@ function Pad({ pad, preview, harness }: Required<Omit<EditPanelProps, 'mode'>>) 
       <LayoutFixList
         findings={layoutFindings} isWorkbench={pv.mode === 'workbench'} canCheck={!disabled && pv.mode === 'static'}
         status={pv.layout.status === 'done' ? `Checked at ${pv.layout.widths.join(', ')} px.` : pv.layout.message ?? ''}
-        onCheck={() => { void previewInfoStore; document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="one"]')?.click(); }}
-        onCheckAll={() => document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="all"]')?.click()}
+        onCheck={() => { const ctl = sandboxControls.getState(); if (ctl) { ctl.check([pv.width === 0 ? 1024 : pv.width]); return; } document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="one"]')?.click(); }}
+        onCheckAll={() => { const ctl = sandboxControls.getState(); if (ctl) { ctl.check([375, 768, 1024]); return; } document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="all"]')?.click(); }}
         onTry={pad.tryFix}
         recipe={{
           busy: pv.recipe?.status === 'applying' || pv.recipe?.status === 'measuring',
@@ -108,11 +108,10 @@ function Pad({ pad, preview, harness }: Required<Omit<EditPanelProps, 'mode'>>) 
   );
 }
 
-export function EditPanel({ mode, pad, preview, harness }: EditPanelProps) {
+export function EditPanel({ pad, preview, harness }: EditPanelProps) {
   return (
     <section aria-labelledby="edit-heading">
       <h2 id="edit-heading">Edit</h2>
-      <p>Mode: {mode === 'self_editing' ? 'Self-editing' : 'Automation'}.</p>
       <p>Opening this panel pauses the practice run. Type resume in AI Chat to continue.</p>
       {pad && preview && harness ? <Pad pad={pad} preview={preview} harness={harness} /> : <p className="note">Editing tools arrive in sub-phase 2E.</p>}
     </section>
