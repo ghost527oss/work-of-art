@@ -10,6 +10,7 @@ import { KEPT_LINE, RestoreNotice } from '../src/components/RestoreNotice';
 import { ResumeBanner } from '../src/components/ResumeBanner';
 import { PRIVACY_LINE, SavedDataPanel } from '../src/components/SavedDataPanel';
 import { StartScreen } from '../src/components/StartScreen';
+import SettingsWindow from '../src/components/screen3/SettingsWindow';
 import { StudioLayout } from '../src/components/StudioLayout';
 import { buildSampleSnapshot } from '../src/data/sampleRepos';
 import type { SessionRecord, SavedRow } from '../src/store/sessionRecord';
@@ -121,16 +122,21 @@ describe('wiring (seeded store, server render)', () => {
     expect(plain).toContain('Loading repository');
     expect(buttons(plain)).toEqual(['Retry', 'Back to Start', 'Use sample']);
   });
-  it('Studio header: Back to Start then Reset session; Project info shows the saved-data block', () => {
+  // F16.4: Back to Start, Reset session, and the saved-data block left the main screen for the Settings window.
+  it('Screen 3 main view has no Back to Start, Reset session, or saved-data block; the Settings window has them', () => {
     const snap = buildSampleSnapshot('static-site', 1);
     const t = { owner: 'sample', repo: 'static-site', source: 'sample' as const, sampleId: 'static-site' };
     const s1 = beginIngestion(initialState(), t, 1);
     studioStore.setState(completeIngestion(s1, s1.ingestion.runId, snap, 2));
     const h = html(createElement(StudioLayout, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant: { send: () => null, cancel: noop, clear: noop } as never, session: { onReset: noop, savedRows: () => rows(true) } }));
-    const b = buttons(h);
-    expect(b.indexOf('Reset session')).toBe(b.indexOf('Back to Start') + 1);
-    expect(h).toContain('Saved in this browser');
-    const without = html(createElement(StudioLayout, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant: { send: () => null, cancel: noop, clear: noop } as never }));
-    expect(without).not.toContain('Reset session');
+    expect(h).not.toContain('Back to Start');
+    expect(h).not.toContain('Reset session');
+    expect(h).not.toContain('Saved in this browser');
+    expect(h).toContain('aria-label="Settings"');
+    const w = html(createElement(SettingsWindow, { onClose: noop, onBackToStart: noop, onReset: noop, savedRows: () => rows(true) }));
+    expect(w).toContain('aria-label="Back to Start"');
+    expect(w).toContain('aria-label="Reset session"');
+    expect(w).toContain('Saved in this browser');
+    expect(html(createElement(SettingsWindow, { onClose: noop, onBackToStart: noop }))).not.toContain('Reset session');
   });
 });

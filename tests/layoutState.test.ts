@@ -28,8 +28,10 @@ describe('layout defaults', () => {
   it('opens AI Chat, expanded, narrow', () => {
     expect(DEFAULT_LAYOUT).toEqual({ openPanel: 'ai', collapsed: false, width: 'narrow' });
   });
-  it('lists the five panels in toolbar order', () => {
-    expect(PANEL_ORDER).toEqual(['edit', 'ai', 'log', 'history', 'journal']);
+  it('lists the panels: the first five (older saved layouts) and then Project and Save (F16.4)', () => {
+    expect(PANEL_ORDER).toEqual(['edit', 'ai', 'log', 'history', 'journal', 'project', 'save']);
+    expect(isPanelId('project')).toBe(true);
+    expect(isPanelId('save')).toBe(true);
     expect(isPanelId('log')).toBe(true);
     expect(isPanelId('skeleton')).toBe(false);
     expect(isPanelId(3)).toBe(false);

@@ -101,12 +101,12 @@ describe('HistoryPanel', () => {
 });
 
 describe('EditPanel', () => {
-  it('shows mode, resume line, and the 2E line', () => {
+  it('shows the resume line and the 2E line, and no Mode line (F16.4 removed it from Screen 3)', () => {
     const m = html(createElement(EditPanel, { mode: 'self_editing' }));
-    expect(m).toContain('Mode: Self-editing.');
+    expect(m).not.toContain('Mode:');
     expect(m).toContain('Type resume in AI Chat to continue.');
     expect(m).toContain('Editing tools arrive in sub-phase 2E.');
-    expect(html(createElement(EditPanel, { mode: 'automation' }))).toContain('Mode: Automation.');
+    expect(html(createElement(EditPanel, { mode: 'automation' }))).not.toContain('Automation');
   });
 });
 
@@ -163,9 +163,11 @@ describe('wiring into the Studio (B9)', () => {
     shellStore.setState(INITIAL_VIEW);
   });
 
-  it('the Stop bar is on Screens 3, 4, and 5', () => {
+  it('Screen 3 stops through the lava bar toggle (no Stop bar text); Screens 4 and 5 keep the Stop bar (F16.4)', () => {
     seed();
-    expect(render()).toContain('stop-bar');
+    const s3 = render();
+    expect(s3).not.toContain('stop-bar');
+    expect(s3).toContain('data-toggle="start"');
     shellStore.setState({ screen: 'skeleton' } as typeof INITIAL_VIEW);
     expect(render()).toContain('stop-bar');
     shellStore.setState({ screen: 'domain', area: 'frontend' } as typeof INITIAL_VIEW);
@@ -187,8 +189,9 @@ describe('wiring into the Studio (B9)', () => {
     expect(m).toContain('chat-replies');
     expect(m).toContain('LINE ONE');
     expect(m).toContain('proposal-card');
-    expect(m).toContain('Waiting for your decision.');
-    expect(buttons(m)).toEqual(expect.arrayContaining(['Approve', 'Reject', 'Stop']));
+    expect(buttons(m)).toEqual(expect.arrayContaining(['Approve', 'Reject']));
+    // F16.4: Stop is the lava bar toggle, which shows progress while the run waits.
+    expect(m).toMatch(/aria-label="Stop" data-hint="Stop\. Waiting for you, \d+ of \d+"/);
   });
   it('History and Edit panels show their new content, Log has no placeholder note', () => {
     seed();
@@ -197,7 +200,7 @@ describe('wiring into the Studio (B9)', () => {
     layoutStore.setState({ openPanel: 'edit', collapsed: false, width: 'narrow' });
     const edit = render();
     expect(edit).toContain('Editing tools arrive in sub-phase 2E.');
-    expect(edit).toContain('Mode: Self-editing.');
+    expect(edit).not.toContain('Mode: Self-editing.');
     layoutStore.setState({ openPanel: 'log', collapsed: false, width: 'narrow' });
     expect(render()).not.toContain('arrive in sub-phase 2B');
   });

@@ -538,3 +538,219 @@ body.s3-locked #root {
     width: clamp(96px, 26vw, 150px);
   }
 }
+
+/* @node: F16.4 — The split frame (Sandbox | dotted divider | panel), the right panel with tabs, the round toolbar. */
+.s3-body {
+  position: relative;
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--s3-line);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(10, 7, 20, 0.94) 0%, rgba(12, 8, 24, 0.94) 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55) inset, 0 0 24px var(--s3-glow);
+}
+
+.s3-stage-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: radial-gradient(70% 60% at 50% 45%, #0e0a1c 0%, #08060f 100%);
+}
+
+.s3-divider {
+  position: relative;
+  flex: none;
+  width: 0;
+  margin: 12px 0;
+  border-left: 2px dashed rgba(232, 224, 255, 0.55);
+}
+
+.s3-divider-handle {
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+}
+
+.s3-divider-handle .s3-btn-face {
+  background: radial-gradient(circle at 34% 28%, #4b2b8f 0%, #2a1658 60%, #160b33 100%);
+  border-color: var(--s3-line-hi);
+  color: #f2ecff;
+  box-shadow: 0 0 12px rgba(132, 82, 245, 0.45);
+}
+
+.s3-shell .shell-panel.s3-panel {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: min(40%, 520px);
+  border: 0;
+  background:
+    radial-gradient(90% 70% at 100% 100%, rgba(110, 52, 220, 0.42) 0%, transparent 60%),
+    linear-gradient(180deg, #120b23 0%, #0f0a1f 100%);
+  color: var(--s3-text);
+}
+
+.s3-shell .shell-panel.s3-panel.panel-wide {
+  width: min(58%, 900px);
+}
+
+.s3-shell .shell-panel.s3-panel.panel-collapsed {
+  width: 56px;
+}
+
+.s3-shell .shell-panel.s3-panel[hidden] {
+  display: none;
+}
+
+.s3-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 8px;
+  border-bottom: 1px solid rgba(150, 110, 235, 0.22);
+}
+
+.s3-panel-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--s3-dim);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-collapsed .s3-panel-head {
+  justify-content: center;
+}
+
+.s3-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--s3-line);
+  border-radius: 14px;
+  background: rgba(30, 18, 60, 0.85);
+}
+
+.s3-tabs .s3-btn-face {
+  width: 44px;
+  height: 32px;
+  border-radius: 11px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: #d9cff8;
+}
+
+.s3-tabs .s3-btn[aria-pressed='true'] .s3-btn-face {
+  background: linear-gradient(180deg, #5b2fb8 0%, #3b1d82 100%);
+  border-color: var(--s3-line-hi);
+  box-shadow: 0 0 12px rgba(132, 82, 245, 0.45);
+  color: #fff;
+}
+
+.s3-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 16px;
+}
+
+.s3-panel-body > section,
+.s3-panel-body > div > section {
+  margin-bottom: 1rem;
+}
+
+.s3-panel-body h2 {
+  font-size: 1rem;
+}
+
+.s3-panel-body h3 {
+  font-size: 0.92rem;
+}
+
+/* The round toolbar on the far right edge. */
+.s3-shell .toolbar.s3-toolbar {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 7px;
+  overflow: hidden;
+  border: 1px solid var(--s3-line);
+  border-radius: 24px;
+  background: linear-gradient(180deg, #140c26 0%, #0b0716 100%);
+  box-shadow: 0 0 20px var(--s3-glow), 0 0 0 1px rgba(0, 0, 0, 0.5) inset;
+}
+
+.s3-toolbar-divider {
+  flex: none;
+  width: 26px;
+  height: 1px;
+  margin: 2px 0;
+  background: rgba(186, 150, 255, 0.4);
+}
+
+@media (max-height: 560px) {
+  .s3-shell .toolbar.s3-toolbar {
+    gap: 4px;
+    padding: 6px 5px;
+  }
+  .s3-toolbar .s3-btn-face {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+@media (max-width: 760px) {
+  .s3-shell {
+    gap: 6px;
+    padding: 6px;
+  }
+  .s3-shell .shell-panel.s3-panel,
+  .s3-shell .shell-panel.s3-panel.panel-wide {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: calc(100% - 22px);
+    border-left: 1px solid var(--s3-line-hi);
+    border-radius: 18px 0 0 18px;
+  }
+  .s3-shell .shell-panel.s3-panel.panel-collapsed {
+    width: 52px;
+  }
+  .s3-divider {
+    display: none;
+  }
+  .s3-toolbar .s3-btn-face {
+    width: 36px;
+    height: 36px;
+  }
+  .s3-shell .toolbar.s3-toolbar {
+    gap: 5px;
+    padding: 7px 4px;
+  }
+}

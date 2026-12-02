@@ -1,5 +1,6 @@
 // @node: F4.8
 // @node: F8.7 (the full Edit pad when `pad` is given; otherwise the 2B text)
+// @node: F16.4 (no "Mode" line on Screen 3)
 // The Edit panel. Opening it pauses the practice run (2B). With the Edit pad (2E-2) it edits the preview's page.
 import { useEffect, useSyncExternalStore } from 'react';
 import { EDIT_LIMITS } from '../config/editLimits';
@@ -108,11 +109,10 @@ function Pad({ pad, preview, harness }: Required<Omit<EditPanelProps, 'mode'>>) 
   );
 }
 
-export function EditPanel({ mode, pad, preview, harness }: EditPanelProps) {
+export function EditPanel({ pad, preview, harness }: EditPanelProps) {
   return (
     <section aria-labelledby="edit-heading">
       <h2 id="edit-heading">Edit</h2>
-      <p>Mode: {mode === 'self_editing' ? 'Self-editing' : 'Automation'}.</p>
       <p>Opening this panel pauses the practice run. Type resume in AI Chat to continue.</p>
       {pad && preview && harness ? <Pad pad={pad} preview={preview} harness={harness} /> : <p className="note">Editing tools arrive in sub-phase 2E.</p>}
     </section>

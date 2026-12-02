@@ -1,15 +1,16 @@
 // @node: F3.1
 // @node: F4.5 (adds openPanelById)
+// @node: F16.4 (adds the Project and Save panels of the Screen 3 redesign)
 // Pure layout state for the Studio shell: which panel is open, whether it is collapsed,
 // and its width. Every action is a pure function. An action that would not change the
 // state returns the SAME object, so nothing re-renders and nothing is saved.
 // This module imports nothing from React, storage, the engine, or other stores.
 
-export type PanelId = 'edit' | 'ai' | 'log' | 'history' | 'journal';
+export type PanelId = 'edit' | 'ai' | 'log' | 'history' | 'journal' | 'project' | 'save';
 export type PanelWidth = 'narrow' | 'wide';
 
-/** The panels in toolbar order (Skeleton Crew is a screen, not a panel). */
-export const PANEL_ORDER: readonly PanelId[] = ['edit', 'ai', 'log', 'history', 'journal'];
+/** Every panel id (Skeleton Crew is a screen and Settings is a pop-up, not panels). Older saved layouts hold only the first five. */
+export const PANEL_ORDER: readonly PanelId[] = ['edit', 'ai', 'log', 'history', 'journal', 'project', 'save'];
 
 export interface LayoutState {
   openPanel: PanelId | null;
