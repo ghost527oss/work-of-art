@@ -903,3 +903,108 @@ body.s3-locked #root {
 .s3-menu button[aria-pressed='true'] {
   box-shadow: 0 0 0 2px rgba(255, 214, 130, 0.6);
 }
+
+/* @node: F16.8 — Edit dock, small tool menus, the lifted Lasso selection and its chip row. */
+.s3-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0.4rem 0 0.8rem;
+  padding: 8px;
+  border: 1px solid var(--s3-line);
+  border-radius: 16px;
+  background: rgba(24, 14, 46, 0.7);
+}
+
+.s3-dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.s3-pick {
+  flex: 1 1 140px;
+  min-width: 120px;
+}
+
+.s3-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.s3-undo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.s3-font-list {
+  max-height: 220px;
+  margin: 6px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.s3-shell .s3-menu .s3-font-row {
+  display: block;
+  width: 100%;
+  margin: 2px 0;
+  border-radius: 8px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--s3-text);
+  font-size: 0.95rem;
+  text-align: left;
+}
+
+.s3-shell .s3-menu .s3-font-row:hover,
+.s3-shell .s3-menu .s3-font-row:focus-visible {
+  background: rgba(120, 70, 220, 0.3);
+}
+
+.s3-shape-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.s3-shell .s3-shape-grid button {
+  padding: 0.3rem 0.4rem;
+  font-size: 0.78rem;
+}
+
+.s3-shell .edit-outline.is-lifted {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 170, 60, 0.55);
+}
+
+.s3-chips {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.edit-lasso-path {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.edit-lasso-path polyline {
+  fill: rgba(255, 196, 90, 0.12);
+  stroke: #ffb347;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}

@@ -43,3 +43,18 @@ export interface SandboxControls {
 }
 
 export const sandboxControls: Store<SandboxControls | null> = createStore<SandboxControls | null>(null);
+
+/** @node: F16.8 Which small Edit menu is open (one at a time), what it opens next to, and the last lasso loop. */
+export type EditMenuId = 'fonts' | 'colour' | 'size' | 'corners' | 'spacing' | 'border' | 'shadow' | 'shape';
+export interface LassoLoop {
+  /** The loop the user drew, in preview-frame pixels. */
+  points: Array<{ x: number; y: number }>;
+  /** The element it lifted out, and that element's box in the same pixels. */
+  key: string;
+  box: { left: number; top: number; width: number; height: number };
+}
+export interface EditMenuState { open: EditMenuId | null; anchor: HTMLElement | null; loop: LassoLoop | null }
+export const editMenu: Store<EditMenuState> = createStore<EditMenuState>({ open: null, anchor: null, loop: null });
+export function openEditMenu(id: EditMenuId | null, anchor: HTMLElement | null = null): void {
+  editMenu.update((s) => (s.open === id && s.anchor === anchor ? s : { ...s, open: id, anchor }));
+}
