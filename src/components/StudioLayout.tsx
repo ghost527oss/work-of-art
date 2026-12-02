@@ -45,6 +45,7 @@ import { GroundLayer } from './screen3/GroundLayer';
 import { HintLayer } from './screen3/HoverHint';
 import { IconButton } from './screen3/IconButton';
 import { LavaBar } from './screen3/LavaBar';
+import { SandboxEmpty } from './screen3/SandboxEmpty';
 import { LazyPart } from './screen3/LazyPart';
 import { releasePictures } from '../three/scenePrep';
 
@@ -231,9 +232,9 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
         onStarted={() => layoutStore.update((s) => openPanelById(s, 'ai'))}
       />
       <div className="s3-body">
-        <section className="s3-stage-wrap" aria-label="Sandbox">
-          {preview ? <SandboxPanel preview={preview} pad={editPad} /> : <SandboxPlaceholder />}
-        </section>
+        <div className="s3-stage-wrap">
+          {preview ? <SandboxPanel preview={preview} pad={editPad} variant="stage" /> : <section className="sandbox s3-stage" aria-label="Sandbox"><SandboxEmpty /></section>}
+        </div>
         {covered && (
           <div className="s3-divider">
             <IconButton

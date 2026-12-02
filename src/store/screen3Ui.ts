@@ -1,0 +1,45 @@
+// @node: F16.5
+// Plain view state of the Screen 3 redesign that several parts share: which pop-up is open and how Compare
+// looks, plus what the Sandbox publishes for its pop-up controls (the controls left the main view). Never saved.
+import type { BlockedEntry } from '../preview/blockedReport';
+import type { PreviewMode } from '../preview/previewMode';
+import type { WorkbenchComponent } from '../preview/workbenchDocument';
+import { createStore, type Store } from './useStudioStore';
+
+export type Screen3Popup = 'settings' | 'code' | null;
+export type CompareMode = 'off' | 'side' | 'switch';
+export type CompareBase = 'original' | 'last';
+
+export interface Screen3Ui {
+  popup: Screen3Popup;
+  compare: CompareMode;
+  base: CompareBase;
+  /** In switch mode: which version is in view. */
+  showing: 'before' | 'after';
+}
+
+export const INITIAL_SCREEN3_UI: Screen3Ui = { popup: null, compare: 'off', base: 'original', showing: 'after' };
+
+export const screen3Ui: Store<Screen3Ui> = createStore<Screen3Ui>(INITIAL_SCREEN3_UI);
+
+export const openPopup = (popup: Screen3Popup) => screen3Ui.update((s) => (s.popup === popup ? s : { ...s, popup }));
+export const closePopup = () => openPopup(null);
+export function setCompare(compare: CompareMode): void {
+  screen3Ui.update((s) => (s.compare === compare ? s : { ...s, compare, showing: compare === 'switch' ? 'before' : 'after' }));
+}
+
+/** What the Sandbox stage publishes for the pop-up controls (Settings, Edit). Cleared when the stage unmounts. */
+export interface SandboxControls {
+  choices: PreviewMode[];
+  pages: string[];
+  entryPage?: string;
+  components?: WorkbenchComponent[];
+  chosenComponent?: string;
+  blocked?: { blocked: readonly BlockedEntry[]; outsideStyles: readonly string[]; outsideScripts: readonly string[] };
+  canMeasure: boolean;
+  measureReason: string | null;
+  reload(): void;
+  check(widths: number[]): boolean;
+}
+
+export const sandboxControls: Store<SandboxControls | null> = createStore<SandboxControls | null>(null);

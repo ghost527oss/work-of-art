@@ -13,6 +13,7 @@ import type { HarnessActions } from '../hooks/useHarness';
 import type { EditActions } from '../hooks/useEditPad';
 import type { PreviewActions } from '../hooks/usePreview';
 import { useRecipe, offerFor, NEED_FULL_CHECK, FULL_WIDTHS } from '../hooks/useRecipe';
+import { sandboxControls } from '../store/screen3Ui';
 import { studioStore, useStudioStore } from '../store/useStudioStore';
 import { EditTools, LayoutFixList, PreviewOnlyList, PropertyForm, SelectionInfo } from './EditPads';
 
@@ -91,8 +92,8 @@ function Pad({ pad, preview, harness }: Required<Omit<EditPanelProps, 'mode'>>) 
       <LayoutFixList
         findings={layoutFindings} isWorkbench={pv.mode === 'workbench'} canCheck={!disabled && pv.mode === 'static'}
         status={pv.layout.status === 'done' ? `Checked at ${pv.layout.widths.join(', ')} px.` : pv.layout.message ?? ''}
-        onCheck={() => { void previewInfoStore; document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="one"]')?.click(); }}
-        onCheckAll={() => document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="all"]')?.click()}
+        onCheck={() => { const ctl = sandboxControls.getState(); if (ctl) { ctl.check([pv.width === 0 ? 1024 : pv.width]); return; } document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="one"]')?.click(); }}
+        onCheckAll={() => { const ctl = sandboxControls.getState(); if (ctl) { ctl.check([375, 768, 1024]); return; } document.querySelector<HTMLButtonElement>('.sandbox .preview-toolbar button[data-check="all"]')?.click(); }}
         onTry={pad.tryFix}
         recipe={{
           busy: pv.recipe?.status === 'applying' || pv.recipe?.status === 'measuring',

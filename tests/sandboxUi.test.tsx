@@ -81,8 +81,9 @@ describe('Sandbox panel', () => {
   it('the Studio shows the panel when given, and the placeholder otherwise; it never holds a project value in the page', () => {
     studioStore.setState({ ...initialState(), experience: 'studio', snapshot: buildSampleSnapshot('static-site', 1), preview: { ...initialState().preview, mode: 'static', entryPath: 'index.html', reason: 'x' } });
     const props = { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant };
-    expect(html(createElement(StudioLayout, { ...props, preview }))).toContain('id="sandbox-heading"');
-    expect(html(createElement(StudioLayout, props))).toContain('Sandbox (coming in sub-phase 2E)');
+    // F16.5: Screen 3 shows the bare stage (the live app only); without preview actions it shows the empty picture.
+    expect(html(createElement(StudioLayout, { ...props, preview }))).toContain('class="sandbox s3-stage');
+    expect(html(createElement(StudioLayout, props))).toContain('Sandbox Preview');
   });
   it('static checks: tags, no dangerous HTML in components, no sandbox flag combinations, CSS black and white', () => {
     for (const f of ['SandboxPanel', 'PreviewParts']) {

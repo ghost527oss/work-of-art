@@ -61,7 +61,7 @@ describe('Studio shell (Screen 3)', () => {
     expect(html.match(/<nav class="toolbar s3-toolbar"/g)).toHaveLength(1);
     expect(html).toContain('<main class="s3-shell s3-panel-open">');
     expect(html).toContain('class="s3-lava"');
-    expect(html).toContain('Sandbox (coming in sub-phase 2E)');
+    expect(html).toContain('Sandbox Preview');
     expect(html).toContain('Mock mode: responses are canned examples.');
     expect(html).toMatch(/<div><section class="assistant"/); // the wrapper is not hidden when AI Chat is open
     for (const gone of ['Sample: static-site', '>Back to Start</button>', 'Reset session</button>', 'Saved in this browser', 'Inventory (']) expect(html).not.toContain(gone);
