@@ -5,6 +5,7 @@ import { App } from './App';
 import { installBrowserCssProbe } from './engine/checks/cssProbeBrowser';
 import './styles.css';
 import './styles/screen1.css';
+import './styles/screen2.css';
 
 installBrowserCssProbe(); // @node: F12.4
 const root = document.getElementById('root');

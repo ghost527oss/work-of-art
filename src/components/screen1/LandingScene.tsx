@@ -77,7 +77,7 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
   const fliesRef = useRef<HTMLCanvasElement>(null);
   const lightRef = useRef<HTMLCanvasElement>(null);
   const bgRef = useRef<HTMLImageElement>(null);
-  const mageRef = useRef<HTMLCanvasElement>(null);
+  const mageRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<SceneLayout | null>(null);
 
   // Position the stage before the first paint so the overlay and plank button never drift.
@@ -94,10 +94,10 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
     const root = rootRef.current;
     const stage = stageRef.current;
     const fliesCanvas = fliesRef.current;
-    const mageCanvas = mageRef.current;
+    const mageHost = mageRef.current;
     const lightCanvas = lightRef.current;
     const bg = bgRef.current;
-    if (!root || !stage || !fliesCanvas || !mageCanvas || !lightCanvas || !bg) return;
+    if (!root || !stage || !fliesCanvas || !mageHost || !lightCanvas || !bg) return;
 
     const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = reduceQuery.matches;
@@ -207,11 +207,8 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
     import('./mageScene')
       .then(async (m) => {
         if (disposed) return;
-        if (!m.hasWebGL()) {
-          mageCanvas.hidden = true;
-          return;
-        }
-        const handle = await m.createMage(mageCanvas, {
+        if (!m.hasWebGL()) return;
+        const handle = await m.createMage(mageHost, {
           model: `${ASSET_BASE}Skeleton_Mage.glb`,
           rig: `${ASSET_BASE}Rig_Medium_General.glb`,
           clip: 'Idle_A',
@@ -223,11 +220,10 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
         mage = handle;
         const l = layoutRef.current;
         if (l) handle.setLayout(l);
-        mageCanvas.dataset.ready = 'true';
+        handle.canvas.dataset.ready = 'true';
         if (reduced) drawOnce();
       })
       .catch((err: unknown) => {
-        mageCanvas.hidden = true;
         console.warn('[screen1] Skeleton Mage could not load; the landing screen works without it.', err);
       });
 
@@ -279,7 +275,8 @@ export function LandingScene({ onEnterRepo, onOpenMenu }: LandingSceneProps) {
         <button type="button" className="s1-plank-hit" style={plankBox} aria-label="Enter repo" aria-haspopup="dialog" onClick={onEnterRepo} />
       </div>
       <canvas className="s1-firefly-light" ref={lightRef} aria-hidden="true" />
-      <canvas className="s1-mage" ref={mageRef} aria-hidden="true" />
+      {/* The shared WebGL canvas (class s1-mage) is placed in here while Screen 1 holds it. */}
+      <div className="s1-mage-host" ref={mageRef} aria-hidden="true" />
       <canvas className="s1-fireflies" ref={fliesRef} aria-hidden="true" />
       <button type="button" className="s1-menu-btn" aria-label="Open menu: sample repositories and saved sessions" aria-haspopup="dialog" onClick={onOpenMenu}>
         <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">

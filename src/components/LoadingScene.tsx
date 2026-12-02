@@ -1,9 +1,10 @@
 // @node: F1.7
 // @node: F5.8 (Classify files is listed after Load source files and shows its own progress)
 // @node: F10.7 (restore heading, Reset session, kept-session sentence)
-// Loading screen (Phase 1 wireframe). Every status shown here comes from real pipeline
-// events held in the store. Counts appear only when both numbers are known, and there is
-// no percentage anywhere.
+// Loading progress. Every status shown here comes from real pipeline events held in the
+// store. Counts appear only when both numbers are known, and there is no percentage
+// anywhere. Phase 4 Screen 2 shows this inside the "#" pop-up over the street and passes
+// `scenes`, which adds the real "Prepare scenes (X of Y parts)" step for the next screens.
 import { useState } from 'react';
 import { SAMPLES } from '../data/sampleRepos';
 import { describeTarget, useStudioStore, type StageStatus } from '../store/useStudioStore';
@@ -11,6 +12,7 @@ import type { IngestStage } from '../types/contracts';
 import type { SessionRecord } from '../store/sessionRecord';
 import { KEPT_LINE, RestoreHeading } from './RestoreNotice';
 import { ResetSessionButton } from './ResetSessionButton';
+import type { PartStatus, PrepView } from '../three/scenePrep';
 
 const STAGES: ReadonlyArray<{ id: IngestStage; label: string }> = [
   { id: 'resolving_ref', label: 'Resolve branch' },
@@ -29,6 +31,22 @@ const STATUS_TEXT: Record<StageStatus, string> = {
   not_available: 'not available yet',
 };
 
+const PART_TEXT: Record<PartStatus, string> = {
+  pending: 'pending',
+  active: 'in progress',
+  done: 'ready',
+  skipped: 'skipped',
+};
+
+/** Words for the Prepare scenes step: real part counts only. */
+export function describeScenes(v: PrepView): string {
+  if (v.total === 0) return 'nothing to prepare yet';
+  const counts = `(${v.done} of ${v.total} parts${v.skipped ? `, ${v.skipped} skipped` : ''})`;
+  if (v.status === 'done') return `done ${counts}`;
+  if (v.status === 'active') return `in progress ${counts}`;
+  return 'pending';
+}
+
 export function formatResetTime(iso: string | undefined): string | null {
   if (!iso) return null;
   const date = new Date(iso);
@@ -42,9 +60,11 @@ export interface LoadingSceneProps {
   onBack(): void;
   /** Sub-phase 2G: set while a session restore is pending or has failed. */
   restore?: { record: SessionRecord; onReset(): void };
+  /** Phase 4 Screen 2: preparation of the next screens' parts. Absent: not shown. */
+  scenes?: PrepView;
 }
 
-export function LoadingScene({ onCancel, onRetry, onSample, onBack, restore }: LoadingSceneProps) {
+export function LoadingScene({ onCancel, onRetry, onSample, onBack, restore, scenes }: LoadingSceneProps) {
   const ingestion = useStudioStore((s) => s.ingestion);
   const [sampleId, setSampleId] = useState<string>(SAMPLES[0]?.id ?? '');
   const target = ingestion.target;
@@ -62,6 +82,7 @@ export function LoadingScene({ onCancel, onRetry, onSample, onBack, restore }: L
         </p>
       )}
 
+      {scenes && <h2 className="stages-heading">Analysing the repo</h2>}
       <ol className="stages" aria-live="polite">
         {STAGES.map(({ id, label }) => {
           const status = ingestion.stages[id];
@@ -82,6 +103,23 @@ export function LoadingScene({ onCancel, onRetry, onSample, onBack, restore }: L
           );
         })}
       </ol>
+
+      {scenes && (
+        <>
+          <h2 className="stages-heading">Preparing the next screens</h2>
+          <ol className="stages" aria-live="polite">
+            <li data-stage="preparing_scenes" data-status={scenes.status === 'done' && scenes.total > 0 && scenes.skipped === scenes.total ? 'skipped' : scenes.status}>
+              <strong>Prepare scenes</strong>: {describeScenes(scenes)}
+            </li>
+            {scenes.parts.map((p) => (
+              <li key={p.id} data-part={p.id} data-status={p.status} className={p.status === 'skipped' ? 'problem' : undefined}>
+                {p.label}: {PART_TEXT[p.status]}
+                {p.reason && <span className="note"> ({p.reason})</span>}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
 
       {ingestion.notices.length > 0 && (
         <ul className="notices" role="status">

@@ -2,6 +2,7 @@
 // Phase 4 Screen 1: the 3D Skeleton Mage. Loaded on demand (dynamic import), so three.js is
 // a separate chunk and the Start screen never waits for it.
 // Budget: one small canvas around the mage (not full screen), devicePixelRatio <= 1.25,
+// drawn with the app's one shared WebGL renderer (src/three/sharedRenderer.ts),
 // no shadow maps, no post-processing.
 // Light: no moon and no cursor light. A faint night-sky fill keeps his silhouette; the real
 // lights are his own eyes (two additive glow sprites fixed to the head bone, so they turn with
@@ -31,7 +32,6 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   Vector3,
-  WebGLRenderer,
   ACESFilmicToneMapping,
   type Bone,
   type Material,
@@ -39,6 +39,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { smoothDamp, type Point, type SceneLayout } from './sceneLayout';
+import { acquireRenderer } from '../../three/sharedRenderer';
 
 const MAX_DPR = 1.25;
 /** Firefly light on the mage: intensity per unit of strength, and the cap. */
@@ -65,6 +66,8 @@ export interface MageFrame {
 }
 
 export interface MageHandle {
+  /** The shared renderer's canvas while this screen holds it (placed in `host`). */
+  canvas: HTMLCanvasElement;
   setLayout(layout: SceneLayout): void;
   frame(f: MageFrame): void;
   dispose(): void;
@@ -95,8 +98,11 @@ function makeGlowTexture(): CanvasTexture {
   return t;
 }
 
-export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets): Promise<MageHandle> {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+export async function createMage(host: HTMLElement, assets: MageAssets): Promise<MageHandle> {
+  const lease = acquireRenderer('s1-mage');
+  const { renderer, canvas } = lease;
+  canvas.setAttribute('aria-hidden', 'true');
+  host.appendChild(canvas);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.85;
@@ -122,8 +128,7 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
   try {
     [modelGltf, rigGltf] = await Promise.all([loader.loadAsync(assets.model), loader.loadAsync(assets.rig)]);
   } catch (err) {
-    renderer.dispose();
-    renderer.forceContextLoss();
+    lease.release();
     throw err;
   }
 
@@ -317,7 +322,7 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
     for (const sp of eyeSprites) sp.material.opacity = 0.35 * pulse;
     if (hatLight) hatLight.intensity = 0.06 * pulse;
 
-    renderer.render(scene, camera);
+    if (lease.active) renderer.render(scene, camera);
   }
 
   function dispose() {
@@ -339,11 +344,10 @@ export async function createMage(canvas: HTMLCanvasElement, assets: MageAssets):
     for (const sp of eyeSprites) sp.material.dispose();
     glowTex.dispose();
     scene.clear();
-    renderer.dispose();
-    renderer.forceContextLoss();
+    lease.release();
   }
 
-  return { setLayout, frame, dispose };
+  return { canvas, setLayout, frame, dispose };
 }
 
 /** True when a WebGL context can be created (cheap probe, released immediately). */
