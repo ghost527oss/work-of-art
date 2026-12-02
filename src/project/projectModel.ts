@@ -89,7 +89,7 @@ function statusOf(e: RepoInventoryEntry, truncated: boolean): FileStatus {
   }
 }
 
-const ENTRY = /^(index\.html?|src\/(main|index)\.(t|j)sx?|src\/App\.(t|j)sx?|app\.py|main\.py|manage\.py|server\.(t|j)s|app\.(t|j)s|main\.go|src\/main\.rs|pages\/index\.(t|j)sx?|app\/page\.(t|j)sx?)$/i;
+const ENTRY = /^(index\.html?|src\/(main|index)\.(t|j)sx?|src\/App\.(t|j)sx?|app\.py|main\.py|manage\.py|server\.(t|j)s|server\/index\.(t|j)s|api\/index\.(t|j)s|app\.(t|j)s|main\.go|src\/main\.rs|pages\/index\.(t|j)sx?|app\/page\.(t|j)sx?)$/i;
 const CONFIG = /(^|\/)(package\.json|tsconfig[^/]*\.json|vite\.config\.[mc]?[tj]s|next\.config\.[mc]?[tj]s|webpack\.config\.[tj]s|vercel\.json|netlify\.toml|Dockerfile|docker-compose\.ya?ml|\.env\.example|requirements\.txt|pyproject\.toml|Cargo\.toml|go\.mod|tailwind\.config\.[tj]s|eslint[^/]*)$/i;
 const FRAMEWORKS: ReadonlyArray<[string, string]> = [
   ['react', 'React'], ['next', 'Next.js'], ['vue', 'Vue'], ['svelte', 'Svelte'], ['@angular/core', 'Angular'], ['express', 'Express'], ['fastify', 'Fastify'],
@@ -97,6 +97,7 @@ const FRAMEWORKS: ReadonlyArray<[string, string]> = [
 ];
 const PY_FRAMEWORKS: ReadonlyArray<[RegExp, string]> = [[/^django\b/im, 'Django'], [/^flask\b/im, 'Flask'], [/^fastapi\b/im, 'FastAPI']];
 
+const noDot = (t: string) => t.replace(/[.\s]+$/, '');
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const list = (xs: readonly string[], max = 6) => (xs.length > max ? `${xs.slice(0, max).join(', ')} and ${xs.length - max} more` : xs.join(', '));
 
@@ -197,7 +198,7 @@ export function buildProjectView(snapshot: RepoSnapshot, analysis?: AnalysisResu
   }
 
   for (const e of by('defines_route').slice(0, 30)) add('route', `Route ${e.target} is defined in ${e.from}, line ${e.line}.`, [e.from]);
-  for (const e of by('calls_api').slice(0, 30)) add('api', `${e.from} calls ${e.target} (line ${e.line})${e.targetPath ? `, served by ${e.targetPath}` : e.note ? `: ${e.note}` : ''}.`, [e.from, ...(e.targetPath ? [e.targetPath] : [])]);
+  for (const e of by('calls_api').slice(0, 30)) add('api', `${e.from} calls ${e.target} (line ${e.line})${e.targetPath ? `, served by ${e.targetPath}` : e.note ? `: ${noDot(e.note)}` : ''}.`, [e.from, ...(e.targetPath ? [e.targetPath] : [])]);
   const outside = new Map<string, string[]>();
   for (const e of by('calls_external')) outside.set(e.target, [...(outside.get(e.target) ?? []), e.from]);
   for (const [host, from] of [...outside.entries()].slice(0, 15)) add('outside', `Talks to ${host} from ${list([...new Set(from)], 4)}.`, from);
@@ -218,7 +219,7 @@ export function buildProjectView(snapshot: RepoSnapshot, analysis?: AnalysisResu
   const hubs = files.filter((f) => f.importedBy.length >= 3).sort((a, b) => b.importedBy.length - a.importedBy.length).slice(0, 6);
   for (const h of hubs) add('hub', `${h.path} is used by ${plural(h.importedBy.length, 'file')}.`, [h.path, ...h.importedBy.slice(0, 5)]);
 
-  for (const e of edges.filter((x) => x.certainty === 'broken').slice(0, 20)) add('broken', `${e.from} points to ${e.target} (line ${e.line}), which was not found${e.note ? `: ${e.note}` : ''}.`, [e.from]);
+  for (const e of edges.filter((x) => x.certainty === 'broken').slice(0, 20)) add('broken', `${e.from} points to ${e.target} (line ${e.line}), which was not found${e.note ? `: ${noDot(e.note)}` : ''}.`, [e.from]);
 
   for (const fo of folders.slice(0, 8)) {
     const inside = files.filter((f) => (fo.path === '(top level)' ? !f.path.includes('/') : f.path.startsWith(`${fo.path}/`)));
