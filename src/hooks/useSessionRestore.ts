@@ -40,6 +40,8 @@ export interface SessionActions {
   /** Retry from the failure panel: the same restore again (no automatic retry). */
   retry(): void;
   backToStart(): void;
+  /** @node: F16.12 Back to Start from the Screen 3 Settings: the saved work and the resume record stay, so Start offers Resume. */
+  backToStartKeep(): void;
   resetSession(): void;
 }
 
@@ -170,6 +172,12 @@ export function createSessionController(deps: SessionDeps): SessionController {
       deps.ingestion.backToStart();
       clearSessionRecord(deps.storage);
       session.update((s) => resetSessionStore(s));
+    },
+    backToStartKeep() {
+      clear();
+      deps.ingestion.backToStart();
+      const kept = loadSession(deps.storage);
+      session.update((s) => setRecord(resetSessionStore(s), kept ?? undefined));
     },
     resetSession() {
       clear();

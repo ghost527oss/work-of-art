@@ -1085,3 +1085,206 @@ body.s3-locked #root {
   margin: 0;
   padding-left: 1rem;
 }
+
+/* @node: F16.12 — Settings window and the Save panel. */
+.s3-settings-section {
+  margin: 0 0 1rem;
+  padding: 0 0 0.8rem;
+  border-bottom: 1px solid rgba(150, 110, 235, 0.2);
+}
+
+.s3-settings-section:last-child {
+  border-bottom: 0;
+}
+
+.s3-settings-section h3 {
+  color: var(--s3-gold);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.s3-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 18px;
+  margin: 0.4rem 0;
+}
+
+.s3-confirm {
+  margin: 0.6rem 0;
+  padding: 10px 12px;
+  border: 1px solid var(--s3-btn-edge);
+  border-radius: 12px;
+  background: rgba(60, 16, 12, 0.55);
+}
+
+.s3-confirm p {
+  margin: 0.3rem 0;
+}
+
+/* @node: F16.13 — Code and Code Files: tree, code, and the dotted not-committed branch. */
+.s3-code-window {
+  display: grid;
+  grid-template-columns: minmax(180px, 30%) minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.s3-popup-wide .s3-popup-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.s3-popup-wide .s3-code-window {
+  flex: 1;
+}
+
+.s3-code-tree,
+.s3-code-view {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--s3-line);
+  border-radius: 12px;
+  background: #0a0715;
+}
+
+.s3-code-tree {
+  padding: 6px;
+}
+
+.s3-code-view {
+  padding: 8px 10px;
+}
+
+.s3-tree {
+  margin: 0;
+  padding-left: 0.7rem;
+  list-style: none;
+}
+
+.s3-code-tree > .s3-tree {
+  padding-left: 0;
+}
+
+.s3-shell .s3-code-tree details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.s3-shell .s3-code-tree summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--s3-dim);
+}
+
+.s3-shell .s3-popup button.s3-tree-file {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 24px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--s3-text);
+  font-size: 0.84rem;
+  text-align: left;
+}
+
+.s3-shell .s3-popup button.s3-tree-file.is-on {
+  background: rgba(120, 70, 220, 0.38);
+}
+
+.s3-tree-unread {
+  opacity: 0.55;
+}
+
+.s3-shell .s3-popup button.s3-tree-changed {
+  color: var(--s3-gold-hi);
+}
+
+.s3-tree-count {
+  color: var(--s3-gold);
+  font-size: 0.75rem;
+}
+
+.s3-code {
+  margin: 0;
+  color: #e4dcff;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.s3-code-n {
+  display: inline-block;
+  width: 3.4em;
+  margin-right: 0.8em;
+  color: #6f62a0;
+  text-align: right;
+  user-select: none;
+}
+
+.s3-code-line.is-hot {
+  background: rgba(255, 170, 60, 0.18);
+}
+
+.s3-code-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.s3-branch {
+  display: grid;
+  grid-template-columns: auto;
+  justify-items: start;
+  gap: 0;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.s3-branch-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 999px;
+  color: var(--s3-dim);
+  font-size: 0.78rem;
+}
+
+.s3-branch-line {
+  width: 0;
+  height: 18px;
+  margin-left: 18px;
+  border-left: 2px dotted var(--s3-gold);
+}
+
+.s3-branch-new {
+  border-style: dotted;
+  border-color: var(--s3-gold);
+  color: var(--s3-gold-hi);
+}
+
+.s3-branch-list {
+  margin: 4px 0 6px 18px;
+  padding-left: 12px;
+  border-left: 2px dotted var(--s3-gold);
+  color: var(--s3-dim);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .s3-code-window {
+    grid-template-columns: 1fr;
+    grid-template-rows: 34% 1fr;
+  }
+}

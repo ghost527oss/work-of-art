@@ -1,12 +1,13 @@
 // @node: F16.11
-// The whole updated repository as a .zip: every file PatchBay loaded, with the session's changes applied (the
-// practice copy), the loaded pictures, and a PATCHBAY_NOT_INCLUDED.txt that lists every file that could not be
+// The whole updated repository as a .zip: every text file PatchBay loaded, with the session's changes applied (the
+// practice copy), and a PATCHBAY_NOT_INCLUDED.txt that lists every file that could not be
 // included (never fetched, too large, skipped, or only partly read), so the user knows what to copy from their
-// own checkout before committing.
+// own checkout before committing. Pictures are never read by exports (the 3B-1 privacy rule), so they are listed
+// there too: PatchBay never changes them, so the user's own copies are the right ones.
 import { practiceContent, type AppliedDiff } from '../engine/practiceScript';
 import { buildProjectView } from '../project/projectModel';
 import type { RepoSnapshot } from '../types/contracts';
-import { base64Bytes, buildZip, type ZipEntry, type ZipResult } from './zipWriter';
+import { buildZip, type ZipEntry, type ZipResult } from './zipWriter';
 
 export const NOT_INCLUDED_NAME = 'PATCHBAY_NOT_INCLUDED.txt';
 
@@ -29,13 +30,10 @@ export function buildRepoZip(snapshot: RepoSnapshot, applied: readonly AppliedDi
     if (f.truncated) partial.add(f.path);
     entries.push({ name: `${root}/${f.path}`, data: enc.encode(text) });
   }
-  for (const m of snapshot.media ?? []) {
-    const bytes = base64Bytes(m.base64);
-    if (bytes) entries.push({ name: `${root}/${m.path}`, data: bytes });
-  }
   const view = buildProjectView(snapshot);
   const included = new Set(entries.map((e) => e.name.slice(root.length + 1)));
   const notIncluded = view.missed.filter((m) => !included.has(m.path) || partial.has(m.path)).map((m) => `${m.path}: ${m.reason} (missed ${m.where})`);
+  for (const f of view.files) if (f.status === 'picture' && !included.has(f.path)) notIncluded.push(`${f.path}: a picture (pictures are not exported; PatchBay never changes them)`);
   for (const p of partial) if (!notIncluded.some((l) => l.startsWith(`${p}:`))) notIncluded.push(`${p}: only the first part was loaded, so this copy is cut short`);
   const head = [
     `PatchBay export of ${snapshot.source === 'sample' ? snapshot.name : `${snapshot.owner}/${snapshot.name}`} at ${snapshot.ref}`,

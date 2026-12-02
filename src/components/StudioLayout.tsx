@@ -36,7 +36,7 @@ import { PanelFrame } from './PanelFrame';
 import { JournalPanel } from './JournalPanel';
 import { useJournalModel, useJournalState, type ExportActions, type JournalActions } from '../hooks/useJournal';
 import { requestViewer } from '../edit/previewHandle';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { SandboxPlaceholder } from './SandboxPlaceholder';
 import { SkeletonCrewScreen } from './SkeletonCrewScreen';
 import type { CrewRunLive } from './CrewRunPanel';
@@ -46,6 +46,10 @@ import { HintLayer } from './screen3/HoverHint';
 import { IconButton } from './screen3/IconButton';
 import { LavaBar } from './screen3/LavaBar';
 import { SandboxEmpty } from './screen3/SandboxEmpty';
+import { SavePanel } from './screen3/SavePanel';
+import { downloadRepoZip, saveNowInBrowser } from './screen3/saveActions';
+import { useScreen3Ui } from './screen3/CompareView';
+import { closePopup, openPopup } from '../store/screen3Ui';
 import { LazyPart } from './screen3/LazyPart';
 import { releasePictures } from '../three/scenePrep';
 
@@ -69,7 +73,7 @@ export interface StudioLayoutProps {
   /** Sub-phase 2F. When absent the Journal panel shows only a short note. */
   journal?: { actions: JournalActions; exports: ExportActions };
   /** Sub-phase 2G. */
-  session?: { onReset(): void; savedRows(): readonly import('../store/sessionRecord').SavedRow[] };
+  session?: { onReset(): void; savedRows(): readonly import('../store/sessionRecord').SavedRow[]; onBackKeep?(): void };
   /** 3B-3. The crew run controller and Resume run (mounted once in App). With `harness` and `scan` it adds the Run panel to Screen 4. */
   crew?: CrewRunLive;
 }
@@ -217,7 +221,7 @@ type Screen3Props = StudioLayoutProps & {
 
 function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, preview, editPad, journal, session, snapshot, work, log, layout }: Screen3Props) {
   const root = useRef<HTMLElement | null>(null);
-  const [settings, setSettings] = useState(false);
+  const ui = useScreen3Ui();
   useScreenLock();
   useEffect(() => { releasePictures(3); }, []);
   const open = layout.openPanel;
@@ -268,7 +272,7 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
           {open === 'project' && (
             <LazyPart name="Project" load={() => import('./screen3/ProjectPanel')} props={{ understanding, onLoadFolders, onCancel, onRetry, onDismissError }} />
           )}
-          {open === 'save' && <section aria-label="Save and download"><p className="note">Saving and downloads open here.</p></section>}
+          {open === 'save' && <SavePanel exports={journal?.exports} />}
           {open === 'log' && <LogPanel entries={log} onDownload={journal?.exports.exportLog} />}
           {open === 'edit' && <EditPanel mode="self_editing" pad={editPad} preview={preview} harness={harness} />}
           {open === 'history' && <HistoryWithExport work={work} exports={journal?.exports} />}
@@ -279,17 +283,23 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
         openPanel={open}
         onTogglePanel={(id) => layoutStore.update((s) => togglePanel(s, id))}
         onSkeleton={shellActions.openSkeleton}
-        onSettings={() => setSettings(true)}
+        onSettings={() => openPopup('settings')}
       />
       <GroundLayer />
       <LazyPart name="Skeleton" quiet load={() => import('./screen3/SkeletonGuard')} props={{}} />
-      {settings && (
+      {ui.popup === 'settings' && (
         <LazyPart
           name="Settings"
           load={() => import('./screen3/SettingsWindow')}
-          props={{ onClose: () => setSettings(false), onBackToStart: () => { setSettings(false); onBack(); }, onReset: session?.onReset, savedRows: session?.savedRows }}
+          props={{
+            onClose: closePopup,
+            onBackToStart: () => { closePopup(); saveNowInBrowser(); (session?.onBackKeep ?? onBack)(); },
+            onReset: session ? () => { closePopup(); session.onReset(); } : undefined,
+            savedRows: session?.savedRows, harness, preview, onSave: saveNowInBrowser, onZip: downloadRepoZip,
+          }}
         />
       )}
+      {ui.popup === 'code' && <LazyPart name="Code files" load={() => import('./screen3/CodeFilesWindow')} props={{ onClose: closePopup }} />}
       <div className="s3-layer" />
       <HintLayer rootRef={root} />
     </main>

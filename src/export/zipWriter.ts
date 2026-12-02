@@ -84,15 +84,3 @@ export function buildZip(entries: readonly ZipEntry[], when: Date = new Date(198
   u32(0x06054b50); u16(0); u16(0); u16(prepared.length); u16(prepared.length); u32(cdSize); u32(cdStart); u16(0);
   return { ok: true, bytes: out.subarray(0, p), files: prepared.length };
 }
-
-/** Base64 (as stored for pictures) to bytes. Returns null for bad input. */
-export function base64Bytes(b64: string): Uint8Array | null {
-  try {
-    const bin = atob(b64);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  } catch {
-    return null;
-  }
-}
