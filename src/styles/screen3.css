@@ -520,7 +520,7 @@ body.s3-locked #root {
   right: 62px;
   bottom: 0;
   z-index: 41;
-  width: clamp(120px, 15vw, 230px);
+  width: clamp(110px, 13vw, 200px);
   aspect-ratio: 4 / 5;
   pointer-events: none;
 }
@@ -756,6 +756,10 @@ body.s3-locked #root {
 }
 
 /* @node: F16.5 — The bare Sandbox stage: only the live app (or the empty picture), in a device outline. */
+.s3-shell .sandbox.s3-stage {
+  max-height: none;
+}
+
 .s3-stage {
   position: relative;
   flex: 1;
@@ -773,27 +777,30 @@ body.s3-locked #root {
 }
 
 .s3-stage .preview-frame-box {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
+  align-self: center;
   display: flex;
-  max-width: none;
+  max-width: 100%;
   min-height: 0;
-  margin: 0 auto;
+  margin: 0;
   border: 1px solid var(--s3-line-hi);
   border-radius: 12px;
-  overflow: hidden;
+  overflow: auto;
   background: #fff;
   box-shadow: 0 0 22px rgba(132, 82, 245, 0.25);
 }
 
-.s3-stage.s3-device-laptop .preview-frame-box {
-  flex: 1 1 auto;
+.s3-stage.s3-device-laptop .preview-frame-box,
+.s3-compare-side .preview-frame-box {
+  align-self: stretch;
 }
 
 .s3-stage .preview-frame-box iframe {
   display: block;
   flex: none;
+  max-width: none;
   height: 100%;
-  min-height: 100%;
+  min-height: 0;
   border: 0;
   background: #fff;
 }
@@ -858,9 +865,7 @@ body.s3-locked #root {
 }
 
 .s3-compare-side .s3-compare-pane .preview-frame-box {
-  flex: 1 1 auto;
   width: 100%;
-  overflow: auto;
 }
 
 .s3-compare-controls {
@@ -1028,6 +1033,7 @@ body.s3-locked #root {
 
 .s3-shell .s3-panel-body button.s3-fact,
 .s3-shell .s3-panel-body button.s3-file-link {
+  display: inline;
   min-height: 0;
   padding: 0;
   border: 0;

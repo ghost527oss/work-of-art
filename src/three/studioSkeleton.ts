@@ -164,7 +164,8 @@ export async function createStudioSkeleton(host: HTMLElement, url: string): Prom
 
   const bones = new Map<string, Bone>();
   model.traverse((o) => { if ((o as Bone).isBone) bones.set(o.name, o as Bone); });
-  const b = (n: string) => bones.get(n);
+  // three.js removes dots from node names when it loads a glTF ("upperleg.l" becomes "upperlegl"), so look up both.
+  const b = (n: string) => bones.get(n) ?? bones.get(n.replace(/\./g, ''));
 
   // ---- Sitting pose (model faces +Z, its left side is +X). Missing bones keep the standing pose.
   const pose: Array<[string, string, [number, number, number]]> = [
