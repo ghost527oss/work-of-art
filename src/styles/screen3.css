@@ -499,3 +499,42 @@ body.s3-locked #root {
     height: 40px;
   }
 }
+
+/* @node: F16.3 — Ground and pumpkin layer and the sitting skeleton. Neither ever takes a click. */
+.s3-ground {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: 40;
+  width: 100vw;
+  height: min(34dvh, calc(100vw / 2.78));
+  object-fit: cover;
+  object-position: left bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.s3-skeleton {
+  position: fixed;
+  right: 62px;
+  bottom: 0;
+  z-index: 41;
+  width: clamp(120px, 15vw, 230px);
+  aspect-ratio: 4 / 5;
+  pointer-events: none;
+}
+
+.s3-skeleton canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .s3-skeleton {
+    right: 50px;
+    width: clamp(96px, 26vw, 150px);
+  }
+}
