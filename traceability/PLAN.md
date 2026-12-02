@@ -1433,3 +1433,19 @@ Shared invariants: no new runtime dependency; no new network call; no change to 
 - verify: `npm test && npm run typecheck && npm run build`
 - gate: Phase 2 and Phase 3 suites pass again; no page scroll or horizontal overflow at laptop, narrow, and phone sizes; zero console errors in a browser run; hints appear after 2 to 3 s; ground layer passes clicks; skeleton follows the cursor and its body is lit; lava loops; every R1 to R10 item works end to end on a sample repository
 - manual gate (Unverified until run): the visual match to the reference, the glow tuning, the lava look in a wide bar, local fonts permission flow, and the independent review
+
+### F16 as built (Phase 4 Screen 3)
+Status: implemented on `feat/phase4-screen3-studio` (tasks V1 to V14). Gate run: `npm test` 221 files / 9,414 tests pass, `tsc --noEmit` clean, `vite build` passes, `npm audit` 0 vulnerabilities, headless Chromium run with 0 console errors.
+Deviations from the spec text:
+- **F16.1:** the user's four asset files arrived in the V1 commit (they were staged when brought in from `feat/phase4-screen2-loading`).
+- **F16.2:** the GIF is used as is (no video). The still frame for hidden tabs and reduced motion is drawn once to a canvas.
+- **F16.3:** three.js removes dots from glTF node names (`upperleg.l` becomes `upperlegl`); bone lookup accepts both. Glow and pose are tuned by eye in the browser run.
+- **F16.4:** `DEFAULT_LAYOUT` stays `ai` (not `edit`), so existing users and tests keep their layout and the live app is not covered by the edit overlay on first open. "Saved in this browser" moved into Settings.
+- **F16.5:** `SandboxPanel` gained a `stage` variant instead of moving its JSX, so Screens 4 and 5 and every preview, crew, and recipe test keep the full panel unchanged. Scripts stay off until the user turns them on in Settings (the existing safety rule).
+- **F16.6:** Compare is inside the stage (no separate lazy chunk); the earlier frame exists only while Compare is on.
+- **F16.7:** the font and shape tests are one file, `tests/shapeModel.test.ts`.
+- **F16.10:** the old `ProjectInfo`, `CoveragePanel` inventory table, and the understanding block are not rendered on Screen 3; `CoveragePanel` (folder loader) and `UnderstandingSection` (labels and corrections) live inside the Project section.
+- **F16.11 / F16.12:** the repository zip holds every loaded text file with the session's changes. Pictures are not exported (the 3B-1 rule "picture bytes are never read by exports" is kept); they and every file that was not loaded are listed in `PATCHBAY_NOT_INCLUDED.txt` inside the zip.
+- **F16.12:** Back to Start from Settings saves now and keeps the resume record (`backToStartKeep`); the older `backToStart` (Loading screen) is unchanged. "Save, then reset" downloads the zip first, because Reset clears the browser's saved data.
+- **F16.12 / F16.13:** both nodes are one commit (they share `SettingsWindow.tsx`).
+Known limits (Unverified or not done): text buttons *inside* panel content (AI Chat, Journal, History cards, crew screens) keep their words, styled gold-red; real phones and the local-fonts permission prompt were not tested; the eye-light strength is a visual judgement.
