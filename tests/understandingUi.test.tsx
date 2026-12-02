@@ -7,7 +7,7 @@ import { ConnectionsTable } from '../src/components/ConnectionsTable';
 import { FileLabelsTable } from '../src/components/FileLabelsTable';
 import { LabelEditor } from '../src/components/LabelEditor';
 import { LoadingScene } from '../src/components/LoadingScene';
-import { StudioLayout } from '../src/components/StudioLayout';
+import ProjectPanel from '../src/components/screen3/ProjectPanel';
 import { UnderstandingSection } from '../src/components/UnderstandingSection';
 import { buildSampleSnapshot } from '../src/data/sampleRepos';
 import { analyzeProject } from '../src/engine/analyzeProject';
@@ -123,18 +123,13 @@ describe('wiring and static checks', () => {
     studioStore.setState(s);
   });
   afterEach(() => studioStore.setState(initialState()));
-  it('the section sits below the Sandbox and the coverage panel and above the inventory', () => {
-    // F16.4: Project info (with this section) opens in the Project panel of Screen 3.
-    layoutStore.setState({ openPanel: 'project', collapsed: false, width: 'narrow' });
+  it('F16.10: the understanding is part of the one Project section, with labels and corrections kept inside it', () => {
     const actions = { run: noop, cancel: noop, setLabels: () => null, removeCorrection: noop, clearCorrections: noop };
-    const m = html(createElement(StudioLayout, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant: { send: () => null, cancel: noop, clear: noop }, understanding: actions }));
-    const i = (t: string) => m.indexOf(t);
-    expect(i('Sandbox')).toBeGreaterThan(-1);
-    expect(i('Sandbox')).toBeLessThan(i('Project understanding'));
-    expect(i('Project understanding')).toBeLessThan(i('Inventory ('));
-    const none = html(createElement(StudioLayout, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant: { send: () => null, cancel: noop, clear: noop } }));
-    expect(none).not.toContain('Project understanding');
-    layoutStore.setState(DEFAULT_LAYOUT);
+    const m = html(createElement(ProjectPanel, { understanding: actions, onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop }));
+    expect(m).toContain('aria-label="Understanding"');
+    expect(m).toContain('aria-label="Files"');
+    expect(m).toContain('aria-label="Missed"');
+    expect(m).toContain('In short');
   });
   it('Loading screen lists Classify files after Load source files with progress', () => {
     const target = { owner: 'sample', repo: 'x', source: 'sample' as const, sampleId: 'x' };

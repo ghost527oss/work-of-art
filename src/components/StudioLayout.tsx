@@ -3,6 +3,7 @@
 // @node: F9.10 (Journal panel, Export changes, log downloads, Learn more)
 // @node: F10.7 (Reset session and Saved in this browser, now in the Settings window)
 // @node: F14.12 (the crew run controller is passed to the Skeleton Crew screen)
+// @node: F16.10 (the merged Project section, lazy, in the Project panel)
 // @node: F16.4 (Screen 3 redesign: lava bar, Sandbox stage, one right panel with tabs, round icon toolbar, locked page)
 // The Studio shell. Screen 3 is the locked, non-scrolling Halloween studio: the lava oval bar on top (Project icon
 // and the Start/Stop toggle), the Sandbox stage on the left, one right-hand panel, and the round icon toolbar on the
@@ -36,7 +37,6 @@ import { JournalPanel } from './JournalPanel';
 import { useJournalModel, useJournalState, type ExportActions, type JournalActions } from '../hooks/useJournal';
 import { requestViewer } from '../edit/previewHandle';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ProjectInfo } from './ProjectInfo';
 import { SandboxPlaceholder } from './SandboxPlaceholder';
 import { SkeletonCrewScreen } from './SkeletonCrewScreen';
 import type { CrewRunLive } from './CrewRunPanel';
@@ -266,7 +266,7 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
             <AIAssistantPanel key={snapshot.id} snapshot={snapshot} assistant={assistant} harness={harness} />
           </div>
           {open === 'project' && (
-            <ProjectInfo onLoadFolders={onLoadFolders} onCancel={onCancel} onRetry={onRetry} onDismissError={onDismissError} onBack={onBack} understanding={understanding} />
+            <LazyPart name="Project" load={() => import('./screen3/ProjectPanel')} props={{ understanding, onLoadFolders, onCancel, onRetry, onDismissError }} />
           )}
           {open === 'save' && <section aria-label="Save and download"><p className="note">Saving and downloads open here.</p></section>}
           {open === 'log' && <LogPanel entries={log} onDownload={journal?.exports.exportLog} />}
