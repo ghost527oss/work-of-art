@@ -57,6 +57,12 @@ const LEAP_SECONDS = 1.05;
 const TAKE_OFF = 0.22;
 /** Eyes end up this far (world units) in front of the camera. */
 const EYE_STOP = 0.24;
+/** At the end of the leap the two eyes span at most this share of the screen width. */
+const EYE_SPAN = 0.8;
+/** Share of the face-at-camera correction given to the chest (the head takes the rest). */
+const CHEST_SHARE = 0.3;
+const WORLD_UP = new Vector3(0, 1, 0);
+const IDENTITY = new Quaternion();
 
 export type WarriorMood = 'loading' | 'failed';
 
@@ -178,6 +184,7 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
     if ((o as Bone).isBone) bones.set(o.name, o as Bone);
   });
   const head = bones.get('head');
+  const chest = bones.get('chest');
 
   const clips = new Map<string, AnimationClip>();
   for (const c of [...generalGltf.animations, ...movementGltf.animations]) clips.set(c.name, c);
@@ -253,6 +260,30 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
     }
   }
 
+  // The face's true axes in head-bone space, measured from the two eye centres (bind pose):
+  // across = his right eye -> left eye; forward = across x up, signed to point out of the face.
+  const faceAcrossLocal = new Vector3(1, 0, 0);
+  const faceFwdLocal = new Vector3(0, 0, 1);
+  const [r, l] = eyeSprites;
+  if (r && l) {
+    faceAcrossLocal.subVectors(l.position, r.position).normalize();
+    faceFwdLocal.crossVectors(faceAcrossLocal, new Vector3(0, 1, 0)).normalize();
+    // The rig's bind chain (root -> hips -> spine -> chest -> head) has no rotation and the
+    // model faces +Z, so the face must point toward +Z in head space.
+    if (faceFwdLocal.z < 0) faceFwdLocal.negate();
+    // Level eye line, re-derived from forward so (across, up, forward) stay right-handed.
+    faceAcrossLocal.crossVectors(new Vector3(0, 1, 0), faceFwdLocal).normalize();
+  }
+  // Distance between the two eyes in world units (the model is 1 unit tall). The close-up stops
+  // far enough from the camera that both eyes fit the screen, also on a narrow phone.
+  let eyeSep = 0.137;
+  if (r && l) eyeSep = r.getWorldPosition(new Vector3()).distanceTo(l.getWorldPosition(new Vector3()));
+  /** How far in front of the camera the eyes stop, for the current screen shape. */
+  function eyeStop(): number {
+    const halfW = Math.tan(((CAM_FOV / 2) * Math.PI) / 180) * camera.aspect;
+    return Math.max(EYE_STOP, eyeSep / (EYE_SPAN * 2 * halfW));
+  }
+
   let layout: StreetLayout | null = null;
   let stageX = 0;
   type Phase = 'enter' | 'look' | 'fail' | 'turn' | 'jump';
@@ -281,6 +312,24 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
   const qInv = new Quaternion();
   const qWorld = new Quaternion();
   const qDelta = new Quaternion();
+  // Face aiming (turn and leap): scratch values reused every frame, no per-frame allocation.
+  const qHead = new Quaternion();
+  const qRoll = new Quaternion();
+  const qAim = new Quaternion();
+  const qStep = new Quaternion();
+  const vTmp = new Vector3();
+  const vTmp2 = new Vector3();
+  const vFwd = new Vector3();
+  const vWant = new Vector3();
+  const vEye = new Vector3();
+  const vAcross = new Vector3();
+  const vLevel = new Vector3();
+  const vPlan = new Vector3();
+  const savedChest = new Quaternion();
+  const savedHead = new Quaternion();
+  let aimW = 0;
+  const aimVel = { v: 0 };
+  let leapE = 0;
 
   function k(): number {
     return layout ? H / layout.vh : 0;
@@ -327,7 +376,7 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
     play('Jump_Start', { once: true, fade: 0.12 });
     leapFrom.copy(holder.position);
     // Final pose: the eyes right in front of the camera, facing it.
-    leapTo.set(camera.position.x, camera.position.y, camera.position.z - EYE_STOP).sub(eyeLocal);
+    leapTo.set(camera.position.x, camera.position.y, camera.position.z - eyeStop()).sub(eyeLocal);
   }
 
   function turnHead(angle: number) {
@@ -337,6 +386,61 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
     qWorld.setFromAxisAngle(Y, angle);
     qDelta.copy(qInv).multiply(qWorld).multiply(qParent);
     head.quaternion.premultiply(qDelta);
+  }
+
+  /** Centre of the two glowing eyes in world space (current pose). */
+  function eyeWorld(out: Vector3): Vector3 {
+    if (eyeSprites.length === 0) return out.copy(holder.position).add(eyeLocal);
+    out.set(0, 0, 0);
+    for (const sp of eyeSprites) out.add(sp.getWorldPosition(vTmp));
+    return out.multiplyScalar(1 / eyeSprites.length);
+  }
+
+  /**
+   * World-space rotation that turns the face, as it is posed right now, to look straight at
+   * the camera: the measured face-forward axis onto the eyes->camera line, then a roll about
+   * that line so the eye line is level (the helmet stays upright, not tipped over the eyes).
+   */
+  function faceDelta(out: Quaternion): Quaternion {
+    if (!head) return out.identity();
+    head.getWorldQuaternion(qHead);
+    vFwd.copy(faceFwdLocal).applyQuaternion(qHead).normalize();
+    vWant.subVectors(camera.position, eyeWorld(vEye)).normalize();
+    out.setFromUnitVectors(vFwd, vWant);
+    vAcross.copy(faceAcrossLocal).applyQuaternion(qHead).applyQuaternion(out);
+    vAcross.addScaledVector(vWant, -vAcross.dot(vWant));
+    vLevel.crossVectors(WORLD_UP, vWant);
+    if (vAcross.lengthSq() > 1e-8 && vLevel.lengthSq() > 1e-8) {
+      qRoll.setFromUnitVectors(vAcross.normalize(), vLevel.normalize());
+      out.premultiply(qRoll);
+    }
+    return out;
+  }
+
+  /** Apply a world-space rotation to a bone (on top of its animated pose). */
+  function rotateBoneWorld(bone: Object3D, q: Quaternion) {
+    if (!bone.parent) return;
+    bone.parent.getWorldQuaternion(qParent);
+    qInv.copy(qParent).invert();
+    bone.getWorldQuaternion(qWorld);
+    bone.quaternion.copy(qInv).multiply(q).multiply(qWorld);
+    bone.updateMatrixWorld(true);
+  }
+
+  /** Aim the face at the camera with this weight (0..1); CHEST_SHARE of it goes to the chest. */
+  function aimFace(weight: number, withChest: boolean) {
+    if (!head?.parent || weight <= 0.001) return;
+    if (withChest && chest?.parent) {
+      qStep.slerpQuaternions(IDENTITY, faceDelta(qAim), CHEST_SHARE * weight);
+      rotateBoneWorld(chest, qStep);
+    }
+    qStep.slerpQuaternions(IDENTITY, faceDelta(qAim), weight);
+    rotateBoneWorld(head, qStep);
+  }
+
+  /** Body yaw that faces the camera from this point on the ground. */
+  function yawToCamera(x: number, z: number): number {
+    return Math.atan2(camera.position.x - x, camera.position.z - z);
   }
 
   function placeCamera(camX: number) {
@@ -379,6 +483,8 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
     clock += dt;
     let lift = 0;
     const mid = layout.sw / 2;
+    // Camera first: the turn and the leap aim the body and the face at where it is now.
+    placeCamera(camX);
 
     if (phase === 'enter') {
       play('Walking_A');
@@ -408,7 +514,7 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
       if (failT > hit + clipLength('Throw') * 0.95 && current !== actions.get('Idle_B')) play('Idle_B', { fade: 0.35 });
     } else if (phase === 'turn') {
       play('Idle_A', { fade: 0.2 });
-      yawTarget = 0;
+      yawTarget = yawToCamera(worldX(stageX), 0);
       headTarget = 0;
       if (Math.abs(nearest(yawTarget, yaw) - yawTarget) < 0.08) startJump();
     } else {
@@ -416,8 +522,12 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
       if (leapT > clipLength('Jump_Start') * 0.7 && current === actions.get('Jump_Start')) play('Jump_Idle', { fade: 0.2 });
       const u = Math.min(1, Math.max(0, (leapT - TAKE_OFF) / LEAP_SECONDS));
       const e = u * u * (3 - 2 * u);
+      leapE = e;
+      // The camera keeps easing a little during the leap: always aim at where it is now.
+      leapTo.set(camera.position.x, camera.position.y, camera.position.z - eyeStop()).sub(eyeLocal);
       holder.position.lerpVectors(leapFrom, leapTo, e);
       holder.position.y += Math.sin(Math.PI * u) * 0.35 * (1 - u);
+      yawTarget = yawToCamera(holder.position.x, holder.position.z);
       lift = Math.min(1, u * 3);
       if (u >= 1) leapDone = true;
     }
@@ -430,7 +540,36 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
 
     mixer.update(Math.min(dt, 0.1));
     holder.updateMatrixWorld(true);
+    // Keep the animated pose: the corrections below are undone after drawing, so they never
+    // pile up on a bone that the current clip does not animate.
+    if (chest) savedChest.copy(chest.quaternion);
+    if (head) savedHead.copy(head.quaternion);
     turnHead(headOff);
+
+    // Turn and leap: face straight at the camera. While turning, it blends in only as the body
+    // comes round (so the head never twists back over the shoulder); in the leap it is full.
+    let aimTarget = 0;
+    if (phase === 'jump') aimTarget = 1;
+    else if (phase === 'turn') {
+      const left = Math.abs(nearest(yaw, yawTarget) - yaw);
+      const f = Math.min(1, Math.max(0, 1 - left / 1.1));
+      aimTarget = f * f * (3 - 2 * f);
+    }
+    aimW = smoothDamp(aimW, aimTarget, aimVel, 0.12, dt);
+    aimFace(aimW, true);
+    if (phase === 'jump' && leapE > 0) {
+      // Land the real eyes (posed by Jump_Start / Jump_Idle and the aim) on the planned path,
+      // which ends dead centre in front of the camera; then re-aim from the new spot.
+      // Two passes (move, re-aim, move): turning the head swings the eyes a little about the
+      // neck, so the last move is the one that leaves the eyes exactly on the plan.
+      vPlan.copy(holder.position).add(eyeLocal); // where the eyes should be: fixed for both passes
+      for (let pass = 0; pass < 2; pass++) {
+        vTmp2.subVectors(vPlan, eyeWorld(vEye)).multiplyScalar(leapE);
+        holder.position.add(vTmp2);
+        holder.updateMatrixWorld(true);
+        if (pass === 0) aimFace(1, false);
+      }
+    }
 
     glowClock += dt;
     const pulse = 0.85 + 0.15 * Math.sin(glowClock * 1.4);
@@ -445,8 +584,9 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
       renderer.setSize(layout.vw, layout.vh, false);
     }
 
-    placeCamera(camX);
     renderer.render(scene, camera);
+    if (chest) chest.quaternion.copy(savedChest);
+    if (head) head.quaternion.copy(savedHead);
     return info(lift);
   }
 
