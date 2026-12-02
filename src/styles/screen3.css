@@ -28,12 +28,13 @@ body.s3-locked #root {
   --s3-frame: #0a0714;
   --s3-panel: #100a1e;
   --s3-panel-2: #171030;
-  --s3-line: rgba(150, 110, 235, 0.34);
-  --s3-line-hi: rgba(186, 150, 255, 0.6);
-  --s3-glow: rgba(132, 82, 245, 0.28);
-  --s3-text: #efe9ff;
-  --s3-dim: #b3a6d9;
-  --s3-faint: #8a7cb6;
+  /* Lines, text and icons are gold; dark blue / purple is used for backgrounds only. */
+  --s3-line: rgba(236, 184, 92, 0.32);
+  --s3-line-hi: rgba(255, 206, 120, 0.62);
+  --s3-glow: rgba(255, 168, 64, 0.16);
+  --s3-text: #f7e6b4;
+  --s3-dim: #dcb96e;
+  --s3-faint: #b99558;
   /* Goldish-red buttons (from the lava loop: deep crimson, ember, gold) */
   --s3-btn-deep: #3d0c07;
   --s3-btn-mid: #7e1c0f;
@@ -243,7 +244,7 @@ body.s3-locked #root {
 .s3-shell th,
 .s3-shell td {
   padding: 0.3rem 0.4rem;
-  border-bottom: 1px solid rgba(150, 110, 235, 0.16);
+  border-bottom: 1px solid rgba(236, 184, 92, 0.16);
   text-align: left;
   vertical-align: top;
 }
@@ -327,7 +328,7 @@ body.s3-locked #root {
   border: 1px solid var(--s3-line-hi);
   border-radius: 18px;
   background: linear-gradient(180deg, #150d29 0%, #0d0819 100%);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 34px rgba(132, 82, 245, 0.35), 0 18px 44px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 34px rgba(255, 168, 64, 0.22), 0 18px 44px rgba(0, 0, 0, 0.6);
   color: var(--s3-text);
 }
 
@@ -345,7 +346,7 @@ body.s3-locked #root {
   align-items: center;
   gap: 10px;
   padding: 10px 12px 8px 16px;
-  border-bottom: 1px solid rgba(150, 110, 235, 0.2);
+  border-bottom: 1px solid rgba(236, 184, 92, 0.2);
   color: var(--s3-gold);
 }
 
@@ -372,14 +373,14 @@ body.s3-locked #root {
   border: 1px solid var(--s3-line-hi);
   border-radius: 12px;
   background: #140c25;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(132, 82, 245, 0.28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 168, 64, 0.18);
   color: var(--s3-text);
 }
 
 .s3-menu-title {
   margin: 0;
   padding: 6px 10px 4px;
-  border-bottom: 1px solid rgba(150, 110, 235, 0.2);
+  border-bottom: 1px solid rgba(236, 184, 92, 0.2);
   color: var(--s3-gold);
   font-size: 0.8rem;
   font-weight: 600;
@@ -442,11 +443,10 @@ body.s3-locked #root {
   border-radius: 999px;
   overflow: hidden;
   background-color: #6a160a;
-  /* The loop is 720 x 54 px. It is shown at the bar's height (a little smaller than its own, so never
-     blurred by enlarging) and repeated across the bar's width, never stretched. */
-  background-position: left center;
-  background-size: auto 100%;
-  background-repeat: repeat-x;
+  /* The 1440 x 180 picture covers the bar at its own proportions (never stretched), centred on the lava. */
+  background-position: center 50%;
+  background-size: cover;
+  background-repeat: no-repeat;
   box-shadow:
     0 0 0 1px rgba(255, 205, 130, 0.7) inset,
     0 -10px 22px rgba(70, 0, 0, 0.45) inset,
@@ -538,7 +538,7 @@ body.s3-locked #root {
   z-index: 50;
   /* 160 x 180 px, shorter on short screens so it always stays below the last toolbar icon (which ends
      about 485 px from the top). */
-  height: clamp(90px, calc(100dvh - 500px), 180px);
+  height: clamp(90px, calc(100dvh - 500px), 150px);
   aspect-ratio: 8 / 9;
   pointer-events: none;
 }
@@ -588,7 +588,7 @@ body.s3-locked #root {
   flex: none;
   width: 0;
   margin: 6px 0;
-  border-left: 2px dashed rgba(232, 224, 255, 0.55);
+  border-left: 2px dashed rgba(255, 206, 120, 0.55);
 }
 
 .s3-divider-handle {
@@ -603,7 +603,7 @@ body.s3-locked #root {
   background: rgba(14, 8, 30, 0.75);
   border-color: var(--s3-line-hi);
   color: var(--s3-gold);
-  box-shadow: 0 0 12px rgba(132, 82, 245, 0.45);
+  box-shadow: 0 0 12px rgba(255, 168, 64, 0.3);
 }
 
 .s3-shell .shell-panel.s3-panel {
@@ -637,7 +637,7 @@ body.s3-locked #root {
   align-items: center;
   gap: 6px;
   padding: 5px 6px 5px 8px;
-  border-bottom: 1px solid rgba(150, 110, 235, 0.22);
+  border-bottom: 1px solid rgba(236, 184, 92, 0.22);
 }
 
 .s3-panel-head h2 {
@@ -672,14 +672,14 @@ body.s3-locked #root {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-  color: #d9cff8;
+  color: var(--s3-gold);
 }
 
 .s3-tabs .s3-btn[aria-pressed='true'] .s3-btn-face {
-  background: linear-gradient(180deg, #5b2fb8 0%, #3b1d82 100%);
-  border-color: var(--s3-line-hi);
-  box-shadow: 0 0 12px rgba(132, 82, 245, 0.45);
-  color: #fff;
+  background: rgba(40, 22, 10, 0.6);
+  border-color: var(--s3-gold-hi);
+  box-shadow: 0 0 12px rgba(255, 168, 64, 0.3);
+  color: var(--s3-gold-hi);
 }
 
 .s3-panel-body {
@@ -732,7 +732,7 @@ body.s3-locked #root {
   width: 26px;
   height: 1px;
   margin: 2px 0;
-  background: rgba(186, 150, 255, 0.4);
+  background: rgba(255, 206, 120, 0.4);
 }
 
 @media (max-height: 560px) {
@@ -811,7 +811,7 @@ body.s3-locked #root {
   border-radius: 10px;
   overflow: auto;
   background: #fff;
-  box-shadow: 0 0 22px rgba(132, 82, 245, 0.25);
+  box-shadow: 0 0 22px rgba(255, 168, 64, 0.16);
   position: relative;
   z-index: 45;
 }
@@ -853,19 +853,19 @@ body.s3-locked #root {
 }
 
 .s3-empty-icon {
-  color: #4b3d78;
+  color: rgba(255, 206, 120, 0.45);
 }
 
 .s3-empty-title {
   margin: 6px 0 0;
-  color: #a596d6;
+  color: var(--s3-gold);
   font-size: 1.15rem;
   font-weight: 600;
 }
 
 .s3-empty-line {
   margin: 0 0 8px;
-  color: #8576b5;
+  color: var(--s3-dim);
 }
 
 .s3-sandbox-menus > * + * {
@@ -996,7 +996,7 @@ body.s3-locked #root {
 
 .s3-shell .s3-menu .s3-font-row:hover,
 .s3-shell .s3-menu .s3-font-row:focus-visible {
-  background: rgba(120, 70, 220, 0.3);
+  background: rgba(255, 190, 90, 0.14);
 }
 
 .s3-shape-grid {
@@ -1122,7 +1122,7 @@ body.s3-locked #root {
 .s3-settings-section {
   margin: 0 0 1rem;
   padding: 0 0 0.8rem;
-  border-bottom: 1px solid rgba(150, 110, 235, 0.2);
+  border-bottom: 1px solid rgba(236, 184, 92, 0.2);
 }
 
 .s3-settings-section:last-child {
@@ -1231,7 +1231,7 @@ body.s3-locked #root {
 }
 
 .s3-shell .s3-popup button.s3-tree-file.is-on {
-  background: rgba(120, 70, 220, 0.38);
+  background: rgba(255, 190, 90, 0.16);
 }
 
 .s3-tree-unread {
@@ -1249,7 +1249,7 @@ body.s3-locked #root {
 
 .s3-code {
   margin: 0;
-  color: #e4dcff;
+  color: var(--s3-text);
   font-size: 0.8rem;
   line-height: 1.5;
   white-space: pre;
@@ -1259,7 +1259,7 @@ body.s3-locked #root {
   display: inline-block;
   width: 3.4em;
   margin-right: 0.8em;
-  color: #6f62a0;
+  color: var(--s3-faint);
   text-align: right;
   user-select: none;
 }
@@ -1319,4 +1319,479 @@ body.s3-locked #root {
     grid-template-columns: 1fr;
     grid-template-rows: 34% 1fr;
   }
+}
+
+/* @node: F16.14 — Gold everywhere in Screen 3 panels and the Edit workspace: no blue link, focus, form or
+   selection colours from the browser. Dark blue / purple stays in the backgrounds only. */
+.s3-shell {
+  accent-color: var(--s3-gold);
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 196, 100, 0.45) transparent;
+}
+
+.s3-shell ::selection {
+  background: rgba(255, 190, 90, 0.35);
+  color: #fff8e2;
+}
+
+.s3-shell a,
+.s3-shell a:visited {
+  color: var(--s3-gold-hi);
+}
+
+.s3-shell *:focus-visible {
+  outline-color: var(--s3-gold-hi);
+}
+
+.s3-shell p,
+.s3-shell li,
+.s3-shell td,
+.s3-shell th,
+.s3-shell legend,
+.s3-shell h2,
+.s3-shell h3,
+.s3-shell h4,
+.s3-shell summary,
+.s3-shell label,
+.s3-shell code {
+  color: inherit;
+}
+
+.s3-shell .s3-panel,
+.s3-shell .s3-popup,
+.s3-shell .s3-menu {
+  color: var(--s3-text);
+}
+
+.s3-shell fieldset,
+.s3-shell hr,
+.s3-shell .finding-detail,
+.s3-shell .error-panel,
+.s3-shell .proposal-card,
+.s3-shell table,
+.s3-shell th,
+.s3-shell td,
+.s3-shell pre {
+  border-color: var(--s3-line);
+}
+
+.s3-shell pre,
+.s3-shell code {
+  color: var(--s3-text);
+  background: rgba(10, 6, 20, 0.6);
+}
+
+.s3-shell .edit-outline,
+.s3-shell .edit-lasso {
+  border: 2px dashed var(--s3-gold);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.s3-shell .edit-handle {
+  background: #1a1008;
+  border: 2px solid var(--s3-gold-hi);
+}
+
+.s3-shell .s3-panel-body *:not(.s3-btn-face):not(svg):not(path):not(circle):not(rect):not(ellipse) {
+  border-color: var(--s3-line);
+}
+
+/* @node: F16.15 — The Edit workspace: Word-style ribbon on top, large open canvas below. Gold lines and icons
+   on dark backgrounds only. */
+.s3-panel-body:has(> .s3-workspace) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.s3-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+}
+
+.s3-ribbon {
+  flex: none;
+  border-bottom: 1px solid var(--s3-line);
+  background: rgba(14, 8, 26, 0.85);
+}
+
+.s3-ribbon-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.s3-shell .s3-panel-body button.s3-rtab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--s3-dim);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.s3-shell .s3-panel-body button.s3-rtab[aria-selected='true'] {
+  border-color: var(--s3-line-hi);
+  background: rgba(40, 22, 10, 0.55);
+  color: var(--s3-gold-hi);
+}
+
+.s3-ribbon-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--s3-line-hi);
+}
+
+.s3-ribbon-gap {
+  flex: 1;
+}
+
+.s3-ws-notice {
+  flex: none;
+  margin: 0;
+  padding: 3px 10px;
+  color: var(--s3-gold-hi);
+  font-size: 0.78rem;
+}
+
+.s3-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 206, 120, 0.12) 1px, transparent 1.5px) 0 0 / 18px 18px,
+    #0a0614;
+}
+
+.s3-canvas.has-rulers .s3-board {
+  margin: 18px 0 0 18px;
+}
+
+.s3-canvas[data-tool='hand'] .s3-board {
+  cursor: grab;
+}
+
+.s3-canvas[data-tool='select'] .s3-board {
+  cursor: default;
+}
+
+.s3-canvas-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: rgba(255, 206, 120, 0.35);
+}
+
+.s3-board {
+  position: absolute;
+  overflow: hidden;
+  outline: 1px solid var(--s3-line-hi);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 22px rgba(255, 168, 64, 0.16);
+  background-repeat: no-repeat;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.s3-board:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+}
+
+.s3-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 190, 90, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 190, 90, 0.18) 1px, transparent 1px);
+  pointer-events: none;
+}
+
+.s3-obj {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  outline: 1px dashed rgba(255, 196, 100, 0.16);
+  pointer-events: none;
+}
+
+.s3-obj.is-sel {
+  z-index: 5;
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 1px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(255, 170, 60, 0.5);
+}
+
+.s3-obj.is-locked {
+  outline-style: dotted;
+}
+
+.s3-obj-text {
+  display: block;
+  overflow: hidden;
+  padding: 0 1px;
+  line-height: 1.2;
+  white-space: pre-wrap;
+}
+
+.s3-handles {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.s3-h-resize,
+.s3-h-rotate {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--s3-gold-hi);
+  background: #1a1008;
+  pointer-events: auto;
+}
+
+.s3-h-resize {
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
+}
+
+.s3-h-rotate {
+  top: -26px;
+  left: calc(50% - 6px);
+  border-radius: 50%;
+  cursor: grab;
+}
+
+.s3-h-rotate::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 3px;
+  width: 2px;
+  height: 14px;
+  background: var(--s3-gold-hi);
+}
+
+.s3-guide {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+}
+
+.s3-guide-v {
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid #ffb347;
+}
+
+.s3-guide-h {
+  left: 0;
+  right: 0;
+  border-top: 1px solid #ffb347;
+}
+
+.s3-board-ink {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.s3-board-ink polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.s3-board-ink .ink-lasso {
+  fill: rgba(255, 196, 90, 0.12);
+  stroke: #ffb347;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.s3-board-ink .ink-erase {
+  stroke: rgba(255, 230, 190, 0.6);
+  stroke-width: 14;
+}
+
+.s3-board-ink .ink-pen {
+  stroke: #ffb347;
+  stroke-width: 2;
+}
+
+.s3-board-ink .ink-box {
+  fill: rgba(255, 196, 90, 0.1);
+  stroke: #ffb347;
+  stroke-dasharray: 4 3;
+}
+
+.s3-text-input {
+  position: absolute;
+  z-index: 9;
+  min-width: 120px;
+  padding: 2px 4px;
+  border: 1px dashed var(--s3-gold-hi);
+  background: rgba(255, 255, 255, 0.9);
+  color: #000;
+  font: inherit;
+}
+
+.s3-ruler {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  background: #120a20;
+  color: var(--s3-faint);
+  font-size: 9px;
+  cursor: copy;
+}
+
+.s3-ruler-x {
+  top: 0;
+  left: 18px;
+  right: 0;
+  height: 18px;
+  border-bottom: 1px solid var(--s3-line);
+}
+
+.s3-ruler-y {
+  top: 18px;
+  left: 0;
+  bottom: 0;
+  width: 18px;
+  border-right: 1px solid var(--s3-line);
+}
+
+.s3-ruler span {
+  position: absolute;
+  padding-left: 2px;
+  border-left: 1px solid var(--s3-line);
+  line-height: 18px;
+}
+
+.s3-ruler-y span {
+  padding-top: 1px;
+  border-top: 1px solid var(--s3-line);
+  border-left: 0;
+  line-height: 1;
+}
+
+.s3-swatches {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.s3-shell .s3-menu button.s3-swatch {
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 206, 120, 0.4);
+  border-radius: 6px;
+}
+
+.s3-shell .s3-menu button.s3-swatch[aria-pressed='true'] {
+  border: 2px solid var(--s3-gold-hi);
+}
+
+.s3-swatch-sm {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 4px;
+  vertical-align: -2px;
+}
+
+.s3-dot {
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--s3-gold);
+}
+
+.s3-pick-list {
+  max-height: 220px;
+  margin: 4px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.s3-shell .s3-menu .s3-pick-list button {
+  display: block;
+  width: 100%;
+  margin: 2px 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--s3-text);
+  font-size: 0.82rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.s3-shell .s3-menu .s3-pick-list button[aria-pressed='true'] {
+  border-color: var(--s3-gold-hi);
+  background: rgba(255, 190, 90, 0.14);
+}
+
+.s3-layers {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.s3-layers li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255, 206, 120, 0.12);
+}
+
+.s3-layers li.is-on .s3-layer-name {
+  color: var(--s3-gold-hi);
+}
+
+.s3-shell .s3-menu button.s3-layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--s3-text);
+  font-size: 0.8rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.s3-crop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.s3-bg-now {
+  color: var(--s3-gold-hi);
 }

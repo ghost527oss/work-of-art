@@ -50,7 +50,7 @@ describe('recipe declarations', () => {
     for (const f of [finding('tap-target', {}, { display: 'inline' }), finding('text-small'), finding('media-wide'), finding('contrast', {}, { fg: '#cccccc', bg: '#ffffff' }, 4.5)]) for (const d of recipeDeclarations(f) as Array<{ prop: string; value: string }>) expect(isSafeDeclaration(d), `${d.prop}:${d.value}`).toBe(true);
     for (const p of ['min-height', 'min-width', 'display']) expect(PROP_ORDER).toContain(p);
     expect(isSafeDeclaration({ prop: 'display', value: 'inline-block' })).toBe(true);
-    for (const v of ['none', 'block', 'flex', 'inline', 'inline-block; x']) expect(isSafeDeclaration({ prop: 'display', value: v }), v).toBe(false);
+    for (const v of ['none', 'block', 'inline', 'inline-block; x']) expect(isSafeDeclaration({ prop: 'display', value: v }), v).toBe(false); // F16.15: flex/grid allowed for auto layout
   });
 });
 

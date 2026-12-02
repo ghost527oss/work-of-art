@@ -53,7 +53,7 @@ const ASSET3 = `${import.meta.env.BASE_URL}asset/screen3/`;
 export const PREP_PARTS: readonly PrepPart[] = [
   { id: 's3-skeleton', screen: 3, kind: 'model', url: `${ASSET3}Skeleton_Warrior.glb`, label: 'Skeleton model' },
   { id: 's3-ground', screen: 3, kind: 'image', url: `${ASSET3}pumpkin-ground.png`, label: 'Ground and pumpkin picture' },
-  { id: 's3-lava', screen: 3, kind: 'image', url: `${ASSET3}lava-header.gif`, label: 'Lava bar picture' },
+  { id: 's3-lava', screen: 3, kind: 'image', url: `${ASSET3}lava-header.jpg`, label: 'Lava bar picture' },
 ];
 
 /** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */

@@ -1,5 +1,6 @@
 // @node: F8.1
 // @node: F16.7 (font-family and clip-path, for the Fonts menu and the shape change; both built from validated parts)
+// @node: F16.15 (the Edit canvas: move, rotate, flip, opacity, blur, layers, auto layout, outline, picture fills, crop)
 // What the pad can write, as data, with validators and builders. Every output is built from validated parts and
 // fixed words, so it can never contain a quote, semicolon, brace, angle bracket, backslash, url(, or expression(.
 export interface StyleDeclaration { prop: string; value: string }
@@ -101,7 +102,43 @@ export const PROP_ORDER: readonly string[] = [
   'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'border-width', 'border-style', 'border-color', 'box-shadow',
   'font-size', 'color', 'background-color', 'background-image', 'overflow-wrap', 'display',
   'font-family', 'clip-path',
+  'translate', 'rotate', 'scale', 'opacity', 'filter', 'position', 'z-index', 'visibility',
+  'outline-width', 'outline-style', 'outline-color', 'outline-offset',
+  'flex-direction', 'flex-wrap', 'gap', 'justify-content', 'align-items', 'text-align', 'font-weight',
+  'background-size', 'background-position', 'background-repeat',
 ];
+
+/** Fixed-word values for the canvas properties that take words. */
+export const WORD_VALUES: Readonly<Record<string, readonly string[]>> = {
+  display: ['inline-block', 'flex', 'grid'],
+  position: ['relative'],
+  visibility: ['visible', 'hidden'],
+  'outline-style': ['none', 'solid', 'dashed', 'dotted'],
+  'flex-direction': ['row', 'column'],
+  'flex-wrap': ['wrap', 'nowrap'],
+  'justify-content': ['flex-start', 'center', 'flex-end', 'space-between', 'space-around'],
+  'align-items': ['flex-start', 'center', 'flex-end', 'stretch'],
+  'text-align': ['left', 'center', 'right'],
+  'font-weight': ['400', '700'],
+  'background-size': ['auto', 'cover', 'contain'],
+  'background-position': ['center'],
+  'background-repeat': ['no-repeat', 'repeat'],
+};
+
+/** A picture in the repository, by relative path only (no scheme, no `..`, no spaces or quotes). */
+export const PICTURE_URL = /^url\((?!\/\/)(?![a-z]+:)(?!.*\.\.)[A-Za-z0-9_./-]{1,200}\.(png|jpe?g|gif|webp|svg)\)$/i;
+const NUM_PX = (lo: number, hi: number) => (v: string) => { const m = /^(-?\d{1,5})px$/.exec(v); return !!m && +m[1]! >= lo && +m[1]! <= hi; };
+const CANVAS_RULES: Readonly<Record<string, (v: string) => boolean>> = {
+  translate: (v) => { const m = /^(-?\d{1,5})px (-?\d{1,5})px$/.exec(v); return !!m && Math.abs(+m[1]!) <= 20000 && Math.abs(+m[2]!) <= 20000; },
+  rotate: (v) => { const m = /^(-?\d{1,3}(?:\.\d)?)deg$/.exec(v); return !!m && Math.abs(+m[1]!) <= 360; },
+  scale: (v) => /^(-?1|1) (-?1|1)$/.test(v),
+  opacity: (v) => /^(0(\.\d{1,2})?|1)$/.test(v),
+  filter: (v) => v === 'none' || (/^blur\((\d{1,2})px\)$/.test(v) && +v.slice(5, -3) <= 40),
+  'z-index': (v) => /^-?\d{1,4}$/.test(v),
+  'outline-width': NUM_PX(0, 40),
+  'outline-offset': NUM_PX(-40, 40),
+  gap: NUM_PX(0, 400),
+};
 
 /** Generic families a font name may fall back to. */
 export const GENERIC_FAMILIES = ['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui'] as const;
@@ -123,8 +160,10 @@ export function fontFamily(name: unknown, generic: unknown = 'sans-serif'): Fiel
 }
 
 /** True for `none` or a polygon of 3 to 40 points, each 0 to 100 percent with at most one decimal. */
+const INSET = /^inset\(((100|[0-9]{1,2})(\.[0-9])?% ){3}(100|[0-9]{1,2})(\.[0-9])?%\)$/;
 export function isSafeClipPath(value: string): boolean {
   if (value === 'none') return true;
+  if (INSET.test(value)) return true;
   if (value.length > 640 || !POLYGON.test(value)) return false;
   return (value.match(/[0-9.]+%/g) ?? []).every((p) => Number.parseFloat(p) <= 100);
 }
@@ -132,7 +171,9 @@ export function isSafeClipPath(value: string): boolean {
 /** True when a declaration is something this model can produce. A last guard before writing anything. */
 export function isSafeDeclaration(d: StyleDeclaration): boolean {
   // 3B-1 (recipes): `display` is allowed with one value only.
-  if (d.prop === 'display') return d.value === 'inline-block';
+  if (WORD_VALUES[d.prop]) return WORD_VALUES[d.prop]!.includes(d.value);
+  if (CANVAS_RULES[d.prop]) return CANVAS_RULES[d.prop]!(d.value);
+  if (d.prop === 'background-image' && d.value.startsWith('url(')) return PICTURE_URL.test(d.value);
   if (d.prop === 'clip-path') return isSafeClipPath(d.value);
   if (d.prop === 'font-family') return d.value.length <= 90 && (FAMILY_VALUE.test(d.value) || (GENERIC_FAMILIES as readonly string[]).includes(d.value));
   return PROP_ORDER.includes(d.prop) && /^[#a-z0-9 .,%()-]+$/i.test(d.value) && !/url\(|expression\(/i.test(d.value) && d.value.length <= 120;

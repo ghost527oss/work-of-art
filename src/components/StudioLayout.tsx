@@ -4,6 +4,7 @@
 // @node: F10.7 (Reset session and Saved in this browser, now in the Settings window)
 // @node: F14.12 (the crew run controller is passed to the Skeleton Crew screen)
 // @node: F16.10 (the merged Project section, lazy, in the Project panel)
+// @node: F16.15 (the Edit workspace: ribbon tabs and canvas, lazy, in the Edit panel)
 // @node: F16.4 (Screen 3 redesign: lava bar, Sandbox stage, one right panel with tabs, round icon toolbar, locked page)
 // The Studio shell. Screen 3 is the locked, non-scrolling Halloween studio: the lava oval bar on top (Project icon
 // and the Start/Stop toggle), the Sandbox stage on the left, one right-hand panel, and the round icon toolbar on the
@@ -274,7 +275,9 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
           )}
           {open === 'save' && <SavePanel exports={journal?.exports} />}
           {open === 'log' && <LogPanel entries={log} onDownload={journal?.exports.exportLog} />}
-          {open === 'edit' && <EditPanel mode="self_editing" pad={editPad} preview={preview} harness={harness} />}
+          {open === 'edit' && (editPad && preview && harness
+            ? <LazyPart name="Edit workspace" load={() => import('./screen3/EditWorkspace')} props={{ pad: editPad, preview, harness }} />
+            : <EditPanel mode="self_editing" pad={editPad} preview={preview} harness={harness} />)}
           {open === 'history' && <HistoryWithExport work={work} exports={journal?.exports} />}
           {open === 'journal' && (journal ? <JournalContainer journal={journal} understanding={understanding} /> : <section aria-label="Journal"><h3>Journal</h3><p>The Journal is not connected.</p></section>)}
         </PanelFrame>

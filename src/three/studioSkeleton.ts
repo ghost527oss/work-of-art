@@ -68,7 +68,14 @@ export interface StudioSkeletonHandle {
   /** Start or stop the drawing loop (stopped while the tab is hidden). */
   setRunning(on: boolean): void;
   setReducedMotion(on: boolean): void;
+  /** False once the 3D view was lost (GPU context lost, renderer taken) or disposed: the caller makes a new one. */
+  alive(): boolean;
   dispose(): void;
+}
+
+export interface StudioSkeletonOptions {
+  /** Called once when the 3D view is lost (GPU context lost or the renderer taken by another screen). */
+  onLost?(): void;
 }
 
 function makeGlowTexture(): CanvasTexture {
@@ -119,11 +126,13 @@ function aim(root: Object3D, bone: Object3D | undefined, child: Object3D | undef
   rotateWorld(bone, qWorld);
 }
 
-export async function createStudioSkeleton(host: HTMLElement, url: string): Promise<StudioSkeletonHandle> {
+export async function createStudioSkeleton(host: HTMLElement, url: string, opts: StudioSkeletonOptions = {}): Promise<StudioSkeletonHandle> {
   let raf = 0;
   let running = false;
   let disposed = false;
-  const lease = acquireRenderer('s3-skeleton-canvas', () => { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; });
+  let lost = false;
+  const markLost = () => { if (lost) return; lost = true; running = false; if (raf) cancelAnimationFrame(raf); raf = 0; opts.onLost?.(); };
+  const lease = acquireRenderer('s3-skeleton-canvas', markLost);
   const { renderer, canvas } = lease;
   canvas.setAttribute('aria-hidden', 'true');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -140,6 +149,10 @@ export async function createStudioSkeleton(host: HTMLElement, url: string): Prom
   }
   if (!lease.active) throw new Error('the 3D view was taken by another screen');
   host.appendChild(canvas);
+  // A lost GPU context (common under memory pressure on small laptops) would leave a blank canvas: say so, so
+  // the caller rebuilds the skeleton on a fresh context instead of showing nothing.
+  const onContextLost = (e: Event) => { e.preventDefault(); markLost(); };
+  canvas.addEventListener('webglcontextlost', onContextLost);
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(26, 1, 0.05, 30);
@@ -348,6 +361,7 @@ export async function createStudioSkeleton(host: HTMLElement, url: string): Prom
     canvas,
     setPointer(x, y) { if (Number.isFinite(x) && Number.isFinite(y)) { px = x; py = y; } },
     resize(w, h) {
+      if (!(w > 0 && h > 0)) return; // mid-layout: keep the last good size
       width = Math.max(1, Math.round(w));
       height = Math.max(1, Math.round(h));
       camera.aspect = width / height;
@@ -361,9 +375,11 @@ export async function createStudioSkeleton(host: HTMLElement, url: string): Prom
       if (!running && raf) { cancelAnimationFrame(raf); raf = 0; }
     },
     setReducedMotion(on) { reduced = on; },
+    alive: () => !disposed && !lost && lease.active,
     dispose() {
       if (disposed) return;
       disposed = true;
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       running = false;
       if (raf) cancelAnimationFrame(raf);
       raf = 0;

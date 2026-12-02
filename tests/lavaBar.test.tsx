@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LAVA_URL, LavaBar, lavaSource } from '../src/components/screen3/LavaBar';
+import { LAVA_URL, LavaBar } from '../src/components/screen3/LavaBar';
 import { StartStopToggle, startStopView } from '../src/components/screen3/StartStopToggle';
 import { initialState, studioStore } from '../src/store/useStudioStore';
 
@@ -76,14 +76,12 @@ describe('lava bar', () => {
     expect(html).toContain('data-hint="Stop. Running, 2 of 4"');
     expect(html).toContain('aria-pressed="true"');
   });
-  it('uses the user file in public/asset/screen3, and a still frame only when motion should stop', () => {
-    expect(LAVA_URL).toBe('/asset/screen3/lava-header.gif');
-    expect(existsSync(fileURLToPath(new URL('../public/asset/screen3/lava-header.gif', import.meta.url)))).toBe(true);
-    expect(lavaSource({ hidden: false, reduced: false, still: 'data:x' })).toBe(LAVA_URL);
-    expect(lavaSource({ hidden: true, reduced: false, still: 'data:x' })).toBe('data:x');
-    expect(lavaSource({ hidden: false, reduced: true, still: 'data:x' })).toBe('data:x');
-    // No still yet (or the capture failed): the loop keeps playing.
-    expect(lavaSource({ hidden: true, reduced: true, still: null })).toBe(LAVA_URL);
+  it('uses the sharp still picture from public/asset/screen3 (no GIF), fitted without stretching', () => {
+    expect(LAVA_URL).toBe('/asset/screen3/lava-header.jpg');
+    expect(existsSync(fileURLToPath(new URL('../public/asset/screen3/lava-header.jpg', import.meta.url)))).toBe(true);
+    const css = read('../src/styles/screen3.css');
+    expect(css).toMatch(/\.s3-lava \{[^}]*background-size: cover/);
+    expect(read('../src/components/screen3/LavaBar.tsx')).not.toContain('.gif');
   });
   it('the bar is an oval and its ring animation stops under reduced motion', () => {
     const css = read('../src/styles/screen3.css');

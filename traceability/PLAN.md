@@ -1449,3 +1449,19 @@ Deviations from the spec text:
 - **F16.12:** Back to Start from Settings saves now and keeps the resume record (`backToStartKeep`); the older `backToStart` (Loading screen) is unchanged. "Save, then reset" downloads the zip first, because Reset clears the browser's saved data.
 - **F16.12 / F16.13:** both nodes are one commit (they share `SettingsWindow.tsx`).
 Known limits (Unverified or not done): text buttons *inside* panel content (AI Chat, Journal, History cards, crew screens) keep their words, styled gold-red; real phones and the local-fonts permission prompt were not tested; the eye-light strength is a visual judgement.
+
+### F16.14 — Screen 3 polish: sharp lava picture, self-healing skeleton, gold lines and text
+- Inputs: `public/asset/screen3/lava-header.jpg` (1440 x 180), the skeleton model
+- Outputs: the still lava picture in the top oval (the GIF is no longer used); a compact skeleton that rebuilds itself after a lost GPU context, a taken renderer, or a return to the tab; gold borders, outlines, highlights, text and icons (purple only for backgrounds)
+- Invariants: no animation in the bar; the skeleton never takes a click and stays below the last toolbar icon; at most 5 rebuilds
+- Files: `src/components/screen3/{LavaBar,SkeletonGuard}.tsx`, `src/three/studioSkeleton.ts`, `src/three/scenePrep.ts`, `src/styles/screen3.css`, `tests/lavaBar.test.tsx`, `tests/groundSkeleton.test.tsx`
+- Depends on: F16.2, F16.3
+- verify: `npx vitest run tests/lavaBar.test.tsx tests/groundSkeleton.test.tsx && npm run typecheck`
+
+### F16.15 — Edit workspace: ribbon tabs, canvas, and the built-in code engine (no AI)
+- Inputs: the Sandbox's live page (element table, computed styles, rects), the practice copy, the Edit pad
+- Outputs: seven ribbon tabs with the 30 Figma and Paint features (icons only, small pop-ups for sub-options); a canvas board of the current screen where the Sandbox selection is pulled out to move, resize, rotate, style and reshape; drawings, shapes, text, frames and pictures inserted as markup; the screen background (body) changed, replaced or removed; screens picked and searched; export as SVG, PNG or PDF
+- Invariants: every change is a fixed-rule rewrite of the practice copy recorded in History (style declarations pass `isSafeDeclaration`; markup is built from validated numbers, colours, fixed words and escaped text); no AI call; the Sandbox rebuilds at once; no clutter sentences on the Edit screen
+- Files: `src/components/screen3/{EditWorkspace,workspaceTools}.tsx/ts`, `src/edit/{canvasMath,sourceWrite,exportBoard}.ts`, `src/edit/styleModel.ts`, `src/edit/previewEditDom.ts`, `src/hooks/useEditPad.ts` (`writeFile`), `src/components/screen3/icons.tsx`, `src/components/StudioLayout.tsx`, `tests/editWorkspace.test.tsx`, `tests/styleModel.test.ts`, `tests/recipes.test.ts`
+- Depends on: F8, F16.5, F16.7, F16.8
+- verify: `npx vitest run tests/editWorkspace.test.tsx tests/styleModel.test.ts tests/recipes.test.ts && npm run typecheck`
