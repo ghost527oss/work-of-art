@@ -256,12 +256,19 @@ export async function createStudioSkeleton(host: HTMLElement, url: string): Prom
   const box = new Box3().setFromObject(model);
   const bodyH = box.max.y - box.min.y;
   const target = new Vector3(0, box.min.y + bodyH * 0.58, 0);
+  const bodyHalfW = (box.max.x - box.min.x) / 2;
+  const bodyMidX = (box.max.x + box.min.x) / 2;
+  /** Frame the sitting body with its right side near the canvas's right edge, so the empty left part of the
+   *  canvas (which takes no clicks) is what overlaps the panel, not the figure. */
   function placeCamera(): void {
     const fov = MathUtils.degToRad(camera.fov);
-    const need = bodyH * 0.92;
+    const need = bodyH * 1.04;
     const dist = need / 2 / Math.tan(fov / 2) / Math.min(1, camera.aspect * 1.25);
-    camera.position.set(target.x, target.y + bodyH * 0.06, target.z + dist);
-    camera.lookAt(target);
+    const halfW = Math.tan(fov / 2) * dist * camera.aspect;
+    const shift = Math.max(0, halfW - bodyHalfW * 1.08 - halfW * 0.04);
+    const cx = bodyMidX - shift;
+    camera.position.set(cx, target.y + bodyH * 0.05, target.z + dist);
+    camera.lookAt(cx, target.y, target.z);
     camera.updateProjectionMatrix();
   }
 
