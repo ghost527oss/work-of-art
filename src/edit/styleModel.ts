@@ -1,4 +1,5 @@
 // @node: F8.1
+// @node: F16.7 (font-family and clip-path, for the Fonts menu and the shape change; both built from validated parts)
 // What the pad can write, as data, with validators and builders. Every output is built from validated parts and
 // fixed words, so it can never contain a quote, semicolon, brace, angle bracket, backslash, url(, or expression(.
 export interface StyleDeclaration { prop: string; value: string }
@@ -99,11 +100,40 @@ export const PROP_ORDER: readonly string[] = [
   'width', 'height', 'max-width', 'min-width', 'min-height', 'border-radius', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
   'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'border-width', 'border-style', 'border-color', 'box-shadow',
   'font-size', 'color', 'background-color', 'background-image', 'overflow-wrap', 'display',
+  'font-family', 'clip-path',
 ];
+
+/** Generic families a font name may fall back to. */
+export const GENERIC_FAMILIES = ['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui'] as const;
+const FONT_WORD = /^[A-Za-z][A-Za-z0-9-]*$/;
+const FAMILY_VALUE = /^[A-Za-z][A-Za-z0-9-]*( [A-Za-z0-9][A-Za-z0-9-]*){0,5}(, (serif|sans-serif|monospace|cursive|fantasy|system-ui))?$/;
+const POINT = '(100|[0-9]{1,2})(\\.[0-9])?% (100|[0-9]{1,2})(\\.[0-9])?%';
+const POLYGON = new RegExp(`^polygon\\(${POINT}(, ${POINT}){2,39}\\)$`);
+
+/** A font family as one unquoted name (letters, digits, hyphens; up to six words, 64 characters) plus a generic fallback. */
+export function fontFamily(name: unknown, generic: unknown = 'sans-serif'): FieldResult {
+  if (typeof name !== 'string') return { ok: false, error: 'Choose a font.' };
+  const n = name.trim().replace(/\s+/g, ' ');
+  if (n.length === 0 || n.length > 64) return { ok: false, error: 'Font names are 1 to 64 characters.' };
+  const words = n.split(' ');
+  if (words.length > 6 || !words.every((w, i) => (i === 0 ? FONT_WORD.test(w) : /^[A-Za-z0-9][A-Za-z0-9-]*$/.test(w)))) return { ok: false, error: 'This font name cannot be used.' };
+  if ((GENERIC_FAMILIES as readonly string[]).includes(n.toLowerCase())) return { ok: true, decl: { prop: 'font-family', value: n.toLowerCase() } };
+  const g = typeof generic === 'string' && (GENERIC_FAMILIES as readonly string[]).includes(generic) ? generic : 'sans-serif';
+  return { ok: true, decl: { prop: 'font-family', value: `${n}, ${g}` } };
+}
+
+/** True for `none` or a polygon of 3 to 40 points, each 0 to 100 percent with at most one decimal. */
+export function isSafeClipPath(value: string): boolean {
+  if (value === 'none') return true;
+  if (value.length > 640 || !POLYGON.test(value)) return false;
+  return (value.match(/[0-9.]+%/g) ?? []).every((p) => Number.parseFloat(p) <= 100);
+}
 
 /** True when a declaration is something this model can produce. A last guard before writing anything. */
 export function isSafeDeclaration(d: StyleDeclaration): boolean {
   // 3B-1 (recipes): `display` is allowed with one value only.
   if (d.prop === 'display') return d.value === 'inline-block';
+  if (d.prop === 'clip-path') return isSafeClipPath(d.value);
+  if (d.prop === 'font-family') return d.value.length <= 90 && (FAMILY_VALUE.test(d.value) || (GENERIC_FAMILIES as readonly string[]).includes(d.value));
   return PROP_ORDER.includes(d.prop) && /^[#a-z0-9 .,%()-]+$/i.test(d.value) && !/url\(|expression\(/i.test(d.value) && d.value.length <= 120;
 }
