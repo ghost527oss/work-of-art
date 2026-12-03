@@ -9,9 +9,7 @@
 //     spider in the top-right corner.
 // Budget: at most 30 frames a second, pixel ratio at most 1.25 (1 while bloom is on), nothing drawn while the tab is
 // hidden, everything freed on dispose. A lost GPU context ends the scene and the screen falls back to skull buttons.
-import {
-  ACESFilmicToneMapping, DirectionalLight, Group, HemisphereLight, LoopOnce, LoopRepeat, MathUtils, PointLight, Vector3, type AnimationAction,
-} from 'three';
+import { Group, LoopOnce, LoopRepeat, MathUtils, Vector3, type AnimationAction } from 'three';
 import { SCREEN4_3D, SCREEN4_FRAMES, SCREEN4_WINDOWS } from '../config/screen4Limits';
 import type { AreaId } from '../store/shellView';
 import { sillOf } from '../components/screen4/windowModel';
@@ -19,9 +17,10 @@ import { bloomWanted } from './bloomControl';
 import { disposeCrewKit, type CrewKit } from './crewPrep';
 import type { SkeletonCopy } from './crewKit';
 import { cameraDistance, FOV_DEG, pictureToWorld, skeletonBox, worldToPicture, type View } from './crewSceneLayout';
+import { CREW_EXPOSURE, CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
 import { createFlameField } from './flameField';
 import { PORTAL_PATH } from './portalKit';
-import { acquireRenderer } from './sharedRenderer';
+import { acquireRenderer, type RendererLease } from './sharedRenderer';
 import { initialStates, stepDirector, type Home, type PortalPath, type SkelState } from './skeletonDirector';
 import type { SpiderCopy } from './spiderKit';
 import { startCrawl, stepCrawl, type CrawlState, type Sill } from './spiderMotion';
@@ -58,15 +57,33 @@ function pixelRatio(): number {
   return Math.min(window.devicePixelRatio || 1, small ? 1 : S3.maxPixelRatio);
 }
 
+/**
+ * Starts the scene. On success the handle owns the kit (dispose frees it). If it throws, the lease it took is
+ * released and the canvas removed; the kit stays the caller's to free.
+ */
 export function createCrewScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions): CrewSceneHandle {
   if (!kit.skeletons) throw new Error('the skeleton model is not loaded');
+  let revoked = () => {};
+  const lease = acquireRenderer('s4-canvas', () => revoked());
+  try {
+    return startScene(host, kit, opts, lease, (fn) => { revoked = fn; });
+  } catch (err) {
+    lease.release();
+    throw err;
+  }
+}
+
+function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lease: RendererLease, onRevoke: (fn: () => void) => void): CrewSceneHandle {
+  const skeletons = kit.skeletons!;
   let disposed = false;
   let raf = 0;
-  const lease = acquireRenderer('s4-canvas', () => { if (!disposed) { stop(); opts.onLost('the 3D view was taken by another screen'); } });
+  onRevoke(() => { if (!disposed) { stop(); opts.onLost('the 3D view was taken by another screen'); } });
   const { renderer, canvas } = lease;
+  // A bloom prepared on a renderer that was since replaced (a lost context) would draw nothing: drop it.
+  if (kit.bloom && kit.bloom.renderer !== renderer) kit.bloom.dispose();
   canvas.setAttribute('aria-hidden', 'true');
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = CREW_TONE_MAPPING;
+  renderer.toneMappingExposure = CREW_EXPOSURE;
   let dpr = pixelRatio();
   renderer.setPixelRatio(dpr);
   host.appendChild(canvas);
@@ -78,16 +95,12 @@ export function createCrewScene(host: HTMLElement, kit: CrewKit, opts: CrewScene
   const world = new Group();
   scene.add(world);
 
-  // Lights: a soft sky fill, a warm key from the top-left, a cool rim from behind, and the vortex's violet glow.
-  const hemi = new HemisphereLight(0xc9c2e6, 0x2a1810, 1.15);
-  const key = new DirectionalLight(0xffe2c0, 1.25);
-  key.position.set(-600, 900, 900);
-  const rim = new DirectionalLight(0x8a96ff, 0.55);
-  rim.position.set(500, 600, -900);
-  const vortexLight = new PointLight(0xa855f7, 1.6, 1, 0);
-  // A warm low fill in front of the portal, so its dark basalt reads against the charcoal picture.
-  const portalFill = new PointLight(0xff9a5a, 1.1, 1, 0);
-  world.add(hemi, key, rim, vortexLight, portalFill);
+  // Lights: a soft sky fill, a warm key from the top-left, a cool rim from behind, the vortex's violet glow, and a
+  // warm fill in front of the portal (the same rig Loading A compiled the shaders with).
+  const lights = makeCrewLights();
+  const vortexLight = lights.vortex;
+  const portalFill = lights.portalFill;
+  world.add(...lights.all);
 
   // ---- the portal ----
   const portal = kit.portal;
@@ -99,7 +112,7 @@ export function createCrewScene(host: HTMLElement, kit: CrewKit, opts: CrewScene
   const copies: SkeletonCopy[] = [];
   const current: Array<AnimationAction | null> = [];
   for (let i = 0; i < 4; i++) {
-    const c = kit.skeletons.make();
+    const c = skeletons.make();
     c.holder.visible = false;
     world.add(c.holder);
     copies.push(c);
@@ -211,7 +224,8 @@ export function createCrewScene(host: HTMLElement, kit: CrewKit, opts: CrewScene
   }
   let activeCrawlers = 0;
 
-  const shownAt = performance.now();
+  // Time on screen: only drawn frames count (a hidden tab does not move the emergence on).
+  let shownMs = 0;
   let last = 0;
   let acc = 0;
   let bloomOn = false;
@@ -230,7 +244,8 @@ export function createCrewScene(host: HTMLElement, kit: CrewKit, opts: CrewScene
     if (acc < FRAME_MS - 1) return;
     const dt = Math.min(0.1, acc / 1000);
     acc = 0;
-    const ms = ts - shownAt;
+    shownMs += dt * 1000;
+    const ms = shownMs;
     const v = opts.view();
     if (v.w !== view.w || v.h !== view.h || v.map.s !== view.map.s || v.map.x !== view.map.x || v.map.y !== view.map.y) layout();
     const { map } = view;
@@ -329,6 +344,9 @@ export function createCrewScene(host: HTMLElement, kit: CrewKit, opts: CrewScene
       window.removeEventListener('resize', onResize);
       for (let i = 0; i < 4; i++) opts.onBox(i, null);
       flames.dispose();
+      lights.dispose();
+      delete host.dataset.bloom;
+      delete host.dataset.landed;
       world.clear();
       scene.remove(world);
       disposeCrewKit(kit);

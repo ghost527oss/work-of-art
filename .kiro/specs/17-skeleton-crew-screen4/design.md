@@ -313,7 +313,7 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - **`off()`:** sets `composer.setSize(1, 1)` and restores the pixel ratio. Once the fourth skeleton has landed, `dispose()` frees every render target and pass. On a 1920 x 1080 screen: 2 x 8.3 MB composer targets + about 4 MB of bloom mips, about 21 MB, for about 3.4 s.
 - **Frame:** `bloomOn ? composer.render(dt) : renderer.render(scene, camera)`. The canvas stays transparent over the CSS background, because RenderPass clears to alpha 0 and the bloom composite writes alpha from brightness. W9 checks this on a screenshot.
 
-- **W7 and W9 as built:** the handle has `render(w, h)`, `warm()`, `dispose()` and `disposed`; there is no separate `on` / `off`. The scene sets pixel ratio 1 while bloom is on and restores it after. The bloom is disposed for good once four have landed, or on the first frame of a visit without emergence or with reduced motion. The layer writes `data-bloom` (`on` / `off`) and `data-landed` on `.s4-3d`.
+- **W7 and W9 as built:** the handle has `render(w, h)`, `warm()`, `dispose()` and `disposed`; there is no separate `on` / `off`. The scene sets pixel ratio 1 while bloom is on and restores it after. The bloom is disposed for good once four have landed, or on the first frame of a visit without emergence or with reduced motion. The layer writes `data-bloom` (`on` / `off`) and `data-landed` on `.s4-3d`, and removes both on dispose. The composer is set to pixel ratio 1 when it is made (it would otherwise copy the Loading screen's ratio). Dispose frees every pass (OutputPass included). The handle names its renderer, and a scene on a newer renderer (after a lost context) drops it.
 
 ### 9.3 Skeleton kit (`src/three/crewKit.ts`)
 - The source is the parsed warrior. Four copies are made with `SkeletonUtils.clone` and share geometry, materials, and texture.
@@ -387,6 +387,10 @@ onSill -> (victory) jumpDown -> walking -> standing
   - a lost context (or another screen taking the canvas) ends the scene at once and the screen shows the skull tray; there is no second lease attempt;
   - the 3D layer is `.s4-3d` (z 3), between the windows and the skeleton buttons (z 4). Stop and Complete are z 6, so the windows layer has no z-index and a hovered window lifts with `margin-top` (a transform would trap the controls under the 3D layer). A sill skeleton's button carries `data-area`, and hovering it keeps its window's controls showing;
   - `scenePrep.onReleaseScreen(4, …)` lets `releaseScreen(4)` free a kit nobody took;
+  - the lights live in `crewLights.ts`. The "3D shaders" step compiles with the same five lights and ACES tone mapping (then gives Loading its tone mapping back), so Screen 4's programs are ready;
+  - `crewSceneEffect.ts` owns the kit while Screen 4 starts. A start that throws frees the kit it took, and `createCrewScene` releases its lease. A screen gone before the kit is taken frees it one task later, unless another Screen 4 (React StrictMode's second run) took it;
+  - the emergence runs on time on screen (drawn frames only), so a hidden tab does not bunch the skeletons up. Turning reduced motion on midway sends every skeleton straight to its final place;
+  - while another skeleton is picked, a tap on a sill skeleton places the picked one on that window. Keyboard focus on a sill skeleton shows the window's Stop and Complete as hover does. The lift and the fade there apply only without reduced motion;
   - the `scene_memory` line is logged in development builds only.
 
 ## 10. Assignments (R8.5 to R8.7)

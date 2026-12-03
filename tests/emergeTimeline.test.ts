@@ -133,6 +133,14 @@ describe('placing, sending back, dragging (the director)', () => {
     step(states, homes, 1, { reduced: true });
     expect(states[0]).toMatchObject({ phase: 'sill', x: 400, y: 260, clip: 'Idle_B' });
   });
+  it('reduced motion turned on mid-emergence: every skeleton is at once in its final place, not frozen on the path', () => {
+    const states = initialStates(HOMES, true, false);
+    for (let f = 0; f * 33 <= 2200; f++) stepDirector(states, { dt: DT, ms: f * 33, emergeVisit: true, reduced: false, homes: HOMES, drag: null, picked: null, path: PATH });
+    expect(states.map((s) => s.phase)).not.toEqual(['idle', 'idle', 'idle', 'idle']);
+    const landed = stepDirector(states, { dt: DT, ms: 2233, emergeVisit: true, reduced: true, homes: HOMES, drag: null, picked: null, path: PATH });
+    expect(landed).toBe(4);
+    for (let i = 0; i < 4; i++) expect(states[i]).toMatchObject({ phase: 'idle', x: HOMES[i]!.x, y: HOMES[i]!.y, z: GROUND_Z, scale: 1, clip: 'Idle_A' });
+  });
   it('jump clips: crouch for 0.25 s, air, land for the last 0.3 s', () => {
     expect(jumpClip(0.1, 0.9)).toBe('Jump_Start');
     expect(jumpClip(0.4, 0.9)).toBe('Jump_Idle');

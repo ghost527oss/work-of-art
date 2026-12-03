@@ -36,18 +36,23 @@ export interface BloomHandle {
   /** Frees every render target and pass. Safe to call twice. */
   dispose(): void;
   readonly disposed: boolean;
+  /** The renderer it was made with (a scene on a newer renderer drops it). */
+  readonly renderer: WebGLRenderer;
 }
 
 export function createBloom(renderer: WebGLRenderer, scene: Scene, camera: Camera): BloomHandle {
   const target = new WebGLRenderTarget(64, 64, { type: UnsignedByteType });
   const composer = new EffectComposer(renderer, target);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new Vector2(32, 32), B.strength, B.radius, B.threshold);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  // The composer copies the renderer's pixel ratio when it is made (the Loading screen's 1.25 or more); bloom frames
+  // are drawn at ratio 1.
+  composer.setPixelRatio(1);
+  const passes = [new RenderPass(scene, camera), new UnrealBloomPass(new Vector2(32, 32), B.strength, B.radius, B.threshold), new OutputPass()] as const;
+  const bloom = passes[1];
+  for (const p of passes) composer.addPass(p);
   let size = { w: 64, h: 64 };
   let gone = false;
   return {
+    renderer,
     get disposed() { return gone; },
     render(width, height) {
       if (gone) return;
@@ -71,7 +76,7 @@ export function createBloom(renderer: WebGLRenderer, scene: Scene, camera: Camer
     dispose() {
       if (gone) return;
       gone = true;
-      bloom.dispose();
+      for (const p of passes) p.dispose(); // composer.dispose() frees only its own targets and copy pass
       composer.dispose();
       target.dispose();
     },

@@ -155,6 +155,13 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
       landed++;
       continue;
     }
+    // Reduced motion (also when it is turned on midway): any move ends at once in its final place.
+    if (i.reduced && s.phase !== 'idle' && s.phase !== 'sill' && s.phase !== 'drag') {
+      s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.scale = 1; s.yaw = 0; s.t = 0;
+      s.hx = h.x; s.hy = h.y; s.hSill = h.onSill;
+      s.phase = h.onSill ? 'sill' : 'idle';
+      s.clip = h.onSill ? 'Idle_B' : 'Idle_A';
+    }
     if (s.phase === 'drag') {
       // Released: jump onto its sill, or drop to the ground and walk home.
       s.hx = h.x; s.hy = h.y; s.hSill = h.onSill;

@@ -12,6 +12,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { SCREEN4_ASSETS } from '../config/screen4Limits';
 import { createBloom, type BloomHandle } from './bloomControl';
 import { buildSkeletonKit, type SkeletonKit } from './crewKit';
+import { CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
 import { createFlameField } from './flameField';
 import { buildPortalKit, type PortalKit } from './portalKit';
 import { peekRenderer } from './sharedRenderer';
@@ -109,7 +110,10 @@ export async function loadSpider(signal: AbortSignal): Promise<void> {
   k.spiders = buildSpiderKit(fbx, fbx.animations, fur);
 }
 
-/** Every material of the kit and the bloom pass, compiled with the shared renderer. Nothing is drawn on screen. */
+/**
+ * Every material of the kit and the bloom pass, compiled with the shared renderer under Screen 4's lights and tone
+ * mapping (so the programs match what Screen 4 draws). Nothing is drawn on screen.
+ */
 export async function compileKit(signal: AbortSignal): Promise<void> {
   const k = kit();
   const renderer = peekRenderer();
@@ -122,12 +126,19 @@ export async function compileKit(signal: AbortSignal): Promise<void> {
   if (sp) parts.push(sp.holder);
   const flames = createFlameField(1);
   parts.push(flames.mesh);
+  const lights = makeCrewLights();
+  parts.push(...lights.all);
   // The parts stand in the kit's own scene (the one the screen and the bloom draw) only while compiling.
   const holder = new Group();
   for (const p of parts) holder.add(p);
   k.scene.add(holder);
   try {
-    await renderer.compileAsync(k.scene, k.camera);
+    // compileAsync builds the programs synchronously, so the Loading screen's own tone mapping is back at once.
+    const toneMapping = renderer.toneMapping;
+    renderer.toneMapping = CREW_TONE_MAPPING;
+    let ready: Promise<unknown>;
+    try { ready = renderer.compileAsync(k.scene, k.camera); } finally { renderer.toneMapping = toneMapping; }
+    await ready;
     if (signal.aborted) return;
     // The bloom shaders: one 64 x 64 frame into the composer's own target (never on screen). Kept for the screen.
     if (!k.bloom) {
@@ -138,6 +149,7 @@ export async function compileKit(signal: AbortSignal): Promise<void> {
     k.scene.remove(holder);
     holder.clear(); // the parts go back to the kit untouched; the extra copies are freed with the kit
     flames.dispose();
+    lights.dispose();
   }
 }
 

@@ -28,7 +28,7 @@ import { dragStore, hitsBridge, SkeletonHits } from './SkeletonHits';
 import { homeOf } from './crewSlots';
 import { SKELETON_IDS } from '../../store/crewAssign';
 import { studioStore } from '../../store/useStudioStore';
-import type { CrewSceneHandle } from '../../three/crewScene';
+import { startCrewSceneEffect } from './crewSceneEffect';
 import { clearPreviewCard, previewCardFor } from '../../preview/previewCard';
 import { PreviewCard } from './PreviewCard';
 import { WebStrands } from './WebStrands';
@@ -76,46 +76,34 @@ export interface Screen4Props {
 const none = () => undefined;
 
 /**
- * Takes the 3D kit Loading A prepared and runs the scene in the host. Until it is ready, and whenever it cannot run
- * (no WebGL, no skeleton model, a lost GPU context), the skeletons are the skull buttons of the tray.
+ * Takes the 3D kit Loading A prepared and runs the scene in the host (see crewSceneEffect.ts for who owns the kit).
+ * Until it is ready, and whenever it cannot run (no WebGL, no skeleton model, a lost GPU context), the skeletons are
+ * the skull buttons of the tray.
  */
 function useCrewScene(host: React.RefObject<HTMLDivElement | null>, setMode: (m: 'tray' | '3d') => void): void {
   useEffect(() => {
     const el = host.current;
     if (!el || typeof window === 'undefined') return undefined;
-    let handle: CrewSceneHandle | null = null;
-    let gone = false;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    void (async () => {
-      try {
-        const [{ createCrewScene }, { takeCrewKit, disposeCrewKit }] = await Promise.all([import('../../three/crewScene'), import('../../three/crewPrep')]);
-        if (gone) return;
-        const kit = takeCrewKit();
-        if (!kit?.skeletons) {
-          if (kit) disposeCrewKit(kit);
-          console.info('[screen4] the 3D skeletons are not loaded; Screen 4 uses the skull buttons.');
-          return;
-        }
-        handle = createCrewScene(el, kit, {
-          emergeVisit: screen4Ui.getState().arrivedFrom === 'studio',
-          reduced,
-          view: () => ({ w: el.clientWidth || window.innerWidth, h: el.clientHeight || window.innerHeight, map: screen4Ui.getState().map }),
-          homes: () => SKELETON_IDS.map((id) => { const s = assignStore.getState(); const h = homeOf(s, id); return { x: h.x, y: h.y, onSill: s.place[id] !== null }; }),
-          drag: () => { const d = dragStore.getState(); return d ? { index: d.id - 1, x: d.x, y: d.y } : null; },
-          picked: () => { const p = assignStore.getState().picked; return p === null ? null : p - 1; },
-          spiders: () => windowData(studioStore.getState()).spiders,
-          onBox: (i, box) => hitsBridge.place?.(SKELETON_IDS[i]!, box),
-          onLost: (why) => { console.info(`[screen4] ${why}; Screen 4 uses the skull buttons.`); handle?.dispose(); handle = null; if (!gone) setMode('tray'); },
-        });
-        setArrivedFrom(null); // the emergence plays once per arrival
-        if (!gone) setMode('3d');
-      } catch (err) {
-        console.info(`[screen4] the 3D scene could not start (${err instanceof Error ? err.message : 'unknown'}); Screen 4 uses the skull buttons.`);
-        handle?.dispose();
-        handle = null;
-      }
-    })();
-    return () => { gone = true; handle?.dispose(); handle = null; };
+    return startCrewSceneEffect(el, setMode, {
+      load: async () => {
+        const [scene, prep] = await Promise.all([import('../../three/crewScene'), import('../../three/crewPrep')]);
+        return { createCrewScene: scene.createCrewScene, takeCrewKit: prep.takeCrewKit, disposeCrewKit: prep.disposeCrewKit, releaseCrewKit: prep.releaseCrewKit };
+      },
+      options: (h, onLost) => ({
+        emergeVisit: screen4Ui.getState().arrivedFrom === 'studio',
+        reduced,
+        view: () => ({ w: h.clientWidth || window.innerWidth, h: h.clientHeight || window.innerHeight, map: screen4Ui.getState().map }),
+        homes: () => SKELETON_IDS.map((id) => { const s = assignStore.getState(); const p = homeOf(s, id); return { x: p.x, y: p.y, onSill: s.place[id] !== null }; }),
+        drag: () => { const d = dragStore.getState(); return d ? { index: d.id - 1, x: d.x, y: d.y } : null; },
+        picked: () => { const p = assignStore.getState().picked; return p === null ? null : p - 1; },
+        spiders: () => windowData(studioStore.getState()).spiders,
+        onBox: (i, box) => hitsBridge.place?.(SKELETON_IDS[i]!, box),
+        onLost,
+      }),
+      started: () => setArrivedFrom(null), // the emergence plays once per arrival
+      log: (m) => console.info(`[screen4] ${m}`),
+    });
   }, [host, setMode]);
 }
 

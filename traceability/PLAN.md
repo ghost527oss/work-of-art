@@ -1552,7 +1552,7 @@ Shared invariants:
 - Invariants: each asset is loaded once per visit; one kit set at a time; `dispose` frees each resource once
 - Files: `src/three/{portalKit,crewKit,spiderKit,flameField,bloomControl,crewPrep,scenePrep,textures}.ts`, `src/config/screen4Limits.ts`
 - Depends on: F17.2, F17.3, F1.7
-- verify: `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
+- verify: `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/bloomControl.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
 
 ### F17.8 — Motion and timing
 - Outputs: emergence timeline (1000 ms start, 800 ms gap); bloom timeline; look-around schedule; sill crawl (pure)
@@ -1564,9 +1564,9 @@ Shared invariants:
 ### F17.9 — Screen 4 3D scene
 - Outputs: the portal at the bottom-left; direct render with timed bloom; emergence; look-around; drag in 3D; sills; burning sill spiders; still watcher; DOM hit targets
 - Invariants: one lease; at most 30 fps; pixel ratio at most 1.25 (1 while bloom is on); paused while hidden; a lost context falls back to the tray; at most 100 draw calls and 200k triangles; Stop and Complete stay above the 3D layer; every resource freed on unmount
-- Files: `src/three/{crewScene,crewSceneLayout}.ts`, `src/components/screen4/{SkeletonHits,Screen4,screen4Ui}.ts(x)`, `src/components/loading/TransitionLoading.tsx`, `src/styles/screen4.css`
+- Files: `src/three/{crewScene,crewSceneLayout,crewLights}.ts`, `src/components/screen4/{SkeletonHits,Screen4,screen4Ui,crewSceneEffect}.ts(x)`, `src/components/loading/TransitionLoading.tsx`, `src/styles/screen4.css`
 - Depends on: F17.6, F17.7, F17.8, F1.7
-- verify: `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
+- verify: `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/crewSceneEffect.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 
 ### F17.10 — Automation only on lit blocks (E1 and E2, approved)
 - Outputs: `StartOptions.areas`; `stop({ keepBookmark })`; `useAreaCrew`; per-window Stop and Complete on Screen 4 (`stopWindow`, `completeWindow`)

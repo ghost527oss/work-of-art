@@ -4,7 +4,8 @@
 //   - `tray` (no 3D, or before it is ready): a round skull button standing where the skeleton stands;
 //   - `3d` (F17.9): a transparent button over the 3D skeleton; the scene moves it every frame through `hitsBridge`.
 // Drag: pointer capture; more than 6 px of movement starts a drag; dropping over a window places the skeleton there,
-// dropping elsewhere sends a sill skeleton back. Tap or click picks (then tap a window); Enter or Space picks too,
+// dropping elsewhere sends a sill skeleton back. Tap or click picks (then tap a window, or a skeleton already on that
+// window's sill); Enter or Space picks too,
 // and Delete or Backspace sends a sill skeleton back; Escape cancels the pick. No listener outlives its button.
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { SKELETON_IDS, type AssignState, type SkeletonId } from '../../store/crewAssign';
@@ -36,6 +37,18 @@ export function skeletonState(assign: AssignState, id: SkeletonId): string {
   if (assign.picked === id) return 'Picked: choose a window';
   const a = assign.place[id];
   return a ? `On ${areaLabel(a)}` : 'At the bottom';
+}
+
+/**
+ * What a tap or click on skeleton `id` does. A skeleton on a sill covers its window's opening, so while ANOTHER
+ * skeleton is picked, a tap on it places the picked one on that window (as a tap on the window would). Otherwise it
+ * picks (or unpicks) this one.
+ */
+export function tapAction(assign: AssignState, id: SkeletonId): { kind: 'place'; id: SkeletonId; area: AreaId } | { kind: 'pick'; id: SkeletonId } {
+  const picked = assign.picked;
+  const area = assign.place[id];
+  if (picked !== null && picked !== id && area) return { kind: 'place', id: picked, area };
+  return { kind: 'pick', id };
 }
 
 export function SkeletonHits({ mode, assign, map, onPick, onPlace, onSendBack, onCancelPick }: SkeletonHitsProps) {
@@ -130,7 +143,9 @@ export function SkeletonHits({ mode, assign, map, onPick, onPlace, onSendBack, o
             onKeyDown={key(id)}
             onClick={() => {
               if (afterDrag.current) { afterDrag.current = false; return; }
-              latest.current.onPick(id);
+              const t = tapAction(latest.current.assign, id);
+              if (t.kind === 'place') latest.current.onPlace(t.id, t.area);
+              else latest.current.onPick(t.id);
             }}
           >
             {mode === 'tray' && <Icon name="skull" size={26} />}

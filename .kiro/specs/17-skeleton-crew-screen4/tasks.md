@@ -162,7 +162,7 @@ Rules for every task:
 
   All of these run in Node: three.js geometry and FBX parsing need no WebGL, and fake textures stand in for images.
 - **As built:** `src/three/textures.ts` (spiral and flame as pixel arrays) and `onReleaseScreen` in `scenePrep.ts`. Six Loading A parts: Portal, Skeleton model, Skeleton moves, Walk and jump moves, Spider and fur, 3D shaders (Screen 4 has 11 parts). The FBX's picture names go to a blank image, and the fur is loaded once on its own. The kit tests parse the shipped files in Node through `tests/helpers/crewAssets.ts`.
-- **Verify:** `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
+- **Verify:** `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/bloomControl.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
 
 ## W8 (F17.8) Motion and timing (pure)
 - **Scope:** `src/three/{spiderMotion,skeletonDirector,bloomControl}.ts` (the pure parts).
@@ -187,8 +187,9 @@ Rules for every task:
 - **As built:**
   - also changed: `screen4Ui.ts` (`arrivedFrom`), `TransitionLoading.tsx` (sets it in `onDark`), and `screen4.css` (the 3D layer, Stop and Complete above it);
   - there is no Preview pop-up on Screen 4, so only the hidden tab pauses the loop;
-  - a lost context goes to the skull tray at once.
-- **Verify:** `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
+  - a lost context goes to the skull tray at once;
+  - after review: `crewLights.ts` (one light rig for compiling and drawing), `crewSceneEffect.ts` (kit ownership while Screen 4 starts and stops), `tapAction` in `SkeletonHits.tsx`; tests `tests/bloomControl.test.ts` and `tests/crewSceneEffect.test.ts`.
+- **Verify:** `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/crewSceneEffect.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 - **Screenshots:**
   - at 0.5 s: no bloom, the portal violet and glowing at 0.65;
   - at 1.5 s and 3.0 s: bloom on, skeletons coming out;

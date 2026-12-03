@@ -316,22 +316,30 @@
   transition: opacity 140ms ease-out, visibility 0s;
 }
 
-/* A sill skeleton's button lies over its window's opening, so the window loses :hover there. Hovering that button
-   keeps the window lifted with Stop and Complete showing (F17.9). */
-.s4-root:has(.s4-skel[data-area='frontend']:hover) .s4-win[data-area='frontend'][data-lit='true'],
-.s4-root:has(.s4-skel[data-area='backend']:hover) .s4-win[data-area='backend'][data-lit='true'],
-.s4-root:has(.s4-skel[data-area='api_data']:hover) .s4-win[data-area='api_data'][data-lit='true'],
-.s4-root:has(.s4-skel[data-area='security']:hover) .s4-win[data-area='security'][data-lit='true'] {
-  margin-top: -6px;
-}
-
-.s4-root:has(.s4-skel[data-area='frontend']:hover) .s4-win[data-area='frontend'][data-lit='true'] .s4-win-actions,
-.s4-root:has(.s4-skel[data-area='backend']:hover) .s4-win[data-area='backend'][data-lit='true'] .s4-win-actions,
-.s4-root:has(.s4-skel[data-area='api_data']:hover) .s4-win[data-area='api_data'][data-lit='true'] .s4-win-actions,
-.s4-root:has(.s4-skel[data-area='security']:hover) .s4-win[data-area='security'][data-lit='true'] .s4-win-actions {
+/* A sill skeleton's button lies over its window's opening, so the window loses :hover there. Hovering or focusing
+   that button keeps the window's Stop and Complete showing (F17.9). The lift and the fade only without reduced motion. */
+.s4-root:has(.s4-skel[data-area='frontend']:is(:hover, :focus-visible)) .s4-win[data-area='frontend'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='backend']:is(:hover, :focus-visible)) .s4-win[data-area='backend'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='api_data']:is(:hover, :focus-visible)) .s4-win[data-area='api_data'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='security']:is(:hover, :focus-visible)) .s4-win[data-area='security'][data-lit='true'] .s4-win-actions {
   opacity: 1;
   visibility: visible;
-  transition: opacity 140ms ease-out, visibility 0s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .s4-root:has(.s4-skel[data-area='frontend']:is(:hover, :focus-visible)) .s4-win[data-area='frontend'][data-lit='true'],
+  .s4-root:has(.s4-skel[data-area='backend']:is(:hover, :focus-visible)) .s4-win[data-area='backend'][data-lit='true'],
+  .s4-root:has(.s4-skel[data-area='api_data']:is(:hover, :focus-visible)) .s4-win[data-area='api_data'][data-lit='true'],
+  .s4-root:has(.s4-skel[data-area='security']:is(:hover, :focus-visible)) .s4-win[data-area='security'][data-lit='true'] {
+    margin-top: -6px;
+  }
+
+  .s4-root:has(.s4-skel[data-area='frontend']:is(:hover, :focus-visible)) .s4-win[data-area='frontend'][data-lit='true'] .s4-win-actions,
+  .s4-root:has(.s4-skel[data-area='backend']:is(:hover, :focus-visible)) .s4-win[data-area='backend'][data-lit='true'] .s4-win-actions,
+  .s4-root:has(.s4-skel[data-area='api_data']:is(:hover, :focus-visible)) .s4-win[data-area='api_data'][data-lit='true'] .s4-win-actions,
+  .s4-root:has(.s4-skel[data-area='security']:is(:hover, :focus-visible)) .s4-win[data-area='security'][data-lit='true'] .s4-win-actions {
+    transition: opacity 140ms ease-out, visibility 0s;
+  }
 }
 
 .s4-win-act {

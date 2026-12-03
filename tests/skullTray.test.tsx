@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bottomSlot, GROUND_FEET_Y, homeOf, toPicture, windowAt, windowOf } from '../src/components/screen4/crewSlots';
 import Screen4 from '../src/components/screen4/Screen4';
-import { skeletonState, SkeletonHits } from '../src/components/screen4/SkeletonHits';
+import { skeletonState, SkeletonHits, tapAction } from '../src/components/screen4/SkeletonHits';
 import { sillOf } from '../src/components/screen4/windowModel';
 import { SCREEN4_FRAMES, SCREEN4_WINDOWS } from '../src/config/screen4Limits';
 import { assignStore } from '../src/hooks/useCrewAssign';
@@ -76,5 +76,23 @@ describe('Screen 4 with skeletons', () => {
   });
   it('the shell loads and saves the places', () => {
     expect(readFileSync('src/components/StudioLayout.tsx', 'utf8')).toContain('useCrewAssignPersistence();');
+  });
+});
+
+// @node: F17.9 A sill skeleton's button covers its window's opening in 3D mode.
+describe('tapAction (a tap on a skeleton button)', () => {
+  it('with nothing picked, or the same one picked: picks (or unpicks) it', () => {
+    expect(tapAction(INITIAL_ASSIGN, 2)).toEqual({ kind: 'pick', id: 2 });
+    const onSill = assign(INITIAL_ASSIGN, 2, 'frontend').state;
+    expect(tapAction(onSill, 2)).toEqual({ kind: 'pick', id: 2 });
+    expect(tapAction(pick(onSill, 2), 2)).toEqual({ kind: 'pick', id: 2 });
+  });
+  it('with ANOTHER skeleton picked and this one on a sill: places the picked one on that window', () => {
+    const s = pick(assign(INITIAL_ASSIGN, 2, 'frontend').state, 3);
+    expect(tapAction(s, 2)).toEqual({ kind: 'place', id: 3, area: 'frontend' });
+  });
+  it('with another picked and this one at the bottom: picks this one instead', () => {
+    const s = pick(INITIAL_ASSIGN, 3);
+    expect(tapAction(s, 1)).toEqual({ kind: 'pick', id: 1 });
   });
 });
