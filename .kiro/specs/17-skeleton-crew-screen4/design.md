@@ -512,6 +512,8 @@ interface AssignState {
 2. The skeletons play `Interact`, then `Idle_B`.
 3. The app calls `complete([area])`, then `leave(() => shellActions.backToSkeleton([area]))`.
 
+As built in W12 (`src/components/screen5/victoryFlow.ts`): the screen decides when to win and the scene only animates. Complete from the menu, or the area moving from `fighting` or `standoff` to `cleared` while the screen is open (watched in React, so it works without 3D and while the Preview is open), starts one victory flow; a second start changes nothing. At 2.4 s the scene says `victoryDone`; the flow completes the window (if the menu did not already) and leaves through Loading A with the plain `backToSkeleton()`, once. Without 3D it leaves at once, and a 6 s timer (cleared on unmount) leaves if the scene never answers. A Stop is never a win: a stopped run, or items skipped with `skippedStopped` or `skippedWindowStopped`, never make the area `cleared`. The `view.victory` hand-off (`backToSkeleton([area])`) is not in W12: its only reader is Screen 4's victory (`consumeVictory`, W13), and `shellView.ts` / `useShell.ts` are outside W12's scope. W13 adds both ends together.
+
 ### 13.2 On Screen 4 (Complete on a window, or arriving with `view.victory`)
 For that window only:
 1. **Step out:** each skeleton on the sill walks 0.15 x frame width toward the front edge of the sill (`Walking_A`, 0.4 s).
@@ -572,21 +574,29 @@ Every case writes one log line with a plain reason (`screen4_fallback`, `portal_
   - **Layout:** columns of 62% and 38%, with 47% for the side panel on landscape screens 901 to 1240 px wide. A side panel narrower than 520 px gets a compact findings table (a container query). Table cells wrap only between whole words.
   - **Removed:** the Stop bar (`HarnessBar`) is gone from `StudioLayout`; the new Screen 5 is the lazy part "Domain Debugging"; Loading B has the "Screen 5 code" part.
 
-### 15.2 Fight scene (W12)
-- The enemy is the FBX spider at 2.2 x the skeleton height in length. The skeletons stand on an arc in front of it at `[-40°, -14°, 14°, 40°]`, and up to 8 tiny burning spiders crawl in a ring behind it.
-- **Draw budget:** 40 + 1 + 8 + 1 flames + 1 floor, about 51 calls.
+### 15.2 Fight scene (W12, `src/three/fightScene.ts`)
+- The enemy is the FBX spider at 2.2 x the skeleton height in length, at the centre. The skeletons of this area stand on an arc of radius 2.55 in front of it, facing it: `0°` for one, `±14°` for two, `-40°, 0°, 40°` for three, `[-40°, -14°, 14°, 40°]` for four. Up to 8 tiny burning spiders (0.42 x, 3 flames each) crawl on a ring of radius 2.15 behind it, from 118° to its mirror, so none stands between the enemy and the skeletons.
+- **Floor:** one unlit disc of radius 3.7 (`makeFloorTexture`: dark, with a thin ember rim).
+- **Camera:** fov 30, straight from the front (`orbitDeg: 0`; a side orbit let the skeletons hide the enemy), raised to 0.62 x the distance, looking at `(0, 0.15, 0.55)`. `fightCameraDistance(aspect)` keeps a 5.5 x 3.1 box in view at every arena shape.
+- **Lights:** the shared crew rig (the programs were compiled with it): the violet light as a rim behind the enemy at `(0, 1.6, -2.6)`, the warm fill from above the camera at `(0, 3.4, 2.4)`.
+- **Kit:** crewPrep's Screen 5 slot, filled by Loading B's parts `s5-skeleton` ("Skeleton model"), `s5-moves` ("Fight moves", the General rig only), `s5-spider` ("Spider and fur") and `s5-shaders` ("3D shaders"). No portal, no bloom; a Screen 4 bloom left in the kit is freed at once.
+- **Runtime:** one lease `s5-canvas`, at most 30 frames a second, pixel ratio at most 1.25, nothing drawn while the Preview pop-up is open or the tab is hidden. The scene writes `data-fight` (the phase) and `data-victory="on"` on its host, and clears both on dispose. A lost context or a revoked lease ends the scene; the arena keeps its words.
+- **Draw budget:** four skeletons, the enemy, 8 tiny spiders, 1 flame mesh, and 1 floor stay under 100 calls and 200,000 triangles (checked in `tests/screen5Fight.test.tsx`).
+- **Development only:** `?fightDemo` keeps the fight on, counts a kept bug every 6 s and shows 8 tiny spiders, so the moves can be checked without a live AI run. It sits behind `import.meta.env.DEV` and is not in the production build.
 
 ### 15.3 Fight director (`src/three/fightDirector.ts`, pure)
-- `fightState`:
-  - `won`: every item of this area is finished, or the area is completed;
-  - `fighting`: the current item is in this area and the status is measuring, auditing, or running;
+- `fightPhase` (as built; `won` is named `cleared`):
+  - `cleared`: every item of this area in the run is finished (kept, undone, rejected, skipped, or failed), none was skipped by a Stop, and the run was not stopped;
+  - `fighting`: the current item is `working`, counts in this area, and the status is measuring, auditing, or running;
   - `standoff`: a run is active but waiting, paused, or on another area;
-  - `idle`: no run.
+  - `idle`: no run, a stopped run, or a finished run that did not clear this area.
+- The timings are in `FIGHT_TIMES`: skeleton attacks 1.6 to 2.4 s apart (the first at 0.6 s), the spider every 2.5 s, its blow lands 0.35 s later, `die` 1.33 s, shrink 0.4 s, `Idle_B` at 1.1 s, victory done at 2.4 s.
 - **While fighting:**
   - the skeletons attack every 1.6 to 2.4 s (`Throw` or `Interact`);
   - the spider answers every 2.5 s with `attack1`, `attack2`, or `dodge`, and the target skeleton plays `Hit_A` or `Hit_B`;
   - the same seed gives the same moves.
-- **When an item is kept:** the spider plays `hit`, and one tiny spider plays `die` and is removed.
+- **When an item is kept:** the spider plays `hit`, and one tiny spider plays `die` and is removed (its flames burn out over 0.3 s).
+- **Victory** (Complete from the menu, or this area cleared while you watch): 13.1. With reduced motion there are no attacks and the victory ends at once.
 
 ## 16. Memory and speed budget (R14), in `src/config/screen4Limits.ts`
 ```ts

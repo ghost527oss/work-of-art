@@ -10,7 +10,7 @@
 // Sent back, it jumps down and walks home. Dragged, it hangs under the pointer. With reduced motion every move ends
 // at once in its final place. Picking or dragging stops the look-around. The states are updated in place; only the look-around returns two small numbers.
 import { SCREEN4_3D } from '../config/screen4Limits';
-import { seeded } from './flameField';
+import { seeded } from './seeded';
 import { GROUND_FEET_Y } from '../components/screen4/crewSlots';
 
 const E = SCREEN4_3D.emerge;

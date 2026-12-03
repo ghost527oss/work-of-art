@@ -3,7 +3,7 @@
 // It walks at its own seeded speed (18 to 30 px/s), stops at a sill end for 0.4 to 0.9 s, turns round over 0.35 s,
 // and walks back. Several spiders on one sill start spread out, some going each way. Positions are picture px.
 import { SCREEN4_3D } from '../config/screen4Limits';
-import { seeded } from './flameField';
+import { seeded } from './seeded';
 
 const SP = SCREEN4_3D.spider;
 export const TURN_S = 0.35;

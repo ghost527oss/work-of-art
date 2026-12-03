@@ -230,8 +230,8 @@ describe('wiring', () => {
     expect(src).not.toContain('HarnessBar');
     expect(src).not.toContain('<DomainScreen');
   });
-  it('Loading B loads the Screen 5 code', () => {
-    expect(partsFor(5).map((p) => p.id)).toEqual(['s5-code']);
+  it('Loading B loads the Screen 5 code, then the fight kit (F17.12)', () => {
+    expect(partsFor(5).map((p) => p.id)).toEqual(['s5-code', 's5-skeleton', 's5-moves', 's5-spider', 's5-shaders']);
   });
   it('a start from the Run panel works on the lit windows and makes this window live again (F17.10)', () => {
     expect(read('src/components/screen5/Screen5.tsx')).toContain('start: (o) => areaCrewActions.start(o, area)');

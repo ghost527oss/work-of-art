@@ -63,3 +63,31 @@ export function makeSpiralTexture(size = 128): DataTexture {
 export function makeFlameTexture(w = 32, h = 64): DataTexture {
   return texture(flamePixels(w, h), w, h);
 }
+
+/**
+ * @node: F17.12 The Screen 5 arena floor: a dark disc, a little warmer in the middle, with a faint ember rim, fading to
+ * transparent at the edge so it sits on the CSS arena background (size x size RGBA, premultiplied look by alpha).
+ */
+export function floorPixels(size = 128): Uint8Array {
+  const px = new Uint8Array(size * size * 4);
+  const c = (size - 1) / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = Math.hypot((x - c) / c, (y - c) / c);
+      const i = (y * size + x) * 4;
+      if (r > 1) { px[i + 3] = 0; continue; }
+      // A thin, low ember line near the edge (no neon ring), a slightly warmer middle, a soft fade outside.
+      const rim = Math.max(0, 1 - Math.abs(r - 0.86) * 16);
+      const warm = Math.max(0, 1 - r * 1.4) * 0.35;
+      px[i] = Math.round(255 * Math.min(1, 0.07 + warm * 0.14 + rim * 0.2));
+      px[i + 1] = Math.round(255 * Math.min(1, 0.06 + warm * 0.09 + rim * 0.09));
+      px[i + 2] = Math.round(255 * Math.min(1, 0.06 + warm * 0.05 + rim * 0.03));
+      px[i + 3] = Math.round(255 * Math.min(1, (1 - Math.pow(r, 3)) * 0.9 + rim * 0.12));
+    }
+  }
+  return px;
+}
+
+export function makeFloorTexture(size = 128): DataTexture {
+  return texture(floorPixels(size), size, size);
+}

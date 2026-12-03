@@ -744,11 +744,16 @@
   pointer-events: none;
 }
 
+/* With the 3D floor drawn, the flat CSS floor line goes. */
+.s5-arena:has(.s5-3d canvas)::after {
+  display: none;
+}
+
 .s5-arena-text {
   position: absolute;
-  left: 50%;
-  bottom: 7%;
-  translate: -50% 0;
+  left: 4%;
+  right: 4%;
+  bottom: 5%;
   display: flex;
   flex-direction: column;
   align-items: center;

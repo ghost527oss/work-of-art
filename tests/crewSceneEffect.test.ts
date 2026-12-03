@@ -122,3 +122,51 @@ describe('startCrewSceneEffect', () => {
     expect(w.log.join('\n')).toContain('the 3D kit could not be freed (offline)');
   });
 });
+
+// @node: F17.12 The same effect serves the Screen 5 fight scene: its own slot, the handle passed back, its own words.
+describe('startCrewSceneEffect per slot (Screen 5)', () => {
+  it('after the scene took the kit, leaving never releases the slot (it may already hold the next visit\'s kit)', async () => {
+    const w = world();
+    const stop = startCrewSceneEffect(host, w.setMode, w.deps, 'screen5');
+    await flush();
+    stop();
+    expect(w.scenes[0]!.disposed).toBe(1); // the scene frees the kit it owns
+    // Loading B for another area may fill the slot before a late release would run: none is scheduled.
+    await vi.runAllTimersAsync();
+    expect(w.released).toBe(0);
+  });
+  it('mounts are counted per slot: a Screen 4 effect still mounted does not keep an untaken Screen 5 kit alive', async () => {
+    const four = world();
+    const five = world();
+    const stop4 = startCrewSceneEffect(host, four.setMode, four.deps, 'screen4');
+    const stop5 = startCrewSceneEffect(host, five.setMode, five.deps, 'screen5');
+    stop5(); // gone before its kit was taken
+    await flush();
+    await vi.runAllTimersAsync();
+    expect(five.released).toBe(1);
+    expect(five.disposedKits).toHaveLength(1);
+    expect(four.scenes).toHaveLength(1);
+    stop4();
+  });
+  it('passes the running handle back, and null when it ends or is lost', async () => {
+    const w = world();
+    const handles: Array<unknown> = [];
+    w.deps.onHandle = (h) => handles.push(h);
+    const stop = startCrewSceneEffect(host, w.setMode, w.deps, 'screen5');
+    await flush();
+    expect(handles).toHaveLength(1);
+    expect(handles[0]).toMatchObject({ dispose: expect.any(Function) });
+    w.scenes[0]!.onLost('the GPU context was lost');
+    expect(handles.at(-1)).toBeNull();
+    stop();
+    expect(handles.at(-1)).toBeNull();
+  });
+  it('uses the screen\'s own fallback words in the log', async () => {
+    const w = world({ kit: { skeletons: null } });
+    w.deps.fallback = 'Screen 5 shows the arena without 3D.';
+    const stop = startCrewSceneEffect(host, w.setMode, w.deps, 'screen5');
+    await flush();
+    stop();
+    expect(w.log.join('\n')).toContain('the 3D skeletons are not loaded; Screen 5 shows the arena without 3D.');
+  });
+});
