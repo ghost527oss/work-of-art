@@ -246,6 +246,13 @@ Rules for every task:
 - **Tests:** `tests/screen4A11y.test.tsx` and `tests/screen4Limits.test.ts`.
 - **Verify:** `npx vitest run tests/screen4A11y.test.tsx tests/screen4Limits.test.ts && npm run typecheck`
 - **Screenshots:** 1280 x 720, 1024 x 768, 768 x 1024, and 375 x 812.
+- **As built (design 5.1, 16, 17):**
+  - `bgMap` keeps the safe box `SCREEN4_SAFE` on screen at every shape, from 320 x 640 to 3440 x 1440;
+  - the Return ring keeps a 44 px tap target;
+  - `src/three/budgetCheck.ts` is the dev-only budget check;
+  - the skeleton and rig paths moved into `SCREEN4_ASSETS`;
+  - Screen 5's top pills become icon buttons on phones;
+  - `tests/screen4Shell.test.tsx` was updated for the new map.
 
 ## W15 (F17 gate)
 - **Verify:** `npm test && npm run typecheck && npm run build`, and the main chunk grows by no more than 15 KB gzip.

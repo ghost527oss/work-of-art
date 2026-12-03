@@ -1601,9 +1601,11 @@ Shared invariants:
 - verify: `npx vitest run tests/victory4.test.tsx tests/skeletonDirector.test.ts tests/shellView.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 
 ### F17.14 — Narrow screens, reduced motion, accessibility, budgets
-- Files: `src/styles/screen4.css`, `src/components/screen4/*`, `src/components/screen5/Screen5.tsx`, `src/config/screen4Limits.ts`
+- Outputs: `SCREEN4_SAFE` and the capped `bgMap`; the 44 px Return tap; the dev-only `budgetCheck`; every asset path in `SCREEN4_ASSETS`; Screen 5's phone pills
+- Invariants: the safe box (every painted frame, every window and label, the ground band) is on screen from 320 x 640 to 3440 x 1440 and nothing scrolls; plain cover on screens shaped like the picture; every transition stops under reduced motion; labels keep 4.5:1
+- Files: `src/styles/screen4.css`, `src/components/screen4/{bgMap.ts}`, `src/config/screen4Limits.ts`, `src/three/{budgetCheck,crewScene,fightScene,crewPrep}.ts`
 - Depends on: F17.13
-- verify: `npx vitest run tests/screen4A11y.test.tsx tests/screen4Limits.test.ts && npm run typecheck`
+- verify: `npx vitest run tests/screen4A11y.test.tsx tests/screen4Limits.test.ts tests/screen4Shell.test.tsx && npm run typecheck && npm run build`
 
 ### F17 gate
 - verify: `npm test && npm run typecheck && npm run build`, a main chunk growth of 15 KB gzip or less, and the manual checklist in `tasks.md` W15 (Unverified until the user runs it).

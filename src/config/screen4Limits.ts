@@ -10,6 +10,12 @@ export const SCREEN4_ASSETS = {
   portal: 'asset/screen4/portal.glb',
   spider: 'asset/screen4/AggressiveAnimal_Spider.fbx',
   spiderFur: 'asset/screen4/spider_fur.png',
+  /** The FBX spider's own folder (the loader resolves the file names inside the model against it). */
+  spiderFolder: 'asset/screen4/',
+  /** @node: F17.14 The shared skeleton model and its two clip rigs (R14.8: every path in this one file). */
+  skeleton: 'asset/screen3/Skeleton_Warrior.glb',
+  generalRig: 'assets/screen1/Rig_Medium_General.glb',
+  movementRig: 'assets/screen2/Rig_Medium_MovementBasic.glb',
   /** The loading screens keep the dark charcoal gradient (Q5 closed): no picture is requested, so no 404. */
   loadingBg: null as string | null,
 };
@@ -18,6 +24,14 @@ export const LOADING_LABELS: Record<4 | 5, string> = { 4: 'Loading Screen 4', 5:
 
 /** `screen4-bg.webp` is 1376 x 768. */
 export const SCREEN4_BG = { w: 1376, h: 768 } as const;
+
+/**
+ * @node: F17.14 The part of the picture that must always be on screen (picture px): the Return ring, the preview box,
+ * the portal, all four windows with their titles and counts (the right edge has room for the Security count at its
+ * smallest), the watcher, and the ground band where the skeletons wait. The map
+ * never scales the picture past the point where this box would be cut (design 5.1, R3.6).
+ */
+export const SCREEN4_SAFE = { x0: 30, y0: 24, x1: 1376, y1: 768 } as const;
 
 /**
  * The painted shapes of `screen4-bg.webp`, in picture pixels, measured from the picture's own pixels (2026-12-03):

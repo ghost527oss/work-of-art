@@ -118,6 +118,14 @@
   transition: color 160ms ease-out, box-shadow 160ms ease-out;
 }
 
+/* @node: F17.14 On a small scene the painted ring is small; the button still takes a 44 px tap (an invisible margin). */
+.s4-return::before {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
+  border-radius: 50%;
+}
+
 .s4-return__ring {
   position: absolute;
   inset: -3px;
@@ -251,14 +259,14 @@
   align-items: center;
   gap: 0.3em;
   font-weight: 700;
-  font-size: clamp(11px, calc(15px * var(--bg-s)), 22px);
+  font-size: clamp(9px, calc(15px * var(--bg-s)), 22px);
   letter-spacing: 0.03em;
   color: var(--s3-dim);
 }
 
 .s4-win-count {
   top: calc(100% + 1px);
-  font-size: clamp(10px, calc(12.5px * var(--bg-s)), 18px);
+  font-size: clamp(9px, calc(12.5px * var(--bg-s)), 18px);
   color: var(--s3-text);
 }
 
@@ -1190,5 +1198,26 @@
     grid-column: 1 / -1;
     grid-row: 1;
     justify-self: center;
+  }
+}
+
+/* @node: F17.14 Phones: the four top pills do not fit with their words, so they become round 44 px icon buttons. The
+   words stay in the button (read out as its name), only hidden from view. */
+@media (max-width: 560px) {
+  .s5-root button.s5-pill {
+    position: relative;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .s5-root button.s5-pill > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

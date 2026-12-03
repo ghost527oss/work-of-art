@@ -22,9 +22,9 @@ import { onReleaseScreen } from './scenePrep';
 
 const BASE = import.meta.env.BASE_URL;
 const url = (p: string) => `${BASE}${p}`;
-export const SKELETON_URL = url('asset/screen3/Skeleton_Warrior.glb');
-export const GENERAL_RIG_URL = url('assets/screen1/Rig_Medium_General.glb');
-export const MOVEMENT_RIG_URL = url('assets/screen2/Rig_Medium_MovementBasic.glb');
+export const SKELETON_URL = url(SCREEN4_ASSETS.skeleton);
+export const GENERAL_RIG_URL = url(SCREEN4_ASSETS.generalRig);
+export const MOVEMENT_RIG_URL = url(SCREEN4_ASSETS.movementRig);
 /** A 1 x 1 picture the FBX loader is pointed at instead of any file the model names (the fur is loaded separately). */
 export const BLANK_IMAGE = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E";
 
@@ -116,7 +116,7 @@ export async function loadSpider(signal: AbortSignal, screen: KitScreen = 4): Pr
   if (signal.aborted) { fur.dispose(); throw new DOMException('stopped', 'AbortError'); }
   const manager = new LoadingManager();
   manager.setURLModifier(fbxTextureUrl);
-  const fbx = new FBXLoader(manager).parse(data, url('asset/screen4/'));
+  const fbx = new FBXLoader(manager).parse(data, url(SCREEN4_ASSETS.spiderFolder));
   k.spiders = buildSpiderKit(fbx, fbx.animations, fur);
 }
 

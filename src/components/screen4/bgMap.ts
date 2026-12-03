@@ -2,7 +2,7 @@
 // The background map: picture pixels of screen4-bg.webp -> screen pixels. Every element that sits on a painted
 // shape (the Return ring, the preview box, the windows, later the 3D scene) is placed through it, so it stays on
 // its frame at every window size. Pure; no DOM.
-import { SCREEN4_BG } from '../../config/screen4Limits';
+import { SCREEN4_BG, SCREEN4_SAFE } from '../../config/screen4Limits';
 
 export interface BgMap {
   /** Scale: screen px per picture px. */
@@ -12,15 +12,22 @@ export interface BgMap {
   y: number;
 }
 
-/** Landscape windows: cover-fit and centred. Narrower windows: fit the height, anchored left (the left side holds the card). */
-export function bgMap(vw: number, vh: number, pic: { w: number; h: number } = SCREEN4_BG): BgMap {
+/**
+ * @node: F17.14 Cover-fit and centred, but never so large that the safe box (every painted frame, every window and the
+ * ground band) is cut: the scale is capped so the box fits, and the picture is moved just enough to keep the box on
+ * screen. On screens shaped like the picture this is plain cover; on 4:3, portrait and phone screens the whole scene
+ * shows, smaller, on the dark ground; on very wide screens it fits the height.
+ */
+export function bgMap(vw: number, vh: number, pic: { w: number; h: number } = SCREEN4_BG, safe: { x0: number; y0: number; x1: number; y1: number } = SCREEN4_SAFE): BgMap {
   const w = Math.max(1, vw);
   const h = Math.max(1, vh);
-  if (w / h >= 1.2) {
-    const s = Math.max(w / pic.w, h / pic.h);
-    return { s, x: (w - pic.w * s) / 2, y: (h - pic.h * s) / 2 };
-  }
-  return { s: h / pic.h, x: 0, y: 0 };
+  const cover = Math.max(w / pic.w, h / pic.h);
+  const s = Math.min(cover, w / (safe.x1 - safe.x0), h / (safe.y1 - safe.y0));
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  // Keep the safe box inside the screen: x + x0 s >= 0 and x + x1 s <= w (the same for y).
+  const x = clamp((w - pic.w * s) / 2, -safe.x0 * s, w - safe.x1 * s);
+  const y = clamp((h - pic.h * s) / 2, -safe.y0 * s, h - safe.y1 * s);
+  return { s, x, y };
 }
 
 export function toScreen(m: BgMap, px: number, py: number): { x: number; y: number } {

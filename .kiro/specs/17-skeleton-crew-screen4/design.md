@@ -152,6 +152,12 @@ These behave exactly as on Screen 2, because the stage hook is the same code.
 - `bgMap(vw, vh)` returns `{ s, x, y }`:
   - landscape (`vw / vh >= 1.2`): cover fit and centred, so `s = max(vw / 1376, vh / 768)`, `x = (vw - 1376 s) / 2`, and `y = (vh - 768 s) / 2`;
   - narrower windows: `s = vh / 768`, anchored left (`x = 0`, `y = 0`). W14 rearranges the windows for these.
+  - **As built in W14:** cover-fit and centred, but the scale is capped so the safe box `SCREEN4_SAFE` (picture (30, 24) to (1376, 768): the Return ring, the preview box, the portal, all four windows with their labels, the watcher, the ground band) always fits, and the picture moves just enough to keep that box on screen.
+    - Shaped like the picture (16:9 and wider up to about 1.8:1), this is plain cover.
+    - 4:3, portrait and phone screens show the whole scene, smaller, centred on the dark ground.
+    - Ultra-wide screens fit the box's height.
+    - Anchoring left was dropped: at 1024 x 768 cover already cut the Return ring and the card, and anchored left a portrait or phone screen showed only the card and the portal (no window at all).
+    - The Return ring keeps a 44 px tap target on small scenes (`.s4-return::before`). Window titles and counts may go down to 9 px.
 - `toScreen(m, px, py) = (m.x + px * m.s, m.y + py * m.s)`, and `rectOf(m, r)` maps a picture rect.
 - **`useBgMap(root)`:** one `ResizeObserver` on the root (removed on unmount). It writes `--bg-s`, `--bg-x`, and `--bg-y` on the root and keeps the map in a tiny store (`screen4Ui`) for the strands and, later, the 3D scene. Elements use `left: calc(var(--bg-x) + <px> * var(--bg-s))`, so nothing measures the page every frame.
 - **Painted frames** (`SCREEN4_FRAMES` in `screen4Limits.ts`, picture pixels, tuned on screenshots):
@@ -630,6 +636,7 @@ export const SCREEN4_LIMITS = {
 } as const;
 ```
 - **Screen 4 estimate:** 33 spider draws, 40 skeleton draws, 5 portal draws, 1 flame mesh, and 1 pick ring, 80 in total, under 100. About 66,000 triangles, under 200,000. W14 adds a dev-only check of `renderer.info.render`.
+- **As built in W14:** `src/three/budgetCheck.ts`, called by both scenes behind `import.meta.env.DEV`. It warns once on the first frame over 100 draw calls or 200,000 triangles, and logs the numbers once at 3 s of drawn time. Every asset path, including the shared skeleton model and both rigs, is in `SCREEN4_ASSETS` (R14.8).
 - **Peak memory at a loading screen:** the loading warrior plus one screen's kits. The leaving screen's kits are already freed.
 - **No new dependency:** `FBXLoader`, `SkeletonUtils`, `BufferGeometryUtils`, `EffectComposer`, `RenderPass`, `UnrealBloomPass`, and `OutputPass` come from `three/examples/jsm`. They are dynamic imports only, so the main bundle does not grow by more than 15 KB gzip (checked in W15).
 
@@ -639,6 +646,7 @@ export const SCREEN4_LIMITS = {
 - One polite live region per screen speaks fixed phrases.
 - One `matchMedia('(prefers-reduced-motion: reduce)')` listener per screen sets `reduced` on the scene, the bloom, and the flames, and is removed on unmount.
 - The window titles and counts use `--s3-text` (`#f7e6b4`) with a dark text shadow on the web picture. W4 checks the contrast against the brightest web strands behind each label.
+- **As built in W14:** `tests/screen4A11y.test.tsx` checks the names, the decorative 3D layers, the one live region, the gold focus outlines, every transition under reduced motion, the reduced-motion listener in each scene, and 4.5:1 for the labels over a pure white strand. On phones (560 px wide or less) Screen 5's top pills become 44 px icon buttons; their words stay in the button as its name.
 
 ## 18. Files
 **W1 and W2 (built, PR #19):** listed in `tasks.md`.

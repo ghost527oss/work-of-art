@@ -22,6 +22,7 @@ import { disposeCrewKit, type CrewKit } from './crewPrep';
 import type { SkeletonCopy } from './crewKit';
 import { cameraDistance, FOV_DEG, pictureToWorld, skeletonBox, worldToPicture, type View } from './crewSceneLayout';
 import { CREW_EXPOSURE, CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
+import { consoleBudgetLog, createBudgetCheck } from './budgetCheck';
 import { createFlameField } from './flameField';
 import { PORTAL_PATH } from './portalKit';
 import { acquireRenderer, type RendererLease } from './sharedRenderer';
@@ -310,6 +311,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
   // The layer says its state on its own element (written only when it changes): for tests and for the user's checks.
   host.dataset.bloom = 'off';
   let reduced = opts.reduced;
+  const budget = import.meta.env.DEV ? createBudgetCheck('screen4', consoleBudgetLog) : null;
   const look = { yaw: 0, pitch: 0 };
 
   function frame(ts: number) {
@@ -400,6 +402,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
       // Once the emergence is over (or never happens on this visit), the bloom's memory is released.
       if (kit.bloom && !kit.bloom.disposed && (!opts.emergeVisit || reduced || landed >= 4)) kit.bloom.dispose();
       renderer.render(scene, camera);
+      budget?.frame(renderer.info.render.calls, renderer.info.render.triangles, ms);
     }
   }
 
