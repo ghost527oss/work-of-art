@@ -10,6 +10,13 @@ const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLineca
 const SHAPES = {
   play: () => <path {...P} d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
   stop: () => <rect {...P} x="7" y="7" width="10" height="10" rx="1.6" fill="currentColor" />,
+  // @node: F17.11 The Screen 5 Stop / Complete menu: a stop square beside three menu lines.
+  stopMenu: () => (
+    <>
+      <rect x="3.5" y="7.5" width="9" height="9" rx="1.6" fill="currentColor" />
+      <path {...P} d="M15.5 8h5M15.5 12h5M15.5 16h5" />
+    </>
+  ),
   settings: () => (
     <>
       <circle {...P} cx="12" cy="12" r="3.2" />

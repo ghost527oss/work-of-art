@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { renderScreen5 } from './helpers/screen5Render';
 import ProjectPanel from '../src/components/screen3/ProjectPanel';
 import { StudioLayout } from '../src/components/StudioLayout';
 import { buildSampleSnapshot } from '../src/data/sampleRepos';
@@ -167,19 +168,23 @@ describe('Screens 4 and 5 inside the shell', () => {
     expect(html).not.toContain('class="toolbar"');
     expect(html).not.toContain('Studio tools');
   });
-  it('Screen 5: the area heading, no toolbar', () => {
+  it('Screen 5: the lazy full-screen page with the area heading, no toolbar (F17.11)', () => {
     setView({ screen: 'domain', area: 'api_data' });
     const html = render();
-    expect(html).toContain('>APIs &amp; Data</h1>');
+    expect(html).toContain('studio-root s5-host');
+    expect(html).toContain('aria-label="Loading Domain Debugging"');
     expect(html).not.toContain('Studio tools');
+    const page = renderScreen5('api_data');
+    expect(page).toContain('<span>APIs &amp; Data</span></h1>');
+    expect(page).not.toContain('Studio tools');
   });
   it('a remount keeps the screen because it comes from the store', () => {
     setView({ screen: 'skeleton' });
     expect(render()).toContain('aria-label="Loading Skeleton Crew"');
     expect(render()).toContain('aria-label="Loading Skeleton Crew"');
     setView({ screen: 'domain', area: 'backend' });
-    expect(render()).toContain('>Backend</h1>');
-    expect(render()).toContain('>Backend</h1>');
+    expect(render()).toContain('aria-label="Loading Domain Debugging"');
+    expect(render()).toContain('aria-label="Loading Domain Debugging"');
   });
 });
 

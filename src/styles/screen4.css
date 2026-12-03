@@ -590,3 +590,595 @@
   top: 0;
   pointer-events: none;
 }
+
+/* ---------- @node: F17.11 Screen 5: full screen on the Screen 3 charcoal gradient ----------
+   Top row (leave, title, Preview and the Stop / Complete menu), the arena on the left (62%), the side panel on the
+   right (38%) that scrolls inside itself. The Screen 3 tokens are declared here because .s3-shell is not mounted.
+   Pop-ups and the menu portal into this screen's own .s3-layer, so they get the same palette. Never scrolls. */
+
+.s5-root {
+  --s3-bg: #070708;
+  --s3-panel: #111112;
+  --s3-panel-2: #1a1a1b;
+  --s3-line: rgba(236, 184, 92, 0.32);
+  --s3-line-hi: rgba(255, 206, 120, 0.62);
+  --s3-text: #f7e6b4;
+  --s3-dim: #dcb96e;
+  --s3-faint: #b99558;
+  --s3-btn-edge: rgba(255, 176, 96, 0.62);
+  --s3-gold: #ffd27a;
+  --s3-gold-hi: #ffe8b0;
+  --s3-ember: #ff7a2e;
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 62fr) minmax(320px, 38fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  height: 100dvh;
+  padding: 10px 12px 12px;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--s3-text);
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  background:
+    radial-gradient(90% 70% at 96% 108%, rgba(52, 52, 54, 0.32) 0%, rgba(36, 36, 38, 0.18) 34%, transparent 64%),
+    radial-gradient(60% 50% at 0% 110%, rgba(255, 96, 30, 0.14) 0%, transparent 60%),
+    linear-gradient(180deg, #0b0b0c 0%, #0b0b0c 55%, #141415 100%);
+}
+
+.s5-root *,
+.s5-root *::before,
+.s5-root *::after {
+  box-sizing: border-box;
+}
+
+/* The old page rules (sections and headers with a bottom margin) do not apply here. */
+.s5-root header,
+.s5-root section {
+  margin-bottom: 0;
+}
+
+/* ---- the top row ---- */
+.s5-top {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.s5-nav,
+.s5-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.s5-actions {
+  justify-content: flex-end;
+}
+
+.s5-root button.s5-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-height: 36px;
+  margin: 0;
+  padding: 0.35rem 0.95rem 0.35rem 0.8rem;
+  border: 1px solid var(--s3-btn-edge);
+  border-radius: 999px;
+  background: rgba(12, 12, 13, 0.5);
+  color: var(--s3-gold);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 0 8px rgba(255, 150, 60, 0.18), inset 0 0 6px rgba(255, 170, 80, 0.06);
+}
+
+.s5-root button.s5-pill:hover {
+  border-color: var(--s3-gold-hi);
+  color: var(--s3-gold-hi);
+  box-shadow: 0 0 12px rgba(255, 170, 70, 0.38), inset 0 0 8px rgba(255, 190, 90, 0.1);
+}
+
+.s5-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0;
+  color: var(--s3-gold-hi);
+  font-size: clamp(1.1rem, 1.6vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 14px rgba(255, 170, 70, 0.35), 0 1px 2px #000;
+  white-space: nowrap;
+}
+
+.s5-title-mark {
+  color: #ffb347;
+}
+
+/* The translucent round menu button (top-right corner). */
+.s5-stop-btn .s3-btn-face {
+  background: rgba(12, 12, 13, 0.32);
+}
+
+/* ---- the arena (the fight scene comes with F17.12) ---- */
+.s5-arena {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--s3-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(70% 34% at 50% 92%, rgba(255, 122, 46, 0.16) 0%, rgba(255, 122, 46, 0.05) 45%, transparent 72%),
+    radial-gradient(80% 70% at 50% 40%, rgba(40, 40, 42, 0.55) 0%, rgba(14, 14, 15, 0.2) 60%, transparent 100%),
+    linear-gradient(180deg, #0a0a0b 0%, #0d0d0e 62%, #151312 100%);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+/* A faint floor line where the fighters will stand. */
+.s5-arena::after {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 22%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 196, 110, 0.22), transparent);
+  pointer-events: none;
+}
+
+.s5-3d {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.s5-arena-text {
+  position: absolute;
+  left: 50%;
+  bottom: 7%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 90%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.s5-arena-text p {
+  margin: 0;
+}
+
+.s5-arena-line {
+  padding: 0.18em 0.9em 0.22em;
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.72);
+  color: var(--s3-text);
+  font-weight: 600;
+  text-shadow: 0 1px 2px #000;
+}
+
+.s5-arena-state {
+  color: var(--s3-dim);
+  font-size: 0.84rem;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* ---- the side panel: every run control, scrolling inside itself ---- */
+.s5-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container-type: inline-size;
+  border: 1px solid var(--s3-line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #141415 0%, var(--s3-panel) 40%, #0e0e0f 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 0 22px rgba(255, 168, 64, 0.08);
+}
+
+.s5-side-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 184, 92, 0.45) transparent;
+}
+
+.s5-side-body > p:first-child {
+  margin-top: 0;
+}
+
+.s5-waiting {
+  margin: 0 0 0.75rem;
+}
+
+.s5-root .s5-hint {
+  margin: 0 0 0.6rem;
+  padding: 0.3rem 0.6rem;
+  border-left: 3px solid var(--s3-ember);
+  color: var(--s3-dim);
+  font-size: 0.84rem;
+}
+
+/* The Screen 3 panel palette for the plain controls inside the side panel, the pop-ups and the menu. */
+.s5-root h2,
+.s5-root h3,
+.s5-root h4 {
+  margin: 0.9rem 0 0.45rem;
+  color: var(--s3-gold-hi);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.s5-root h2 {
+  font-size: 1rem;
+}
+
+.s5-root h3,
+.s5-root h4 {
+  font-size: 0.92rem;
+}
+
+.s5-side-body p {
+  margin: 0.45rem 0;
+}
+
+.s5-root a {
+  color: var(--s3-gold);
+}
+
+.s5-root label {
+  display: block;
+  font-weight: 500;
+  color: var(--s3-dim);
+}
+
+.s5-side-body button,
+.s5-root .s3-popup-body button:not(.s3-btn) {
+  min-height: 32px;
+  margin: 0.1rem 0;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--s3-btn-edge);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #8b2412 0%, #5a140b 100%);
+  color: var(--s3-gold-hi);
+  font: inherit;
+  font-size: 0.86rem;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.s5-side-body button:hover,
+.s5-root .s3-popup-body button:not(.s3-btn):hover {
+  filter: brightness(1.15);
+}
+
+.s5-side-body button:disabled,
+.s5-root .s3-popup-body button:not(.s3-btn):disabled {
+  border-style: solid;
+  color: var(--s3-gold-hi);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.s5-root input[type='text'],
+.s5-root input[type='search'],
+.s5-root input[type='number'],
+.s5-root select,
+.s5-root textarea {
+  width: 100%;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--s3-line);
+  border-radius: 10px;
+  background: #0c0c0d;
+  color: var(--s3-text);
+  font: inherit;
+}
+
+.s5-root input[type='checkbox'],
+.s5-root input[type='radio'] {
+  accent-color: var(--s3-ember);
+}
+
+.s5-root :focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+}
+
+.s5-root .s3-btn:focus-visible {
+  outline: none;
+}
+
+.s5-root table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.s5-root th,
+.s5-root td {
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 184, 92, 0.16);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.s5-root th {
+  color: var(--s3-dim);
+  font-weight: 600;
+}
+
+.s5-root details {
+  margin: 0.4rem 0;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--s3-line);
+  border-radius: 12px;
+  background: rgba(21, 21, 22, 0.6);
+}
+
+.s5-root summary {
+  color: var(--s3-gold);
+  cursor: pointer;
+}
+
+.s5-root fieldset {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--s3-line);
+  border-radius: 12px;
+  color: var(--s3-text);
+}
+
+.s5-root legend {
+  padding: 0 0.3rem;
+  color: var(--s3-dim);
+}
+
+.s5-root pre,
+.s5-root code {
+  font-family: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+  font-size: 0.82rem;
+  color: var(--s3-text);
+  background: rgba(11, 11, 12, 0.6);
+}
+
+/* The old black frames (findings detail, area boxes, the command bar, the diff, the approval card) become gold lines. */
+.s5-side-body *:not(svg):not(path):not(circle):not(rect):not(ellipse),
+.s5-root .s3-popup-body *:not(svg):not(path):not(circle):not(rect):not(ellipse) {
+  border-color: var(--s3-line);
+}
+
+.s5-root .finding-detail,
+.s5-root .area-box,
+.s5-root .command-bar,
+.s5-root .proposal-card,
+.s5-root .diff-block {
+  border-width: 1px;
+  border-radius: 12px;
+  background: rgba(21, 21, 22, 0.55);
+}
+
+.s5-root .proposal-card {
+  margin-bottom: 0;
+}
+
+.s5-root .partial {
+  color: var(--s3-dim);
+}
+
+/* The findings table fits the panel: headers and cells wrap between whole words (never inside one), file paths may
+   break only when one cannot fit, the severity and the Details button stay on one line. A table that is still too wide scrolls
+   sideways inside its own box. */
+.s5-root .table-scroll {
+  max-height: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.s5-root .table-scroll table {
+  font-size: 0.8rem;
+}
+
+.s5-root .table-scroll th,
+.s5-root .table-scroll td {
+  padding: 0.26rem 0.22rem;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.s5-root .table-scroll th {
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.s5-root .table-scroll td:first-child,
+.s5-root .table-scroll td:last-child {
+  white-space: nowrap;
+}
+
+.s5-root .table-scroll td:nth-child(3) {
+  overflow-wrap: break-word;
+}
+
+.s5-side-body .table-scroll button {
+  min-height: 28px;
+  padding: 0.18rem 0.65rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+/* The Run panel: gold-lined boxes with soft corners instead of the old black frames. */
+.s5-root .run-panel,
+.s5-root .run-panel .run-controls,
+.s5-root .run-panel .run-resume,
+.s5-root .run-panel .run-confirm {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 12px;
+  background: rgba(16, 16, 17, 0.6);
+}
+
+.s5-root .run-panel {
+  padding: 0.7rem 0.8rem;
+}
+
+.s5-root .run-panel .run-status,
+.s5-root .run-panel .run-now,
+.s5-root .run-panel .run-empty {
+  border-left-width: 3px;
+  border-left-color: var(--s3-ember);
+}
+
+.s5-root .run-queue .run-row,
+.s5-root .run-summary {
+  border-color: rgba(236, 184, 92, 0.2);
+}
+
+.s5-root .run-queue .run-current-row {
+  border-width: 1px;
+  border-radius: 8px;
+}
+
+.s5-root .run-panel button {
+  min-height: 34px;
+  min-width: 0;
+}
+
+.s5-root .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.s5-root .note {
+  color: var(--s3-dim);
+}
+
+.s5-root ul,
+.s5-root ol {
+  padding-left: 1.25rem;
+}
+
+.s5-root .crew-controls {
+  margin-top: 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(236, 184, 92, 0.2);
+}
+
+/* ---- the Stop / Complete menu ---- */
+.s5-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+}
+
+.s5-root button.s5-menu-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--s3-gold-hi);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.s5-root button.s5-menu-item:hover,
+.s5-root button.s5-menu-item:focus-visible {
+  background: rgba(255, 190, 90, 0.12);
+}
+
+.s5-root button.s5-menu-item[aria-disabled='true'] {
+  color: var(--s3-faint);
+  cursor: not-allowed;
+}
+
+.s5-root button.s5-menu-item[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.s5-menu-label {
+  grid-column: 2;
+  font-weight: 600;
+}
+
+.s5-menu-hint {
+  grid-column: 2;
+  color: var(--s3-faint);
+  font-size: 0.76rem;
+}
+
+/* Pop-ups on Screen 5: the Preview window holds the live Sandbox stage. */
+.s5-preview .s3-popup-body {
+  padding: 8px;
+}
+
+/* Mid-width screens: the side panel takes a little more of the width so its tables keep every column in view. */
+@media (max-width: 1240px) and (min-width: 901px) and (orientation: landscape) {
+  .s5-root {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 47%);
+  }
+}
+
+/* A narrow side panel: a more compact findings table. */
+@container (max-width: 520px) {
+  .s5-root .table-scroll table {
+    font-size: 0.74rem;
+  }
+
+  .s5-root .table-scroll th,
+  .s5-root .table-scroll td {
+    padding: 0.22rem 0.16rem;
+  }
+
+  .s5-side-body .table-scroll button {
+    padding: 0.14rem 0.5rem;
+    font-size: 0.74rem;
+  }
+}
+
+/* Narrow or portrait screens: the arena on top (45%), the side panel below. */
+@media (max-width: 900px), (orientation: portrait) {
+  .s5-root {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 45% minmax(0, 1fr);
+  }
+
+  .s5-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .s5-title {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+  }
+}

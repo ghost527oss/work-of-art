@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
+import { renderScreen5 } from './helpers/screen5Render';
 import { bgMap, bgVars, circleOf, rectOf, toScreen } from '../src/components/screen4/bgMap';
 import { leave } from '../src/components/screen4/leave';
 import Screen4 from '../src/components/screen4/Screen4';
@@ -144,9 +145,10 @@ describe('the Studio shell: Screen 4 lazy and bare, the run controls on Screen 5
   });
   it('Screen 5 carries every run control that left Screen 4 (R17)', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    shellStore.setState({ screen: 'domain', area: 'frontend' });
-    const m = layout();
-    expect(m).toContain('stop-bar');
+    // F17.11: the new Screen 5 (rendered with the props the shell passes); its Stop / Complete menu replaces the Stop bar.
+    const m = renderScreen5('frontend', { harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew: crew as never });
+    expect(m).not.toContain('stop-bar');
+    expect(m).toContain('aria-label="Stop or Complete"');
     expect(m).toMatch(/Scan is up to date: \d+ findings/); // scan line
     expect(m).toContain('id="run-panel-heading"'); // Run panel: Resume run, Review / Autopilot, consent, Deep Audit
     expect(buttons(m)).toEqual(expect.arrayContaining(['Start crew run', 'Start Crew', 'Stop', 'Undo this run']));

@@ -210,6 +210,10 @@ Rules for every task:
 ## W11 (F17.11) Screen 5 shell with every run control
 - **Scope:** `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/DomainScreen.tsx`, `src/components/CrewControls.tsx`, `src/components/StudioLayout.tsx` (lazy Screen 5, the Screen 5 code part, the Stop bar removed), `screen4.css` (`.s5-*`).
 - **Tests:** `tests/screen5Shell.test.tsx` (every R10.2 control; Preview mounts only on click and unmounts on close; the menu order and disabled states), `tests/screen5Scan.test.ts`, `tests/screens.test.tsx`, and `tests/crewUi.test.tsx` (edited where it reads the old Screen 5 page).
+- **As built (design 15.1):**
+  - the `stopMenu` icon is in `screen3/icons.tsx`; `LiveScreen5` is exported from `DomainScreen.tsx` with `inlineApproval` and `narrationInControls`;
+  - `CrewControls.tsx` is unchanged;
+  - `tests/helpers/screen5Render.ts` renders the lazy screen directly, and the old Screen 5 tests (`crewUi`, `crewRunUi`, `crewNoticeOnSkeleton`, `harnessUi`, `screen4Shell`, `studioLayout`, `screen5Scan`, `transitionLoading`) were moved to the new screen.
 - **Verify:** `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
 ## W12 (F17.12) Screen 5 fight and victory

@@ -482,7 +482,21 @@ interface AssignState {
   - `data-mode="stopped"`: a banked ember light, a stop mark, and only Complete.
   - `data-mode="complete"`: a quiet charcoal opening, a check mark, no controls, no lift.
   - Lines: "Stopped", "Complete, N left", "Waiting for the current run", and "Waiting for you: open this window".
-  - Screen 4 announces each Stop and Complete in its live region.
+  - Screen 4 announces each Stop and Complete in its live region, true to what happened: "The other windows keep working." only when they do.
+- **After the review (2026-12-03):**
+  - **Starts:**
+    - a start while a run is active goes straight to the crew (which refuses) and leaves the running run's tracking alone;
+    - a refused start puts the tracking back as it was;
+    - an explicit start (the `start crew` command, Screen 5) also takes lit windows whose run finished, but never a stopped or complete one; with every lit window stopped or complete it is refused with a plain reason;
+    - Screen 5's own Start makes its window live again;
+    - Resume run goes through the area crew, so a resumed run is limited to the lit windows and tracked.
+  - **Stopping:**
+    - a stopped window's item that was still being worked on is rejected when it reaches Approve or Apply (the check runs on every store change), so the other windows are never held up;
+    - an item whose windows cannot be told is kept;
+    - a window with no skeleton left also leaves the current run, so sending back the skeleton of a stopped window never puts it back.
+  - **Stop and Save:** the bookmark is written when the stop takes effect, after any in-flight Autopilot change has settled. The keep flag also holds when a plain stop is already on its way.
+  - **No automatic start while the Edit panel is open:** the layout store is watched, and the run starts when the panel closes.
+  - **Detach** cancels a start that was about to happen.
 
 ## 12. Stop and Complete controls (R11)
 - **Screen 4:** only the per-window Stop and Complete (7.1, 11.4). There is no menu and no global button.
@@ -536,6 +550,27 @@ Every case writes one log line with a plain reason (`screen4_fallback`, `portal_
 - **Preview** opens `PopupWindow size="wide"` holding `<SandboxPanel variant="stage" />`. Closing it unmounts the Sandbox, and the scene pauses while it is open.
 - The scan starts on open (F10.5).
 - With no skeleton on this area, the arena shows the spider alone and the text "No skeleton is working here".
+
+- **W11 as built:**
+  - **Top row:** pill buttons with an inline icon and words ("Return to Studio", "Back to Skeleton Crew", "Preview"), plus the round translucent menu button (`stopMenu` icon, a stop square beside three menu lines).
+  - **The side panel:** it holds `LiveScreen5` from `DomainScreen.tsx`, with the approval card moved to its pop-up and the crew narration placed between the Run panel and What was checked. Its plain controls get the Screen 3 palette under `.s5-root`.
+  - **Pop-ups and the menu** portal into the screen's own `.s3-layer`, so they get the same tokens. They open only after the first render.
+  - **The approval pop-up:** it opens by itself for a proposal whose finding counts in this window. Closing it only hides it, and a button in the side panel shows it again.
+  - **The Stop / Complete menu:**
+    - `AnchoredMenu` holds a `role="menu"` list of `menuitem` buttons; a disabled item has `aria-disabled` and its hint (`aria-describedby`);
+    - arrow keys, Home and End move between the items; Escape is claimed, so it never also leaves the screen; focus goes to the first usable item one frame after opening;
+    - Complete uses the per-window Complete (F17.10), so the other windows keep working, then goes back to Skeleton Crew (the victory comes with W12);
+    - Complete is disabled with "No skeleton is working here" when this area has no skeleton (R11.5).
+  - **Escape** returns to the Studio unless a pop-up, the menu or a text field takes it.
+  - **After the review:**
+    - Stop and Save needs an active crew run; Normal Stop is also enabled for another run or a waiting AI request (the old Stop bar's rule);
+    - a proposal that arrives while you type waits behind the side panel's button instead of taking the focus;
+    - the area map's links save before leaving;
+    - with the Preview closed, the side panel says "Open Preview to let the crew measure the page." (design 6.3), because visual fixes need the live Sandbox.
+  - **A start from the Run panel** goes through `areaCrewActions.start`.
+  - **The arena** shows who works here and the window's state line until W12 adds the fight.
+  - **Layout:** columns of 62% and 38%, with 47% for the side panel on landscape screens 901 to 1240 px wide. A side panel narrower than 520 px gets a compact findings table (a container query). Table cells wrap only between whole words.
+  - **Removed:** the Stop bar (`HarnessBar`) is gone from `StudioLayout`; the new Screen 5 is the lazy part "Domain Debugging"; Loading B has the "Screen 5 code" part.
 
 ### 15.2 Fight scene (W12)
 - The enemy is the FBX spider at 2.2 x the skeleton height in length. The skeletons stand on an arc in front of it at `[-40°, -14°, 14°, 40°]`, and up to 8 tiny burning spiders crawl in a ring behind it.

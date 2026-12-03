@@ -1578,8 +1578,9 @@ Shared invariants:
 
 ### F17.11 — Screen 5 shell with every run control
 - Outputs: a full-screen Screen 5 on the Screen 3 gradient; a top row (Return, Back through Loading A, title, Preview, Stop / Complete menu); the arena; a side panel that scrolls inside itself, with every R10.2 control; the approval pop-up; the Preview pop-up (mounted only on click); the lazy code part
-- Invariants: the Sandbox is unmounted when Preview closes; the stop items are disabled when no run is active
-- Files: `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/{DomainScreen,CrewControls,StudioLayout}.tsx`, `screen4.css`
+- Invariants: the Sandbox is unmounted when Preview closes; the stop items are disabled when no run is active; the page never scrolls (the side panel scrolls inside itself); Escape on a pop-up or the menu never leaves the screen; no Stop bar on any screen
+- As built: the side panel holds `LiveScreen5`; the approval card is in a pop-up; Complete is the per-window Complete (the other windows keep working); a start from the Run panel works on the lit windows; the pop-ups use the screen's own `.s3-layer`
+- Files: `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/{DomainScreen,StudioLayout}.tsx`, `src/components/screen3/icons.tsx` (`stopMenu`), `src/three/scenePrep.ts` (`s5-code`), `screen4.css`
 - Depends on: F17.1, F17.3
 - verify: `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
