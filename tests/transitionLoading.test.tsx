@@ -57,10 +57,10 @@ describe('progress share (real parts only)', () => {
 });
 
 describe('the parts are real', () => {
-  it('Screen 4 decodes its two pictures; both files exist; Screen 5 has no parts until its tasks add them', () => {
+  it('Screen 4 decodes its two pictures and loads its code (F17.3); the files exist; Screen 5 has no parts until its tasks add them', () => {
     const four = partsFor(4);
-    expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image']]);
-    for (const p of four) expect(existsSync(pub(p.url))).toBe(true);
+    expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image'], ['s4-code', 'task']]);
+    for (const p of four.filter((x) => x.kind !== 'task')) expect(existsSync(pub(p.url))).toBe(true);
     expect(partsFor(5)).toEqual([]);
   });
 });

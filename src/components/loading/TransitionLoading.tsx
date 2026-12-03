@@ -71,7 +71,8 @@ export function TransitionLoading({ view, initial }: TransitionLoadingProps) {
     };
   }, [target]);
 
-  useStreetStage({ root: rootRef, stage: stageRef, shadow: shadowRef, host: hostRef, bg: bgRef }, live, { minStandMs: 0 });
+  // @node: F17.3 Loading A (to Screen 4) walks in from the left edge; Loading B from the right, as Screen 2.
+  useStreetStage({ root: rootRef, stage: stageRef, shadow: shadowRef, host: hostRef, bg: bgRef }, live, { minStandMs: 0, enterFrom: target === 4 ? 'left' : 'right' });
 
   function back() {
     abortRef.current?.abort();

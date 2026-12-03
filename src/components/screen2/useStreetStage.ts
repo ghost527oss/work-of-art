@@ -1,5 +1,6 @@
 // @node: F1.7
 // @node: F17.2 (the Screen 2 street loop, shared by Screen 2 and Loading A and B)
+// @node: F17.3 (enterFrom: on Loading A he walks in from the left, and the camera starts at the left end)
 // The loading street's one animation loop, moved out of LoadingStreet unchanged: the layout, the follow
 // camera, the soft ground shadow, the 3D Skeleton Warrior (the app's one shared WebGL canvas), the leap at
 // the camera, and the fade to black. When to leap and when to fade comes from the pure rule in
@@ -34,10 +35,13 @@ export interface StreetStageLive {
 export interface StreetStageOptions {
   /** Screen 2: MIN_STAND_MS (5 s). Loading A and B: 0. */
   minStandMs: number;
+  /** Which edge he walks in from. Default 'right' (Screen 2 and Loading B); Loading A passes 'left'. */
+  enterFrom?: 'left' | 'right';
 }
 
 export function useStreetStage(refs: StreetStageRefs, live: RefObject<StreetStageLive>, opts: StreetStageOptions): void {
   const { minStandMs } = opts;
+  const enterFrom = opts.enterFrom ?? 'right';
   useEffect(() => {
     const root = refs.root.current;
     const stage = refs.stage.current;
@@ -52,7 +56,8 @@ export function useStreetStage(refs: StreetStageRefs, live: RefObject<StreetStag
     let warrior: WarriorHandle | null = null;
     let warriorState: WarriorState = 'loading';
     let info: WarriorInfo | null = null;
-    let cam = layout.camMax; // start at the right end of the street, where he walks in
+    const entryCam = () => (enterFrom === 'left' ? 0 : layout.camMax);
+    let cam = entryCam(); // start at the end of the street he walks in from
     const camVel = { v: 0 };
     let raf = 0;
     let poll = 0;
@@ -129,7 +134,7 @@ export function useStreetStage(refs: StreetStageRefs, live: RefObject<StreetStag
       let target: number;
       if (warrior && info) target = cameraFor(layout, info.stageX, info.arrived && !info.leaping ? info.look * layout.vw * 0.08 : 0);
       else if (warriorState === 'none') target = cameraFor(layout, layout.sw / 2);
-      else target = layout.camMax;
+      else target = entryCam();
       cam = smoothDamp(cam, target, camVel, 0.45, dt);
       placeStage();
       if (warrior) {
@@ -203,6 +208,7 @@ export function useStreetStage(refs: StreetStageRefs, live: RefObject<StreetStag
           model: `${ASSETS}screen2/Skeleton_Warrior.glb`,
           general: `${ASSETS}screen1/Rig_Medium_General.glb`,
           movement: `${ASSETS}screen2/Rig_Medium_MovementBasic.glb`,
+          enterFrom,
         });
         if (disposed) {
           handle.dispose();
@@ -232,5 +238,5 @@ export function useStreetStage(refs: StreetStageRefs, live: RefObject<StreetStag
     };
     // The refs and `live` are stable objects; the loop reads their current values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minStandMs]);
+  }, [minStandMs, enterFrom]);
 }

@@ -52,3 +52,124 @@
     transition: none;
   }
 }
+
+/* ---------- @node: F17.3 Screen 4: minimal, locked, drawn over screen4-bg.webp ----------
+   Everything on a painted shape is placed with the background map: --bg-s (scale), --bg-x and --bg-y (the
+   picture's top-left corner on screen), written on .s4-root by one ResizeObserver. */
+
+.s4-root {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0b0b0c;
+  isolation: isolate;
+  /* The Screen 3 palette (its tokens live on .s3-shell, which is not mounted here). */
+  --s3-text: #f7e6b4;
+  --s3-dim: #dcb96e;
+  --s3-gold: #ffd27a;
+  --s3-gold-hi: #ffe8b0;
+  --s3-line-hi: rgba(255, 206, 120, 0.62);
+  color: var(--s3-text);
+}
+
+.s4-bg {
+  position: absolute;
+  left: var(--bg-x);
+  top: var(--bg-y);
+  width: calc(1376px * var(--bg-s));
+  height: calc(768px * var(--bg-s));
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.s4-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The hollow Return button laid over the painted top-left ring (which carries its own arrow). */
+.s4-return {
+  position: absolute;
+  z-index: 5;
+  left: calc(var(--bg-x) + (var(--cx) - var(--r)) * var(--bg-s) * 1px);
+  top: calc(var(--bg-y) + (var(--cy) - var(--r)) * var(--bg-s) * 1px);
+  width: calc(var(--r) * 2 * var(--bg-s) * 1px);
+  height: calc(var(--r) * 2 * var(--bg-s) * 1px);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 214, 140, 0);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.s4-return__ring {
+  position: absolute;
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  pointer-events: none;
+}
+
+.s4-return__mark {
+  display: none;
+  color: var(--s3-gold, #ffd27a);
+}
+
+.s4-return:hover,
+.s4-return:focus-visible {
+  color: var(--s3-gold-hi, #ffe8b0);
+  box-shadow: 0 0 14px 2px rgba(255, 190, 90, 0.35);
+  outline: none;
+}
+
+.s4-return:focus-visible {
+  box-shadow: 0 0 0 2px var(--s3-gold-hi, #ffe8b0), 0 0 14px 2px rgba(255, 190, 90, 0.35);
+}
+
+/* Without the picture there is no painted ring or arrow: draw them. */
+.s4--nobg .s4-return {
+  color: var(--s3-gold, #ffd27a);
+}
+.s4--nobg .s4-return__mark {
+  display: block;
+}
+
+/* The first-live-request notice (A14) is the only overlay Screen 4 may show, and only while a request is held. */
+.s4-notice {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(520px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--s3-line-hi, rgba(255, 206, 120, 0.62));
+  border-radius: 12px;
+  background: rgba(12, 12, 14, 0.96);
+  color: var(--s3-text, #f7e6b4);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s4-return {
+    transition: none;
+  }
+}

@@ -1,4 +1,5 @@
 // @node: F16.1
+// @node: F17.3 (return: an arrow bending back to the left) and F17.4 (flame: the lit-window mark)
 // The Screen 3 icon set. Every icon is drawn here by hand as a small inline SVG (24 x 24 view box, stroke in
 // `currentColor`, no colours of its own), so the button's CSS sets its colour. No emoji, no icon font, no image file.
 import type { ReactElement } from 'react';
@@ -194,6 +195,13 @@ const SHAPES = {
   ),
   close: () => <path {...P} d="m6.5 6.5 11 11M17.5 6.5l-11 11" />,
   check: () => <path {...P} d="m5 12.5 4.4 4.4L19 7.4" />,
+  return: () => (
+    <>
+      <path {...P} d="M9.5 7.5 5 12l4.5 4.5" />
+      <path {...P} d="M5.4 12H14a5 5 0 0 1 5 5v1.5" />
+    </>
+  ),
+  flame: () => <path {...P} d="M12 20.5c3.3 0 5.6-2.3 5.6-5.4 0-2.8-1.9-4.6-3.1-6.6-.4 1.5-1.2 2.4-2.2 2.9.3-2.9-.9-5.6-3.3-7.9.2 3.2-1.4 4.9-2.7 6.6-.9 1.2-1.9 2.6-1.9 4.9 0 3.1 2.4 5.5 7.6 5.5z" />,
   warning: () => (
     <>
       <path {...P} d="M12 4.2 2.8 19.5h18.4z" />

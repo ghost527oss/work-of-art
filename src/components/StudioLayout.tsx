@@ -8,6 +8,7 @@
 // @node: F16.4 (Screen 3 redesign: lava bar, Sandbox stage, one right panel with tabs, round icon toolbar, locked page)
 // @node: F17.1 (the loading view between screens; no Stop bar on it)
 // @node: F17.2 (Loading A and B draw the loading view; the target fades in from black; Screen 4 closes its decoded pictures)
+// @node: F17.3 (the new minimal Screen 4, lazy and without the Stop bar; the run controls go to Screen 5)
 // The Studio shell. Screen 3 is the locked, non-scrolling Halloween studio: the lava oval bar on top (Project icon
 // and the Start/Stop toggle), the Sandbox stage on the left, one right-hand panel, and the round icon toolbar on the
 // far right edge, with the ground layer and the sitting skeleton drawn on top (they never take a click).
@@ -41,7 +42,6 @@ import { useJournalModel, useJournalState, type ExportActions, type JournalActio
 import { requestViewer } from '../edit/previewHandle';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SandboxPlaceholder } from './SandboxPlaceholder';
-import { SkeletonCrewScreen } from './SkeletonCrewScreen';
 import type { CrewRunLive } from './CrewRunPanel';
 import { StudioToolbar } from './StudioToolbar';
 import { GroundLayer } from './screen3/GroundLayer';
@@ -96,7 +96,7 @@ const PANEL_TITLES: Record<PanelId, string> = {
 /** Screen 3 locks the page to the screen size: nothing scrolls except pop-ups (and the previewed app inside its own frame). */
 export const LOCK_CLASS = 's3-locked';
 
-function useScreenLock(): void {
+export function useScreenLock(): void {
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     const nodes = [document.documentElement, document.body];
@@ -160,10 +160,11 @@ export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError,
 function StudioRoot({ harness, children }: { harness?: HarnessActions; children: ReactNode }) {
   const view = useShellView();
   const studio = view.screen === 'studio';
-  const heavy = view.screen === 'skeleton' || view.screen === 'domain';
+  // F17.3: Screen 4 has no Stop bar (each lit window has its own Stop); Screen 5 keeps it until F17.11.
+  const withBar = view.screen === 'domain';
   return (
-    <div className={studio ? 'studio-root s3-root' : 'studio-root'}>
-      {harness && heavy && <HarnessBar harness={harness} />}
+    <div className={studio ? 'studio-root s3-root' : view.screen === 'skeleton' ? 'studio-root s4-host' : 'studio-root'}>
+      {harness && withBar && <HarnessBar harness={harness} />}
       {children}
     </div>
   );
@@ -195,14 +196,13 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
   if (view.screen === 'loading') return <TransitionLoading key={`${view.to.screen}:${view.to.screen === 'domain' ? view.to.area : ''}`} view={view} />;
 
   if (view.screen === 'skeleton') {
+    // Minimal Screen 4. The first-live-request notice is the only overlay it may show, and only while a request is held (R3.5).
     return (
-      <main className="shell">
+      <>
         {fade}
-        <div className="shell-left">
-          {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
-        </div>
-        <SkeletonCrewScreen onOpenArea={shellActions.openDomain} onBack={shellActions.backToStudio} live={harness && scan ? { harness, scan, onOpened: shellActions.backToStudio, crew, notice } : undefined} />
-      </main>
+        <LazyPart name="Skeleton Crew" load={() => import('./screen4/Screen4')} props={{}} />
+        {notice && <div className="s4-notice">{notice}</div>}
+      </>
     );
   }
 
@@ -213,7 +213,7 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
         <div className="shell-left">
           {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
         </div>
-        <DomainScreen area={view.area} onBackToSkeleton={shellActions.backToSkeleton} onBackToStudio={shellActions.backToStudio} live={harness ? { harness, onOpened: shellActions.backToStudio, onLearnMore: journal?.actions.openLesson, scan } : undefined} />
+        <DomainScreen area={view.area} onBackToSkeleton={shellActions.backToSkeleton} onBackToStudio={shellActions.backToStudio} live={harness ? { controls: scan ? { harness, scan, crew, notice } : undefined, harness, onOpened: shellActions.backToStudio, onLearnMore: journal?.actions.openLesson, scan } : undefined} />
       </main>
     );
   }

@@ -1,4 +1,5 @@
 // @node: F1.7
+// @node: F17.3 (enterFrom: Loading A's warrior walks in from the left edge; Screen 2 keeps the right)
 // Phase 4 Screen 2: the 3D Skeleton Warrior on the street. Loaded on demand (dynamic import),
 // drawn with the app's one shared WebGL renderer on one viewport-sized canvas.
 // Clips: Walking_A, Jump_Start, Jump_Idle (Rig_Medium_MovementBasic.glb) and Idle_A, Idle_B,
@@ -70,6 +71,13 @@ export interface WarriorAssets {
   model: string;
   general: string;
   movement: string;
+  /** Which screen edge he walks in from. Default 'right' (Screen 2). */
+  enterFrom?: 'left' | 'right';
+}
+
+/** Where he starts (stage px) and which way he faces while walking in. Pure. */
+export function entryOf(enterFrom: 'left' | 'right', sw: number, unit: number): { stageX: number; yaw: number; step: 1 | -1 } {
+  return enterFrom === 'left' ? { stageX: -unit * 0.4, yaw: Math.PI / 2, step: 1 } : { stageX: sw + unit * 0.4, yaw: -Math.PI / 2, step: -1 };
 }
 
 export interface WarriorInfo {
@@ -292,7 +300,8 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
   let wantLeap = false;
   let current: AnimationAction | null = null;
   let clock = 0;
-  let yaw = -Math.PI / 2;
+  const enterFrom = assets.enterFrom ?? 'right';
+  let yaw = enterFrom === 'left' ? Math.PI / 2 : -Math.PI / 2;
   let yawTarget = yaw;
   const yawVel = { v: 0 };
   let headOff = 0;
@@ -458,7 +467,7 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
     const first = !layout;
     if (layout && layout.sw > 0) stageX *= l.sw / layout.sw;
     layout = l;
-    if (first) stageX = l.sw + l.unit * 0.4;
+    if (first) stageX = entryOf(enterFrom, l.sw, l.unit).stageX;
     renderer.setSize(l.vw, l.vh, false);
     canvas.style.width = `${l.vw}px`;
     canvas.style.height = `${l.vh}px`;
@@ -488,9 +497,10 @@ export async function createWarrior(host: HTMLElement, assets: WarriorAssets): P
 
     if (phase === 'enter') {
       play('Walking_A');
-      yawTarget = -Math.PI / 2;
-      stageX -= walkSpeed * layout.unit * dt;
-      if (stageX <= mid) {
+      const entry = entryOf(enterFrom, layout.sw, layout.unit);
+      yawTarget = entry.yaw;
+      stageX += entry.step * walkSpeed * layout.unit * dt;
+      if (entry.step < 0 ? stageX <= mid : stageX >= mid) {
         stageX = mid;
         if (wantLeap && mood === 'loading') phase = 'turn';
         else if (mood === 'failed') startFail();

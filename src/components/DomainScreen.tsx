@@ -2,6 +2,7 @@
 // @node: F6.11 (live Screen 5 when `live` is given; otherwise the 2A empty page)
 // @node: F9.10 (Learn more passed to the finding detail)
 // @node: F10.5 (the scan also starts when Screen 5 opens, so a restore straight to Screen 5 has findings)
+// @node: F17.3 (the run controls that left Screen 4 are shown here, under the area's own content)
 // Screen 5 (Domain Debugging): one area. No toolbar here.
 import { useEffect, useState } from 'react';
 import { areaCounts, findingsForArea, mergedFindings } from '../engine/scanView';
@@ -17,6 +18,8 @@ import { FindingDetail } from './FindingDetail';
 import { FindingsTable } from './FindingsTable';
 import { ProposalCard } from './ProposalCard';
 import { RequestTrace } from './RequestTrace';
+import { CrewControls, type LiveCrewControls } from './CrewControls';
+import { shellActions } from '../hooks/useShell';
 
 export interface LiveDomain {
   harness: HarnessActions;
@@ -25,6 +28,8 @@ export interface LiveDomain {
   onLearnMore?(lessonId: string): void;
   /** 2G: when given, Screen 5 starts the scan like Screen 4 does. */
   scan?: ScanActions;
+  /** F17.3: the run controls that left Screen 4 (scan line, area map, worker slots, notice, Run panel, What was checked). */
+  controls?: LiveCrewControls;
 }
 
 export interface DomainScreenProps {
@@ -54,7 +59,7 @@ function LiveScreen5({ area, live }: { area: AreaId; live: LiveDomain }) {
     <>
       <CommandBar onSubmit={live.harness.submitText} replies={state.work.chat} onOpened={live.onOpened} />
       <p>{state.scan.status === 'done' ? `High ${counts.high}, Medium ${counts.medium}, Low ${counts.low}.` : 'No scan result yet.'}</p>
-      {result && isScanStale(state) && <p className="partial">Out of date: labels changed. Open Skeleton Crew and press Scan again.</p>}
+      {result && isScanStale(state) && <p className="partial">Out of date: labels changed. Press Scan again below.</p>}
       {result?.partial && <p className="partial">Partial result: {result.partialReasons.join(' ')}</p>}
       <FindingsTable area={area} findings={findings} selectedId={selected} onDetails={setSelected} />
       {selectedFinding && <FindingDetail finding={selectedFinding} onLearnMore={live.onLearnMore} />}
@@ -64,6 +69,12 @@ function LiveScreen5({ area, live }: { area: AreaId; live: LiveDomain }) {
       )}
       <ChangesMade entries={state.work.applied.filter((e) => e.area === area)} />
       {area === 'api_data' && state.understanding.result && <RequestTrace edges={state.understanding.result.edges} />}
+      {live.controls && (
+        <section className="crew-controls" aria-label="Crew run">
+          <h2>Crew run</h2>
+          <CrewControls live={live.controls} onOpenArea={shellActions.openDomain} />
+        </section>
+      )}
     </>
   );
 }

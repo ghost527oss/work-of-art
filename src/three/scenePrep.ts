@@ -1,5 +1,6 @@
 // @node: F1.7
 // @node: F17.2 (Screen 4's pictures are prepared by Loading A; Screen 5 adds its parts in F17.11 and F17.12)
+// @node: F17.3 (`task` parts: real work that is not a download, such as loading a screen's code chunk)
 // Phase 4: staged preparation of the next screens' heavy parts (3D models, textures, images),
 // so a later screen opens without a long freeze and a 4 GB laptop never holds every screen's
 // parts at once.
@@ -18,7 +19,7 @@
 import { SCREEN4_ASSETS } from '../config/screen4Limits';
 
 export type PrepScreen = 3 | 4 | 5;
-export type PrepKind = 'model' | 'image';
+export type PrepKind = 'model' | 'image' | 'task';
 
 export interface PrepPart {
   id: string;
@@ -27,6 +28,8 @@ export interface PrepPart {
   url: string;
   /** Plain words for the progress list, e.g. "Spider model". */
   label: string;
+  /** `task` parts only: the work itself. It keeps its own result; nothing is cached here. Must honour `signal`. */
+  run?(signal: AbortSignal): Promise<void>;
 }
 
 export type PartStatus = 'pending' | 'active' | 'done' | 'skipped';
@@ -62,6 +65,8 @@ export const PREP_PARTS: readonly PrepPart[] = [
   // Later tasks add the Screen 4 code, window data, preview card, portal, skeletons, spider and shaders.
   { id: 's4-bg', screen: 4, kind: 'image', url: `${BASE}${SCREEN4_ASSETS.background}`, label: 'Screen 4 background' },
   { id: 's4-window', screen: 4, kind: 'image', url: `${BASE}${SCREEN4_ASSETS.windowFrame}`, label: 'Window frame picture' },
+  // @node: F17.3 The Screen 4 code chunk, so the screen shows at once after the fade.
+  { id: 's4-code', screen: 4, kind: 'task', url: 'task:s4-code', label: 'Screen 4 code', run: async () => { await import('../components/screen4/Screen4'); } },
 ];
 
 /** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */
@@ -157,7 +162,7 @@ export async function prepareScreen(
   emit();
   for (const part of parts) {
     if (opts.signal?.aborted) break;
-    if (decoded.has(part.url)) {
+    if (part.kind !== 'task' && decoded.has(part.url)) {
       status.set(part.id, { id: part.id, label: part.label, status: 'done' });
       emit();
       continue;
@@ -165,8 +170,14 @@ export async function prepareScreen(
     status.set(part.id, { id: part.id, label: part.label, status: 'active' });
     emit();
     try {
-      const d = await withTimeout(async (signal) => decodePart(part, await fetchBytes(part.url, signal)), opts.timeoutMs ?? PART_TIMEOUT_MS, opts.signal);
-      decoded.set(part.url, d);
+      if (part.kind === 'task') {
+        const run = part.run;
+        if (!run) throw new Error('it has nothing to do');
+        await withTimeout((signal) => run(signal), opts.timeoutMs ?? PART_TIMEOUT_MS, opts.signal);
+      } else {
+        const d = await withTimeout(async (signal) => decodePart(part, await fetchBytes(part.url, signal)), opts.timeoutMs ?? PART_TIMEOUT_MS, opts.signal);
+        decoded.set(part.url, d);
+      }
       status.set(part.id, { id: part.id, label: part.label, status: 'done' });
     } catch (err) {
       status.set(part.id, { id: part.id, label: part.label, status: 'skipped', reason: reasonOf(err) });
@@ -180,6 +191,7 @@ export async function prepareScreen(
 export async function prefetchScreen(screen: PrepScreen, signal?: AbortSignal, list?: readonly PrepPart[]): Promise<void> {
   for (const part of partsFor(screen, list)) {
     if (signal?.aborted) return;
+    if (part.kind === 'task') continue; // nothing to download
     try {
       await withTimeout((s) => fetchBytes(part.url, s), PART_TIMEOUT_MS, signal);
     } catch {
