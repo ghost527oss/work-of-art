@@ -7,6 +7,7 @@
 // @node: F16.15 (the Edit workspace: ribbon tabs and canvas, lazy, in the Edit panel)
 // @node: F16.4 (Screen 3 redesign: lava bar, Sandbox stage, one right panel with tabs, round icon toolbar, locked page)
 // @node: F17.1 (the loading view between screens; no Stop bar on it)
+// @node: F17.2 (Loading A and B draw the loading view; the target fades in from black; Screen 4 closes its decoded pictures)
 // The Studio shell. Screen 3 is the locked, non-scrolling Halloween studio: the lava oval bar on top (Project icon
 // and the Start/Stop toggle), the Sandbox stage on the left, one right-hand panel, and the round icon toolbar on the
 // far right edge, with the ground layer and the sitting skeleton drawn on top (they never take a click).
@@ -38,7 +39,7 @@ import { PanelFrame } from './PanelFrame';
 import { JournalPanel } from './JournalPanel';
 import { useJournalModel, useJournalState, type ExportActions, type JournalActions } from '../hooks/useJournal';
 import { requestViewer } from '../edit/previewHandle';
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SandboxPlaceholder } from './SandboxPlaceholder';
 import { SkeletonCrewScreen } from './SkeletonCrewScreen';
 import type { CrewRunLive } from './CrewRunPanel';
@@ -55,6 +56,7 @@ import { closePopup, openPopup, setSplit } from '../store/screen3Ui';
 import { SplitDivider } from './screen3/SplitDivider';
 import { LazyPart } from './screen3/LazyPart';
 import { releasePictures } from '../three/scenePrep';
+import { TransitionLoading } from './loading/TransitionLoading';
 
 export interface StudioLayoutProps {
   onLoadFolders(folders: string[]): void;
@@ -183,13 +185,19 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
   const aiHidden = layout.openPanel !== 'ai' || layout.collapsed;
   useEffect(() => { if (aiHidden) assistant.discardHeld?.(); }, [aiHidden, assistant]);
 
+  const reveal = useRevealAfterLoading(view.screen);
+  // Screen 4 shows its pictures from the HTTP cache: close the copies Loading A decoded (R2.6).
+  useEffect(() => { if (view.screen === 'skeleton') releasePictures(4); }, [view.screen]);
+  const fade = reveal ? <div className="s2-reveal" aria-hidden="true" /> : null;
+
   if (!snapshot) return null;
 
-  if (view.screen === 'loading') return <LoadingPlaceholder />;
+  if (view.screen === 'loading') return <TransitionLoading key={`${view.to.screen}:${view.to.screen === 'domain' ? view.to.area : ''}`} view={view} />;
 
   if (view.screen === 'skeleton') {
     return (
       <main className="shell">
+        {fade}
         <div className="shell-left">
           {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
         </div>
@@ -201,6 +209,7 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
   if (view.screen === 'domain') {
     return (
       <main className="shell">
+        {fade}
         <div className="shell-left">
           {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
         </div>
@@ -218,13 +227,19 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
   );
 }
 
-/** F17.1: shows the target screen on the next frame (F17.2 replaces this with Loading A and B). */
-function LoadingPlaceholder() {
+/** F17.2: true for a short moment after a loading screen hands over, so the new screen fades in from black. */
+function useRevealAfterLoading(screen: string): boolean {
+  const prev = useRef(screen);
+  const [reveal, setReveal] = useState(false);
   useEffect(() => {
-    const id = requestAnimationFrame(() => shellActions.loadingDone());
-    return () => cancelAnimationFrame(id);
-  }, []);
-  return <main className="studio-loading" aria-busy="true" />;
+    const was = prev.current;
+    prev.current = screen;
+    if (was !== 'loading' || screen === 'loading') return undefined;
+    setReveal(true);
+    const t = window.setTimeout(() => setReveal(false), 360);
+    return () => window.clearTimeout(t);
+  }, [screen]);
+  return reveal;
 }
 
 type Screen3Props = StudioLayoutProps & {

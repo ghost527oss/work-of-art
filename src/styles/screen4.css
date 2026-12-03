@@ -1,0 +1,54 @@
+/* @node: F17.2 */
+/* Loading A and B. They reuse the Screen 2 street (.s2, .s2-stage, .s2-shadow, .s2-warrior, .s2-word, the "#" button,
+   the pop-up, .s2-dark) and add only: the dark Screen 3 gradient while no loading picture is chosen, and the
+   progress bar under the word. Motion: transform only. Later tasks add Screen 4 and Screen 5 rules here. */
+
+.s2.ld--plain {
+  background: radial-gradient(ellipse at 50% 38%, #1b1b1e 0%, #0b0b0c 62%, #050506 100%);
+}
+
+/* A faint ground line where the warrior walks, so the plain stage still reads as a floor. */
+.s2.ld--plain::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 9dvh;
+  background: linear-gradient(to bottom, rgba(236, 184, 92, 0.1), rgba(236, 184, 92, 0) 2px), linear-gradient(to bottom, #111113, #070708);
+  pointer-events: none;
+}
+
+.ld-bar {
+  position: absolute;
+  top: calc(12px + clamp(1.5rem, 3.2vw, 2.3rem) * 1.45);
+  left: 50%;
+  translate: -50% 0;
+  width: min(260px, 46vw);
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ld-bar__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #c2501b, #ffd27a);
+  transition: transform 0.25s ease-out;
+}
+
+.s2-pop .ld-line {
+  margin: 0.4rem 0 0.8rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-bar__fill {
+    transition: none;
+  }
+}

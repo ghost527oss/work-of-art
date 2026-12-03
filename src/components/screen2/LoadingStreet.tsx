@@ -1,4 +1,5 @@
 // @node: F1.7
+// @node: F17.2 (the loop now lives in useStreetStage and the finish rule in streetTimeline; behaviour unchanged)
 // Phase 4 Screen 2: the loading street. Layers, bottom to top:
 //   1. bg-street.webp, cover-sized and bottom-anchored, slid by the follow-camera
 //   2. the skeleton's soft ground shadow (CSS, cast away from the painted street lamp)
@@ -19,21 +20,11 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LoadingScene, type LoadingSceneProps } from '../LoadingScene';
 import { useStudioStore } from '../../store/useStudioStore';
 import { prepareScreen, type PrepView } from '../../three/scenePrep';
-import { smoothDamp } from '../screen1/sceneLayout';
-import { STREET_H, STREET_W, cameraFor, computeStreet, shadowFor, type StreetLayout } from './streetLayout';
-import type { WarriorHandle, WarriorInfo } from './warriorScene';
+import { STREET_H, STREET_W } from './streetLayout';
+import { MIN_STAND_MS } from './streetTimeline';
+import { useStreetStage, type StreetStageLive } from './useStreetStage';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
-/** Black fade before Screen 3, ms (matches .s2-dark's transition). */
-const DARK_MS = 420;
-/** After all work is done, wait at most this long for the warrior to finish loading. */
-const WAIT_FOR_WARRIOR_MS = 3000;
-/** He stands on the street at least this long before the leap (or the fade, without motion). */
-const MIN_STAND_MS = 5000;
-/** After the leap is allowed, go dark after this long whatever happens (stuck leap). */
-const FINISH_SAFETY_MS = 9000;
-/** After all work is done, go dark after this long whatever happens (he never arrived). */
-const STUCK_MS = 20000;
 
 const EMPTY_PREP: PrepView = { status: 'pending', done: 0, total: 0, skipped: 0, parts: [] };
 
@@ -71,8 +62,9 @@ export function LoadingStreet({ finished, onDark, ...loading }: LoadingStreetPro
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   // Latest values for the animation loop (it lives outside React's render cycle).
-  const live = useRef({ finished, failed, scenesDone: false, onDark });
-  live.current = { finished, failed, scenesDone: scenes.status === 'done', onDark };
+  const scenesDone = scenes.status === 'done';
+  const live = useRef<StreetStageLive>({ isDone: () => false, isFailed: () => false, onDark });
+  live.current = { isDone: () => finished && scenesDone, isFailed: () => failed, onDark };
 
   // Prepare the next screen's parts while the repository loads.
   useEffect(() => {
@@ -92,210 +84,7 @@ export function LoadingStreet({ finished, onDark, ...loading }: LoadingStreetPro
     return () => cancelAnimationFrame(id);
   }, [failed]);
 
-  useEffect(() => {
-    const root = rootRef.current;
-    const stage = stageRef.current;
-    const bg = bgRef.current;
-    const shadow = shadowRef.current;
-    const host = hostRef.current;
-    if (!root || !stage || !bg || !shadow || !host) return;
-
-    const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let reduced = reduceQuery.matches;
-    let layout: StreetLayout = computeStreet(root.clientWidth, root.clientHeight);
-    let warrior: WarriorHandle | null = null;
-    let warriorState: 'loading' | 'ready' | 'none' = 'loading';
-    let info: WarriorInfo | null = null;
-    let cam = layout.camMax; // start at the right end of the street, where he walks in
-    const camVel = { v: 0 };
-    let raf = 0;
-    let poll = 0;
-    let last = 0;
-    let readyAt = 0;
-    const shownAt = performance.now();
-    let standSince = 0; // when he reached the middle of the street (0 = not yet)
-    let leapAt = 0; // when the leap was allowed (0 = not yet)
-    let dark = false;
-    let darkTimer = 0;
-    let disposed = false;
-
-    function applyLayout() {
-      if (!root || !stage || !bg) return;
-      layout = computeStreet(root.clientWidth, root.clientHeight);
-      bg.style.width = `${layout.sw}px`;
-      bg.style.height = `${layout.sh}px`;
-      cam = Math.min(cam, layout.camMax);
-      warrior?.setLayout(layout);
-      if (shadow) {
-        shadow.style.width = `${layout.unit * 0.56}px`;
-        shadow.style.height = `${layout.unit * 0.12}px`;
-      }
-      placeStage();
-      if (reduced) drawStill();
-    }
-
-    function placeStage() {
-      if (stage) stage.style.transform = `translate3d(${-cam}px, ${layout.sy}px, 0)`;
-    }
-
-    function placeShadow(i: WarriorInfo | null) {
-      if (!shadow) return;
-      if (!i) {
-        shadow.style.opacity = '0';
-        return;
-      }
-      const sh = shadowFor(layout, i.stageX, i.lift);
-      const w = layout.unit * 0.56;
-      const h = layout.unit * 0.12;
-      const x = i.stageX - cam + sh.offset - w / 2;
-      const y = layout.footY - h * 0.35;
-      shadow.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${sh.stretch}, 1)`;
-      shadow.style.opacity = sh.opacity.toFixed(3);
-    }
-
-    function goDark() {
-      if (dark || !root) return;
-      dark = true;
-      root.classList.add('s2--dark');
-      darkTimer = window.setTimeout(() => live.current.onDark(), DARK_MS);
-    }
-
-    /** Everything done: the repository is loaded and the next screen's parts are ready. */
-    function allDone(): boolean {
-      return live.current.finished && live.current.scenesDone && !live.current.failed;
-    }
-
-    /** True once he has stood still long enough (without motion or 3D, counted from the start). */
-    function stoodLongEnough(now: number): boolean {
-      const since = reduced || warriorState === 'none' || (!warrior && warriorState === 'loading') ? shownAt : standSince;
-      return since > 0 && now - since >= MIN_STAND_MS;
-    }
-
-    function checkFinish(now: number) {
-      if (!allDone()) {
-        readyAt = 0;
-        return;
-      }
-      if (!readyAt) readyAt = now;
-      const waited = now - readyAt;
-      if (reduced || warriorState === 'none') {
-        if (stoodLongEnough(now)) goDark();
-      } else if (!warrior && waited > WAIT_FOR_WARRIOR_MS) {
-        if (stoodLongEnough(now)) goDark();
-      } else if (info?.leapDone) goDark();
-      else if (leapAt && now - leapAt > FINISH_SAFETY_MS) goDark();
-      else if (waited > STUCK_MS) goDark();
-    }
-
-    function tick(ts: number) {
-      raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.05, last ? (ts - last) / 1000 : 0.016);
-      last = ts;
-      let target: number;
-      if (warrior && info) target = cameraFor(layout, info.stageX, info.arrived && !info.leaping ? info.look * layout.vw * 0.08 : 0);
-      else if (warriorState === 'none') target = cameraFor(layout, layout.sw / 2);
-      else target = layout.camMax;
-      cam = smoothDamp(cam, target, camVel, 0.45, dt);
-      placeStage();
-      if (warrior) {
-        warrior.setMood(live.current.failed ? 'failed' : 'loading');
-        if (!standSince && info?.arrived) standSince = ts;
-        if (allDone() && stoodLongEnough(ts)) {
-          if (!leapAt) leapAt = ts;
-          warrior.leap();
-        }
-        info = warrior.frame(dt, cam);
-        placeShadow(info);
-      }
-      checkFinish(ts);
-    }
-
-    function drawStill() {
-      cam = cameraFor(layout, layout.sw / 2);
-      placeStage();
-      if (warrior) {
-        warrior.setMood(live.current.failed ? 'failed' : 'loading');
-        info = warrior.still(cam);
-        placeShadow(info);
-      }
-    }
-
-    function start() {
-      cancelAnimationFrame(raf);
-      window.clearInterval(poll);
-      last = 0;
-      if (reduced) {
-        drawStill();
-        // Nothing moves: only watch for failure (pose) and the end of the work, 4 times a second.
-        let wasFailed = live.current.failed;
-        poll = window.setInterval(() => {
-          if (live.current.failed !== wasFailed) {
-            wasFailed = live.current.failed;
-            drawStill();
-          }
-          checkFinish(performance.now());
-        }, 250);
-      } else {
-        raf = requestAnimationFrame(tick);
-      }
-    }
-
-    const onVisibility = () => {
-      if (document.hidden) {
-        cancelAnimationFrame(raf);
-        window.clearInterval(poll);
-      } else start();
-    };
-    const onReduceChange = () => {
-      reduced = reduceQuery.matches;
-      start();
-    };
-    const ro = new ResizeObserver(() => applyLayout());
-    ro.observe(root);
-    document.addEventListener('visibilitychange', onVisibility);
-    reduceQuery.addEventListener('change', onReduceChange);
-    applyLayout();
-    start();
-
-    import('./warriorScene')
-      .then(async (m) => {
-        if (disposed) return;
-        if (!m.hasWebGL()) {
-          warriorState = 'none';
-          return;
-        }
-        const handle = await m.createWarrior(host, {
-          model: `${ASSETS}screen2/Skeleton_Warrior.glb`,
-          general: `${ASSETS}screen1/Rig_Medium_General.glb`,
-          movement: `${ASSETS}screen2/Rig_Medium_MovementBasic.glb`,
-        });
-        if (disposed) {
-          handle.dispose();
-          return;
-        }
-        warrior = handle;
-        handle.setLayout(layout);
-        handle.canvas.dataset.ready = 'true';
-        warriorState = 'ready';
-        if (reduced) drawStill();
-      })
-      .catch((err: unknown) => {
-        warriorState = 'none';
-        console.warn('[screen2] Skeleton Warrior could not load; the loading screen works without him.', err);
-      });
-
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(raf);
-      window.clearInterval(poll);
-      window.clearTimeout(darkTimer);
-      ro.disconnect();
-      document.removeEventListener('visibilitychange', onVisibility);
-      reduceQuery.removeEventListener('change', onReduceChange);
-      warrior?.dispose();
-      warrior = null;
-    };
-  }, []);
+  useStreetStage({ root: rootRef, stage: stageRef, shadow: shadowRef, host: hostRef, bg: bgRef }, live, { minStandMs: MIN_STAND_MS });
 
   const hashLabel = problems > 0 ? `Open loading progress: ${problems} ${problems === 1 ? 'problem' : 'problems'}` : 'Open loading progress';
 
