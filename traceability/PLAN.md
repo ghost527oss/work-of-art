@@ -1475,7 +1475,7 @@ Known limits (Unverified or not done): text buttons *inside* panel content (AI C
 - verify: `npx vitest run tests/shapeModel.test.ts tests/editDock.test.tsx tests/screen3Polish.test.tsx && npm run typecheck`
 
 ## F17 — Screen 4 Skeleton Crew, loading screens A and B, Screen 5 link (Phase 4)
-plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 built (PR #20). F17.10 and F17.11 built (PR #21). F17.12 approved for modification** ("Go W12", 2026-12-03; branch `feat/phase4-screen5-fight`, stacked on PR #21). Earlier: ("Go W10 to W11", 2026-12-03, option (a) for Q8). Earlier: ("Go W6 to W9", 2026-12-03; branch `feat/phase4-screen4-3d`, stacked on PR #19). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
+plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 built (PR #20). F17.10 and F17.11 built (PR #21). F17.12 built (PR #22). F17.13 to the F17 gate approved for modification** ("Go W13 to end", 2026-12-03; branch `feat/phase4-screen4-victory`, stacked on PR #22). Earlier: ("Go W12", 2026-12-03; branch `feat/phase4-screen5-fight`, stacked on PR #21). Earlier: ("Go W10 to W11", 2026-12-03, option (a) for Q8). Earlier: ("Go W6 to W9", 2026-12-03; branch `feat/phase4-screen4-3d`, stacked on PR #19). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
 Contract: A full-screen dark Screen 4 on the user's spider-web picture.
 - Screen 4 is minimal: the Return ring, a static preview card, the portal, the skeletons, the windows, and the spiders. Every run control lives on Screen 5.
 - Four 3D skeletons come out of a violet 3D portal at the bottom-left, under a timed bloom.
@@ -1593,10 +1593,12 @@ Shared invariants:
 - verify: `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.tsx && npm run typecheck && npm run build`
 
 ### F17.13 — Victory on Screen 4
-- Outputs: for one window, the skeletons step out onto the sill, stand with natural poses, and jump down; that sill's spiders play `die`, their flames go out, and they are removed; the window shows Complete and "N left"
-- Files: `src/three/{skeletonDirector,crewScene}.ts`, `src/components/screen4/{Screen4,WindowBlock}.tsx`, `src/store/crewAssign.ts`
+- Outputs: for one window, the skeletons step out onto the sill, stand with natural poses, and jump down; that sill's spiders play `die`, their flames go out, and they are removed; the window shows Complete and "N left"; the Screen 5 -> Loading A -> Screen 4 `victory` signal (`backToSkeleton(view, [area])`, `consumeVictory`)
+- Invariants: the victory plays once per Complete or arrival, never on a refresh (the session record saves `{ screen: 'skeleton' }` only); each skeleton is sent back exactly once, and only if it is still on that window; without 3D or with reduced motion they are sent back at once; other sills' spiders never move; the draw-call and triangle budgets hold during a victory
+- As built: controller `src/components/screen4/victory4.ts`; each skeleton lands on its own bottom slot; `crewAssign.ts` unchanged
+- Files: `src/three/{skeletonDirector,crewScene}.ts`, `src/components/screen4/{Screen4,WindowBlock,victory4,crewSceneEffect}.ts(x)`, `src/store/shellView.ts`, `src/hooks/useShell.ts`, `src/components/screen5/Screen5.tsx`, `src/config/screen4Limits.ts`, `src/styles/screen4.css`
 - Depends on: F17.9, F17.10, F17.12
-- verify: `npx vitest run tests/victory4.test.ts tests/emergeTimeline.test.ts && npm run typecheck`
+- verify: `npx vitest run tests/victory4.test.tsx tests/skeletonDirector.test.ts tests/shellView.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 
 ### F17.14 — Narrow screens, reduced motion, accessibility, budgets
 - Files: `src/styles/screen4.css`, `src/components/screen4/*`, `src/components/screen5/Screen5.tsx`, `src/config/screen4Limits.ts`

@@ -8,6 +8,7 @@ import {
   INITIAL_VIEW,
   backToSkeleton,
   backToStudio,
+  consumeVictory,
   loadingBack,
   loadingDone,
   openDomain,
@@ -27,7 +28,9 @@ export function useShellView(): ShellView {
 export const shellActions = {
   openSkeleton: (): void => shellStore.update((v) => viaLoading(v, openSkeleton(v))),
   openDomain: (area: AreaId): void => shellStore.update((v) => viaLoading(v, openDomain(v, area))),
-  backToSkeleton: (): void => shellStore.update((v) => viaLoading(v, backToSkeleton(v))),
+  /** @node: F17.13 `victory`: the windows won on Screen 5 (Screen 4 plays them once, then calls consumeVictory). */
+  backToSkeleton: (victory?: readonly AreaId[]): void => shellStore.update((v) => viaLoading(v, backToSkeleton(v, victory))),
+  consumeVictory: (): void => shellStore.update(consumeVictory),
   backToStudio: (): void => shellStore.update(backToStudio),
   /** The loading screen faded to black: show its target screen. */
   loadingDone: (): void => shellStore.update(loadingDone),

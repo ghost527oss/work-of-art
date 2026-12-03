@@ -39,7 +39,8 @@ const live = new Map<string, number>();
 export function startCrewSceneEffect<O = CrewSceneOptions, H extends { dispose(): void } = CrewSceneHandle>(host: HTMLElement, setMode: (m: 'tray' | '3d') => void, deps: CrewSceneDeps<O, H>, slot = 'screen4'): () => void {
   live.set(slot, (live.get(slot) ?? 0) + 1);
   let handle: H | null = null;
-  const setHandle = (h: H | null) => { handle = h; deps.onHandle?.(h); };
+  // Only a real change is reported: a run that never had a scene (StrictMode's first mount) says nothing.
+  const setHandle = (h: H | null) => { if (h === handle) return; handle = h; deps.onHandle?.(h); };
   let gone = false;
   // Once this run took the kit, the slot may already hold the NEXT visit's kit (Loading B to another area), which a
   // late release must not free.

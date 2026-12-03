@@ -232,8 +232,13 @@ Rules for every task:
 
 ## W13 (F17.13) Victory on Screen 4
 - **Scope:** `skeletonDirector.ts` (`jumpDown` from the sill), `crewScene.ts`, `Screen4.tsx`, `WindowBlock.tsx`, `crewAssign.ts`.
-- **Tests:** `tests/victory4.test.ts`.
-- **Verify:** `npx vitest run tests/victory4.test.ts tests/emergeTimeline.test.ts && npm run typecheck`
+- **Tests:** `tests/victory4.test.tsx`, `tests/skeletonDirector.test.ts`, `tests/shellView.test.ts`.
+- **As built (design 13.2):**
+  - the victory controller is `src/components/screen4/victory4.ts`; `crewAssign.ts` is unchanged (the controller sends each skeleton back through `crewAssignActions.sendBack`);
+  - both ends of the `victory` signal are in `shellView.ts` / `useShell.ts` (`backToSkeleton(view, [area])`, `consumeVictory`, `victoryOf`); Screen 5's victory flow leaves with `backToSkeleton([area])`;
+  - `SCREEN4_3D.victory` holds the timings; the scene keeps eight spider slots per window and exposes `info().sillSpiders`;
+  - `crewSceneEffect.ts` reports only real handle changes.
+- **Verify:** `npx vitest run tests/victory4.test.tsx tests/skeletonDirector.test.ts tests/shellView.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 - **Screenshots:** a skeleton on the sill, the jump down, and the sill cleared.
 
 ## W14 (F17.14) Narrow screens, reduced motion, accessibility, budgets

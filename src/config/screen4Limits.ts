@@ -112,5 +112,10 @@ export const SCREEN4_3D = {
   emerge: { gapMs: 800, doorS: 0.45, stepS: 0.35, stairsS: 0.9, jumpArcPx: 46 },
   skeleton: { heightPx: 116, walkPxPerS: 140, climbS: 0.8, dropS: 0.7 },
   look: { yaw: 0.6, up: 0.45, easeS: 0.6, gapMinS: 2.5, gapMaxS: 4, chestShare: 0.35 },
+  /**
+   * @node: F17.13 The Screen 4 victory for one window (design 13.2): step out toward the sill's front edge (a share of the
+   * frame width, toward the camera, and a little down onto the lip), stand looking down, then jump down 0.25 s apart.
+   */
+  victory: { stepOutS: 0.4, stepOutShare: 0.15, stepDownShare: 0.035, standS: 0.6, headPitch: -0.35, gapS: 0.25, leapS: 1.0, leapArcPx: 26 },
   spider: { tinyPx: 44, watcherPx: 132, flamesPerSpider: 3, crawlMinPxS: 18, crawlMaxPxS: 30, tilt: 0.95 },
 } as const;

@@ -148,3 +148,54 @@ describe('module hygiene', () => {
     expect(hook).not.toMatch(/localStorage|sessionStorage|fetch\(/);
   });
 });
+
+// @node: F17.13 The Screen 5 -> Loading A -> Screen 4 victory signal: both ends.
+describe('the victory signal (view.victory)', () => {
+  it('backToSkeleton(view, [area]) carries the won windows (in window order, known areas only, no duplicates)', async () => {
+    const { backToSkeleton: back, victoryOf } = await import('../src/store/shellView');
+    expect(back(domain('frontend'), ['frontend'])).toEqual({ screen: 'skeleton', victory: ['frontend'] });
+    expect(back(domain('frontend'), ['security', 'frontend', 'frontend', 'nope' as AreaId])).toEqual({ screen: 'skeleton', victory: ['frontend', 'security'] });
+    // Without a victory (or an empty one) the plain view, as before.
+    expect(back(domain('frontend'))).toEqual({ screen: 'skeleton' });
+    expect(back(domain('frontend'), [])).toEqual({ screen: 'skeleton' });
+    expect('victory' in (back(domain('frontend'), []) as object)).toBe(false);
+    // Only from a domain screen.
+    expect(back(studio, ['frontend'])).toBe(studio);
+    expect(victoryOf(back(domain('backend'), ['backend']))).toEqual(['backend']);
+  });
+  it('it rides through Loading A and arrives on Screen 4', async () => {
+    const { backToSkeleton: back, loadingDone, viaLoading, victoryOf } = await import('../src/store/shellView');
+    const from = domain('frontend');
+    const loading = viaLoading(from, back(from, ['frontend']));
+    expect(loading).toMatchObject({ screen: 'loading', to: { screen: 'skeleton', victory: ['frontend'] } });
+    expect(victoryOf(loading)).toEqual([]); // nothing plays on the loading screen
+    expect(victoryOf(loadingDone(loading))).toEqual(['frontend']);
+  });
+  it('consumeVictory drops it once (the same object when there is none), so nothing replays it', async () => {
+    const { consumeVictory, victoryOf } = await import('../src/store/shellView');
+    const won: ShellView = { screen: 'skeleton', victory: ['api_data'] };
+    const after = consumeVictory(won);
+    expect(after).toEqual({ screen: 'skeleton' });
+    expect(victoryOf(after)).toEqual([]);
+    expect(consumeVictory(after)).toBe(after);
+    expect(consumeVictory(studio)).toBe(studio);
+    expect(consumeVictory(domain('backend'))).toEqual(domain('backend'));
+  });
+  it('the session record never saves it: a refresh shows Screen 4 without a victory', async () => {
+    const { savedScreenOf } = await import('../src/store/shellView');
+    const src = readFileSync(fileURLToPath(new URL('../src/store/sessionRecord.ts', import.meta.url)), 'utf8');
+    expect(src).toContain("screen: shown.screen === 'domain' ? { screen: 'domain', area: shown.area } : { screen: shown.screen },");
+    expect(savedScreenOf({ screen: 'loading', to: { screen: 'skeleton', victory: ['frontend'] }, from: { screen: 'domain', area: 'frontend' } })).toEqual({ screen: 'skeleton', victory: ['frontend'] });
+  });
+  it('the store actions: backToSkeleton([area]) through Loading A, then consumeVictory', async () => {
+    const { shellActions, shellStore } = await import('../src/hooks/useShell');
+    shellStore.setState(domain('security'));
+    shellActions.backToSkeleton(['security']);
+    expect(shellStore.getState()).toMatchObject({ screen: 'loading', to: { screen: 'skeleton', victory: ['security'] } });
+    shellActions.loadingDone();
+    expect(shellStore.getState()).toEqual({ screen: 'skeleton', victory: ['security'] });
+    shellActions.consumeVictory();
+    expect(shellStore.getState()).toEqual({ screen: 'skeleton' });
+    shellActions.reset();
+  });
+});

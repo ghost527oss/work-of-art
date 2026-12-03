@@ -25,7 +25,7 @@ function world(o: { kit?: Partial<CrewKit> | null; throws?: boolean } = {}) {
       if (o.throws) throw new Error('no WebGL here');
       const s = { disposed: 0, onLost: opts.onLost };
       scenes.push(s);
-      return { canvas: {} as HTMLCanvasElement, info: () => ({ calls: 0, triangles: 0, geometries: 0, textures: 0, bloomOn: false, landed: 0 }), dispose: () => { s.disposed++; } };
+      return { canvas: {} as HTMLCanvasElement, info: () => ({ calls: 0, triangles: 0, geometries: 0, textures: 0, bloomOn: false, landed: 0, victories: 0, sillSpiders: { frontend: 0, backend: 0, api_data: 0, security: 0 } }), victory: () => undefined, dispose: () => { s.disposed++; } };
     },
   };
   const modes: string[] = [];

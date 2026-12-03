@@ -525,6 +525,22 @@ For that window only:
 
 Then `consumeVictory()` clears the flag when the victory came from Screen 5.
 
+As built in W13:
+- **Signal:** `backToSkeleton(view, [area])` puts `victory` on the Screen 4 view; it rides through Loading A inside `to`. Screen 4 reads it once on mount (`victoryOf`), starts each window's victory, and calls `consumeVictory()` at once. The session record saves only `{ screen: 'skeleton' }`, so a refresh never replays it. The plain Back button on Screen 5 sends no victory.
+- **Controller** (`src/components/screen4/victory4.ts`): one app-wide object, so React StrictMode's second mount cannot cut a victory short.
+  - It waits up to 2.5 s for the 3D scene, which starts a moment after Screen 4 mounts.
+  - Without 3D, with reduced motion, or if the scene never reports (6 s), every skeleton is sent back at once. A scene that ends (lost context, leaving the screen) sends back the rest.
+  - A skeleton the user moved to another window meanwhile is left alone.
+  - `crewSceneEffect` reports only real handle changes, so StrictMode's first mount never ends a victory.
+- **Moves** (`skeletonDirector.ts`, `SCREEN4_3D.victory`):
+  - Step out toward the camera by 0.15 x the frame width and down by 0.035 x onto the sill lip (`Walking_A`, 0.4 s).
+  - Stand (`Idle_B`, 0.6 s) with the head eased to a pitch of -0.35 (chest 35%).
+  - Then each jumps in id order, 0.25 s apart, onto **its own bottom slot** (`Jump_Start`, `Jump_Idle` on a 26 px arc, `Jump_Land`; 1 s straight down, up to 1.5 s sideways). Landing on their own slots means nobody lands on another skeleton or walks through one; landing under the window made them cross on the way home.
+  - It reports the landing for one frame; the screen sends it back.
+- **Spiders:** each landing kills its share of that sill's spiders (`ceil(alive / pending)`; the last landing kills the rest). They play `die` (1.33 s), their flames burn out in 0.3 s, and they shrink over 0.4 s. Each window now has its own eight spider slots, so one sill clearing never moves the spiders on the others.
+- **The window:** a complete window keeps `data-mode="complete"`, the check and "Complete, N left" after its skeletons leave (`data-lit="false"`, dimmed).
+- **Q6:** `spidersShown` hides a completed window's spiders while its scan is the one it was completed on, except while its victory runs.
+
 ### 13.3 Spiders after Complete (Q6)
 A completed window shows no spiders while `completed[area].scanRef === state.scan.result`.
 

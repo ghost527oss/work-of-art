@@ -40,7 +40,8 @@ export function windowMode(state: WindowState | undefined): 'stopped' | 'complet
 
 export function WindowBlock({ place, lit, line, onOpen, onDim, onStop, onComplete, placing = null, state = null }: WindowBlockProps) {
   const { area } = place;
-  const mode = lit ? windowMode(state) : null;
+  // @node: F17.13 A complete window keeps its check and line after its skeletons jumped down (dim, unlit).
+  const mode = lit ? windowMode(state) : windowMode(state) === 'complete' ? 'complete' : null;
   const label = areaLabel(area);
   const style = { '--cx': place.cx, '--cy': place.cy, '--w': place.w } as CSSProperties;
   return (
