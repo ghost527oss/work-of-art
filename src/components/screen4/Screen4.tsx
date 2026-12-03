@@ -22,7 +22,7 @@ import { ReturnButton } from './ReturnButton';
 import { announce, screen4Ui, setArrivedFrom, setMap } from './screen4Ui';
 import { useEscapeToStudio } from './useEscapeToStudio';
 import { assignStore, crewAssignActions, useAssign } from '../../hooks/useCrewAssign';
-import { areaCrewActions, itemWindowsIn, useAreaCrewState } from '../../hooks/useAreaCrew';
+import { areaCrewActions, itemWindowsIn, useAreaCrewState, type StopWindowResult } from '../../hooks/useAreaCrew';
 import { windowStates } from '../../store/areaCrew';
 import { litAreas, type SkeletonId } from '../../store/crewAssign';
 import { areaLabel } from '../../store/shellView';
@@ -39,6 +39,13 @@ import { windowData } from './windowData';
 import { windowLine, type WindowState } from './windowModel';
 
 const BG_URL = `${import.meta.env.BASE_URL}${SCREEN4_ASSETS.background}`;
+
+/** @node: F17.10 The spoken line after Stop on a window, true to what happened. */
+export function stopLine(label: string, result: StopWindowResult | void): string {
+  if (result === 'window') return `${label} stopped. The other windows keep working.`;
+  if (result === 'run') return `${label} stopped. The run stopped: no other window was in it.`;
+  return `${label} stopped.`;
+}
 
 function firstMap(): BgMap {
   return typeof window === 'undefined' ? screen4Ui.getState().map : bgMap(window.innerWidth, window.innerHeight);
@@ -70,9 +77,9 @@ export interface Screen4Props {
   lit?: readonly AreaId[];
   /** Extra state lines per window (waiting, stopped, complete). Default: the area crew (F17.10). Tests pass them directly. */
   states?: Partial<Record<AreaId, WindowState>>;
-  /** Per-window Stop and Complete. Default: the area crew (F17.10). */
-  onStop?(area: AreaId): void;
-  onComplete?(area: AreaId): void;
+  /** Per-window Stop and Complete. Default: the area crew (F17.10), whose answer picks the spoken line. */
+  onStop?(area: AreaId): StopWindowResult | void;
+  onComplete?(area: AreaId): StopWindowResult | void;
 }
 
 
@@ -177,7 +184,7 @@ export default function Screen4({ scan, lit: litProp, states: statesProp, onStop
             line={windowLine({ scanStatus, count: data.bugs[place.area], state: states[place.area] })}
             onOpen={(area) => onWindow(area, () => leave(() => shellActions.openDomain(area)))}
             onDim={(area) => onWindow(area, () => announce(DIM_HINT))}
-            onStop={(area) => { onStop(area); announce(`${areaLabel(area)} stopped. The other windows keep working.`); }}
+            onStop={(area) => announce(stopLine(areaLabel(area), onStop(area)))}
             onComplete={(area) => { onComplete(area); announce(`${areaLabel(area)} is complete.`); }}
             placing={assign.picked}
             state={states[place.area]}

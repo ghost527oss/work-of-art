@@ -47,7 +47,9 @@ export function App() {
   const crewBridge = useRef<CrewBridge | null>(null);
   const harness = useHarness(assistant, crewBridge);
   const crewRun = useCrewRun({ assistant });
-  const runResume = useRunResume(crewRun.actions);
+  // F17.10: Resume run works on the lit windows too, so Stop and Complete per window keep working after a resume.
+  const resumeCrew = useMemo(() => ({ start: (opts?: Parameters<typeof crewRun.actions.start>[0]) => areaCrewActions.start(opts) }), []);
+  const runResume = useRunResume(resumeCrew);
   useEffect(() => {
     // F17.10: `start crew` works on the lit Screen 4 windows (all findings when none is lit).
     crewBridge.current = { start: (opts) => areaCrewActions.start(opts), stop: crewRun.actions.stop };

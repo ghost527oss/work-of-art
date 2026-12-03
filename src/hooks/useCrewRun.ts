@@ -512,6 +512,9 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   /** Ends the run as stopped. Safe to call twice. Uses the existing stop logic (rejects a waiting proposal, cancels the AI request). */
   function finalize(): void {
     if (finalized || runId === null || interrupt === null) return;
+    // E2: Stop and Save writes the bookmark here, once any in-flight change has settled (an Autopilot keep or undo), so
+    // it lists exactly what is left.
+    if (keepOnStop) saveBookmark();
     finalized = true;
     const why = interrupt;
     releaseSubscription();
@@ -1220,12 +1223,9 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     },
 
     stop(opts = {}) {
+      // E2: the keep flag is honoured even when a stop is already on its way (the run ends at its next checkpoint).
+      if (opts.keepBookmark === true && !disposed && active() && !finalized) keepOnStop = true;
       if (disposed || !active() || interrupted()) return;
-      if (opts.keepBookmark === true) {
-        // E2: write the newest bookmark now (the run is still open), and let the stop keep it.
-        saveBookmark();
-        keepOnStop = true;
-      }
       raise('stop', 'stopYou');
       // An in-flight Autopilot change finishes its keep-or-undo decision first; the loop then ends the run.
       if (!inAuto) finalize();

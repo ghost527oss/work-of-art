@@ -23,6 +23,7 @@ import { currentItem } from '../store/crewRunState';
 import type { AreaId } from '../store/shellView';
 import { createStore, studioStore, type StudioState, type Store } from '../store/useStudioStore';
 import { assignStore, setRunAreasSource } from './useCrewAssign';
+import { layoutStore } from './useLayout';
 import type { ActionResult, StartOptions, StopOptions } from './useCrewRun';
 
 export const areaCrewStore: Store<AreaCrewState> = createStore<AreaCrewState>(INITIAL_AREA_CREW);
@@ -43,23 +44,35 @@ export interface AreaCrewDeps {
     recipeWaiting(): string | null;
   };
   harness: { stop(): void; run(name: 'reject'): void };
+  /** The Edit panel is open (the run cannot start then); `watch` re-checks when it changes. */
+  selfEditing?(): boolean;
+  watch?(fn: () => void): () => void;
   log?(message: string): void;
 }
 
+/** What Stop on one window did: stopped only that window (the run goes on), stopped the run, or no run was involved. */
+export type StopWindowResult = 'window' | 'run' | 'none';
+
 export interface AreaCrewActions {
-  /** Starts a run limited to the wanted windows (or, with none, the run as asked). */
-  start(opts?: StartOptions): Promise<ActionResult>;
-  stopWindow(area: AreaId): void;
-  completeWindow(area: AreaId): void;
+  /**
+   * Starts a run limited to the lit windows. `forArea` (Screen 5's own Start) also makes that window live again (not
+   * stopped, done, or complete). A resumed run gets the same windows. With no window lit, the run is as asked.
+   */
+  start(opts?: StartOptions, forArea?: AreaId): Promise<ActionResult>;
+  stopWindow(area: AreaId): StopWindowResult;
+  completeWindow(area: AreaId): StopWindowResult;
 }
 
 const NOT_READY: ActionResult = { ok: false, reason: 'The crew is not ready.' };
+export const AREA_CREW_REASONS = {
+  allStopped: 'Every window with a skeleton is stopped or complete. Place a skeleton on a window again, or start from its Screen 5.',
+} as const;
 
-/** The live actions (set while the app is mounted). Screen 4 and the harness bridge call these. */
+/** The live actions (set while the app is mounted). Screen 4, Screen 5 and the harness bridge call these. */
 export const areaCrewActions: AreaCrewActions = {
   start: () => Promise.resolve(NOT_READY),
-  stopWindow: () => undefined,
-  completeWindow: () => undefined,
+  stopWindow: () => 'none',
+  completeWindow: () => 'none',
 };
 
 function filesOf(s: StudioState) {
@@ -77,18 +90,28 @@ export function itemWindowsIn(s: StudioState): (id: string) => ReadonlySet<AreaI
 
 export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; detach(): void } {
   const { studio, assign, areaCrew, crew, harness } = deps;
+  const selfEditing = deps.selfEditing ?? (() => false);
   let starting = false;
+  let detached = false;
   /** The run is being stopped because its last window was stopped (automation stays on). */
   let stoppingByWindow = false;
   /** The wanted windows and scan result a start was last tried for (a refusal is not retried until one of them changes). */
-  let tried: { key: string; result: unknown } | null = null;
+  let tried: { key: string; result: unknown; editing: boolean } | null = null;
   let lastPlace = assign.getState().place;
   let syncing = false;
   let again = false;
 
   const put = (next: AreaCrewState) => { if (next !== areaCrew.getState()) areaCrew.setState(next); };
+  const runActive = () => !runOver(studio.getState().crewRun);
+  /** The current run is one this hook started (or is starting). */
+  const ours = () => {
+    const run = studio.getState().crewRun;
+    const ac = areaCrew.getState();
+    return !runOver(run) && (starting || (ac.runId !== null && run?.runId === ac.runId));
+  };
 
   function sync(): void {
+    if (detached) return;
     if (syncing) { again = true; return; }
     syncing = true;
     try {
@@ -116,7 +139,7 @@ export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; 
     const lit = litAreas(a);
     ac = prune(ac, lit);
     const run = s.crewRun;
-    // The run Screen 4 started has ended (or another one replaced it).
+    // The run this hook started has ended (or another one replaced it).
     if (ac.runId !== null && !starting && (!run || run.runId !== ac.runId || runOver(run))) {
       const status = run && run.runId === ac.runId ? (run.status === 'finished' ? 'finished' : 'stopped') : 'gone';
       ac = runEnded(ac, status, stoppingByWindow);
@@ -127,31 +150,38 @@ export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; 
     const wanted = wantedAreas(lit, ac);
     if (run && !runOver(run)) {
       // A run started elsewhere without windows covers every window.
-      const covered = ac.runId === run.runId || starting ? liveRunAreas(ac) : wanted;
+      const mine = ac.runId === run.runId || starting;
+      const covered = mine ? liveRunAreas(ac) : wanted;
       ac = setPending(ac, wanted.filter((w) => !covered.includes(w)));
       put(ac);
+      // An item that belongs only to stopped windows and now waits for you (it may have been working when its window
+      // was stopped) is rejected, so the other windows are not held up.
+      if (mine && ac.stopped.length > 0) settleCurrent();
       return;
     }
     ac = setPending(ac, []);
     put(ac);
     if (starting || !ac.autoStart || wanted.length === 0) return;
-    if (!crewStartState(s, false).enabled) return;
+    const editing = selfEditing();
+    if (!crewStartState(s, editing).enabled) return;
     const key = wanted.join(',');
-    if (tried && tried.key === key && tried.result === s.scan.result) return;
-    tried = { key, result: s.scan.result };
+    if (tried && tried.key === key && tried.result === s.scan.result && tried.editing === editing) return;
+    tried = { key, result: s.scan.result, editing };
     // Started one microtask later: this change may be the previous run's own last update, before its controller is free.
     starting = true;
     queueMicrotask(() => {
       starting = false;
+      if (detached) return;
       const now = wantedAreas(litAreas(assign.getState()), areaCrew.getState());
-      if (now.length > 0 && runOver(studio.getState().crewRun)) void startFor(now, { mode: 'review' });
+      if (now.length > 0 && !runActive()) void startFor(now, { mode: 'review' });
       else sync();
     });
   }
 
   async function startFor(areas: AreaId[], opts: StartOptions): Promise<ActionResult> {
     starting = true;
-    put({ ...areaCrew.getState(), runAreas: areas, runId: null });
+    const before = areaCrew.getState();
+    put({ ...before, runAreas: areas, runId: null });
     let res: ActionResult;
     try {
       res = await crew.start({ ...opts, areas, areasNow: () => liveRunAreas(areaCrew.getState()) });
@@ -160,13 +190,13 @@ export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; 
     }
     starting = false;
     const run = studio.getState().crewRun;
-    if (res.ok && run && !runOver(run)) put({ ...areaCrew.getState(), runId: run.runId });
-    else if (res.ok && run) put({ ...areaCrew.getState(), runId: run.runId }); // it already ended: the next sync records how
+    if (res.ok && run) put({ ...areaCrew.getState(), runId: run.runId });
     else {
-      put({ ...areaCrew.getState(), runAreas: null, runId: null });
+      // Refused: the tracking goes back to what it was (nothing of this start remains).
+      put({ ...areaCrew.getState(), runAreas: before.runAreas, runId: before.runId });
       if (!res.ok) deps.log?.(`The crew did not start: ${res.reason ?? 'unknown reason'}`);
     }
-    sync();
+    if (!detached) sync();
     return res;
   }
 
@@ -178,55 +208,75 @@ export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; 
     const cur = currentItem(c);
     if (!cur || cur.status !== 'waiting') return;
     const mine = itemWindowsIn(s)(cur.id);
+    // An item whose windows cannot be told is kept (the same rule as the run's own per-item check).
+    if (!mine) return;
     const live = liveRunAreas(areaCrew.getState());
-    if (mine && live.some((w) => mine.has(w))) return;
+    if (live.some((w) => mine.has(w))) return;
     if (s.work.proposal && s.work.proposal.findingId === cur.id) harness.run('reject');
     else if (crew.recipeWaiting() === cur.id) crew.rejectRecipe(cur.id);
   }
 
   const actions: AreaCrewActions = {
-    start(opts = {}) {
-      if (opts.resumeFrom) return crew.start(opts);
-      const wanted = wantedAreas(litAreas(assign.getState()), areaCrew.getState());
-      return wanted.length > 0 ? startFor(wanted, opts) : crew.start(opts);
+    start(opts = {}, forArea) {
+      // A run is already active: the crew says so; the tracking of the running run is left alone.
+      if (runActive()) return crew.start(opts);
+      if (forArea) put(placedOn(areaCrew.getState(), forArea));
+      const lit = litAreas(assign.getState());
+      const ac = areaCrew.getState();
+      // An explicit start also takes windows whose run already finished (but never a stopped or complete one).
+      const wanted = wantedAreas(lit, ac);
+      const areas = wanted.length > 0 ? wanted : lit.filter((a) => !ac.stopped.includes(a) && !ac.completed[a]);
+      if (areas.length > 0) return startFor(areas, opts);
+      if (lit.length > 0) return Promise.resolve({ ok: false, reason: AREA_CREW_REASONS.allStopped });
+      return crew.start(opts);
     },
     stopWindow(area) {
       const before = areaCrew.getState();
+      const wasOurs = ours() && (before.runAreas?.includes(area) ?? false) && !before.stopped.includes(area);
       put(stopArea(before, area));
-      const s = studio.getState();
-      const ours = !runOver(s.crewRun) && (starting || (before.runId !== null && s.crewRun?.runId === before.runId));
-      if (ours && before.runAreas?.includes(area)) {
+      let result: StopWindowResult = 'none';
+      if (wasOurs) {
         if (liveRunAreas(areaCrew.getState()).length === 0) {
           stoppingByWindow = true;
           harness.stop();
+          result = 'run';
         } else {
           settleCurrent();
+          result = 'window';
         }
       }
       sync();
+      return result;
     },
     completeWindow(area) {
-      actions.stopWindow(area);
+      const result = actions.stopWindow(area);
       const s = studio.getState();
       const left = areaBugCounts(mergedFindings(s), filesOf(s))[area] ?? 0;
       put(completeArea(areaCrew.getState(), area, { left, scanRef: s.scan.result ?? null }));
       sync();
+      return result;
     },
   };
 
   const offStudio = studio.subscribe(sync);
   const offAssign = assign.subscribe(sync);
+  const offLayout = deps.watch?.(sync) ?? (() => undefined);
   sync();
   return {
     actions,
-    detach() { offStudio(); offAssign(); },
+    detach() { detached = true; offStudio(); offAssign(); offLayout(); },
   };
 }
 
 /** Call once in App with the crew run's actions and the harness. */
 export function useAreaCrew(crew: AreaCrewDeps['crew'], harness: AreaCrewDeps['harness']): void {
   useEffect(() => {
-    const { actions, detach } = attachAreaCrew({ studio: studioStore, assign: assignStore, areaCrew: areaCrewStore, crew, harness, log: (m) => console.info(`[crew] ${m}`) });
+    const { actions, detach } = attachAreaCrew({
+      studio: studioStore, assign: assignStore, areaCrew: areaCrewStore, crew, harness,
+      selfEditing: () => layoutStore.getState().openPanel === 'edit',
+      watch: (fn) => layoutStore.subscribe(fn),
+      log: (m) => console.info(`[crew] ${m}`),
+    });
     const prev = { ...areaCrewActions };
     Object.assign(areaCrewActions, actions);
     // The last skeleton on a window the run covers cannot be sent back (crewAssign's "Stop the run first").

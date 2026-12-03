@@ -59,13 +59,17 @@ export function placedOn(s: AreaCrewState, area: AreaId): AreaCrewState {
   return next.stopped === s.stopped && next.done === s.done && s.autoStart ? s : next;
 }
 
-/** Windows that lost their last skeleton forget being stopped, done or pending (a completed window keeps its line). */
+/**
+ * Windows that lost their last skeleton forget being stopped, done or pending (a completed window keeps its line), and
+ * leave the current run for good: a window with no skeleton is never worked on again by that run.
+ */
 export function prune(s: AreaCrewState, lit: readonly AreaId[]): AreaCrewState {
   const keep = (l: readonly AreaId[]) => (l.every((a) => lit.includes(a)) ? l : l.filter((a) => lit.includes(a)));
   const stopped = keep(s.stopped);
   const done = keep(s.done);
   const pending = keep(s.pending);
-  return stopped === s.stopped && done === s.done && pending === s.pending ? s : { ...s, stopped, done, pending };
+  const runAreas = s.runAreas ? keep(s.runAreas) : null;
+  return stopped === s.stopped && done === s.done && pending === s.pending && runAreas === s.runAreas ? s : { ...s, stopped, done, pending, runAreas };
 }
 
 /** Stop on one window: it is stopped and no longer pending. */

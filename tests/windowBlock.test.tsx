@@ -192,3 +192,13 @@ describe('stopped and complete windows (F17.10)', () => {
     expect(css).toMatch(/\.s4-win\[data-lit='true'\]\[data-mode='complete'\]:hover,\s*\.s4-win\[data-lit='true'\]\[data-mode='complete'\]:focus-within \{\s*margin-top: 0;/);
   });
 });
+
+describe('the spoken line after Stop (review fix)', () => {
+  it('says what really happened', async () => {
+    const { stopLine } = await import('../src/components/screen4/Screen4');
+    expect(stopLine('Frontend', 'window')).toBe('Frontend stopped. The other windows keep working.');
+    expect(stopLine('Frontend', 'run')).toBe('Frontend stopped. The run stopped: no other window was in it.');
+    expect(stopLine('Frontend', 'none')).toBe('Frontend stopped.');
+    expect(stopLine('Frontend', undefined)).toBe('Frontend stopped.');
+  });
+});

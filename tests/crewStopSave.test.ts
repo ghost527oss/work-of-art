@@ -94,3 +94,54 @@ describe('stop({ keepBookmark: true })', () => {
     expect(w.storage.writes).toHaveLength(0);
   });
 });
+
+// Review fix: in Autopilot the stop waits for the in-flight change to be kept or undone; the bookmark is written then.
+describe('Stop and Save during an Autopilot change', () => {
+  async function autopilotWorking(w: World): Promise<string> {
+    let id: string | null = null;
+    const off = w.raw.subscribe(() => {
+      const c = w.st().crewRun;
+      const item = c?.items[c.index];
+      if (!id && item?.status === 'working') id = item.id;
+    });
+    await w.ctl.start({ mode: 'autopilot', confirmed: true, codeConsent: true });
+    await drive(w.clock, () => id !== null);
+    off();
+    return id!;
+  }
+  it('the bookmark lists what is left after the change settled (the settled item is not offered again)', async () => {
+    const w = await world();
+    const id = await autopilotWorking(w);
+    w.ctl.stop({ keepBookmark: true });
+    await w.ended();
+    const settled = w.st().crewRun!.items.find((i) => i.id === id)!;
+    const b = loadRun(w.storage);
+    expect(b).not.toBeNull();
+    if (settled.status === 'kept' || settled.status === 'undone') expect(b!.remaining).not.toContain(id);
+    for (const r of b!.remaining) expect(['queued', 'working', 'waiting', 'skipped']).toContain(w.st().crewRun!.items.find((i) => i.id === r)?.status ?? 'queued');
+    w.ctl.dispose();
+  });
+  it('Stop and Save pressed while a plain stop is already on its way still keeps the bookmark', async () => {
+    const w = await world();
+    // Both stops at the moment an Autopilot change has been applied and is being re-checked (the run ends after it).
+    let pressed = false;
+    let openAfterFirst = false;
+    const off = w.raw.subscribe(() => {
+      if (pressed || w.st().work.applied.length === 0) return;
+      const c = w.st().crewRun;
+      if (c?.items[c.index]?.status !== 'working') return;
+      pressed = true;
+      w.ctl.stop();
+      openAfterFirst = w.st().crewRun!.status !== 'stopped';
+      w.ctl.stop({ keepBookmark: true });
+    });
+    await w.ctl.start({ mode: 'autopilot', confirmed: true, codeConsent: true });
+    await drive(w.clock, () => pressed);
+    off();
+    await w.ended();
+    expect(openAfterFirst).toBe(true); // the first stop waited for the change
+    expect(w.storage.data.has(RUN_KEY)).toBe(true);
+    expect(w.st().log.filter((e) => e.action === 'crew_run_stopped').at(-1)!.message).toContain('stopped and saved');
+    w.ctl.dispose();
+  });
+});

@@ -5,7 +5,7 @@
 // rejected); Stop on the last window stops the run (automation stays on); a stop from elsewhere turns automation off
 // until the next placement; a finished window does not start again by itself; Complete shows "Complete, N left".
 import { describe, expect, it } from 'vitest';
-import { attachAreaCrew, itemWindowsIn, type AreaCrewActions } from '../src/hooks/useAreaCrew';
+import { AREA_CREW_REASONS, attachAreaCrew, itemWindowsIn, type AreaCrewActions } from '../src/hooks/useAreaCrew';
 import { createCrewRunController, type CrewRunController } from '../src/hooks/useCrewRun';
 import { areaBugCounts } from '../src/engine/areaBugs';
 import { mergedFindings } from '../src/engine/scanView';
@@ -77,7 +77,7 @@ interface World {
   ended(): Promise<void>;
 }
 
-async function world(files: Record<string, string> = MULTI): Promise<World> {
+async function world(files: Record<string, string> = MULTI, extra: { editing?: () => boolean; watch?: (fn: () => void) => () => void } = {}): Promise<World> {
   const studio = createStore(await scannedState(files));
   const clock = createFakeClock();
   let n = 0;
@@ -92,6 +92,8 @@ async function world(files: Record<string, string> = MULTI): Promise<World> {
     crew: { start: (o) => ctl.start(o), stop: (o) => ctl.stop(o), rejectRecipe: (id) => ctl.rejectRecipe(id), recipeWaiting: () => ctl.ui.getState().recipeWaiting },
     // The harness's Stop and reject: the same commands the Stop bar and the approval card send.
     log: (m) => logs.push(m),
+    ...(extra.editing ? { selfEditing: extra.editing } : {}),
+    ...(extra.watch ? { watch: extra.watch } : {}),
     harness: { stop: () => studio.update((s) => runCommand(s, { name: 'stop' }, ctx()).state), run: (name) => studio.update((s) => runCommand(s, { name }, ctx()).state) },
   });
   const st = () => studio.getState();
@@ -292,6 +294,130 @@ describe('start (the `start crew` command and the Run panel)', () => {
     expect(w.ac.getState().runAreas).toBeNull();
     w.ctl.stop();
     await w.ended();
+    w.ctl.dispose(); w.detach();
+  });
+});
+
+// ---- review fixes (F17.10) --------------------------------------------------------------------------------------------
+
+describe('review fixes', () => {
+  it('a start while a run is active is refused by the crew and leaves the running run\'s tracking alone', async () => {
+    const w = await world();
+    w.place(1, 'frontend');
+    await w.settle();
+    const tracked = { ...w.ac.getState() };
+    expect(tracked.runId).not.toBeNull();
+    const res = await w.actions.start({ mode: 'review' });
+    expect(res.ok).toBe(false);
+    expect(w.ac.getState()).toMatchObject({ runAreas: tracked.runAreas, runId: tracked.runId });
+    // Stop on the window still stops the run
+    expect(w.actions.stopWindow('frontend')).toBe('run');
+    await w.ended();
+    expect(w.st().crewRun!.status).toBe('stopped');
+    w.ctl.dispose(); w.detach();
+  });
+  it('Stop on a window whose item is being worked on: once that item waits for you, it is rejected and the other window goes on', async () => {
+    const w = await world();
+    // Press Stop at the very moment the first item starts working (before its proposal exists).
+    let cur: { id: string } | null = null;
+    let result: string | null = null;
+    const off = w.studio.subscribe(() => {
+      const c = w.st().crewRun;
+      const item = c?.items[c.index];
+      if (cur || !item || item.status !== 'working') return;
+      cur = item;
+      const win0 = itemWindowsIn(w.st());
+      const only0 = (['backend', 'security'] as const).filter((a) => win0(item.id)!.has(a));
+      if (only0.length === 1) result = w.actions.stopWindow(only0[0]!);
+    });
+    w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'backend').state, 2, 'security').state);
+    await w.until(() => cur !== null);
+    off();
+    expect(result).toBe('window');
+    expect(w.st().work.proposal).toBeNull(); // nothing waited yet when Stop was pressed
+    // the item reaches Approve later; the hook rejects it then, and the run moves on
+    const id = cur!.id;
+    const statusOf = () => w.st().crewRun!.items.find((i) => i.id === id)!.status;
+    await w.until(() => statusOf() !== 'working' && statusOf() !== 'waiting');
+    expect(statusOf()).toBe('rejected');
+    await w.until(() => w.st().crewRun!.index > 0 || over(w));
+    w.ctl.dispose(); w.detach();
+  });
+  it('sending back the skeleton of a stopped window never puts that window back into the run', async () => {
+    const w = await world();
+    w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'frontend').state, 2, 'backend').state);
+    await w.settle();
+    w.actions.stopWindow('frontend');
+    expect(liveRunAreas(w.ac.getState())).toEqual(['backend']);
+    w.back(1);
+    await w.settle();
+    expect(liveRunAreas(w.ac.getState())).toEqual(['backend']);
+    expect(w.ac.getState().runAreas).toEqual(['backend']);
+    w.ctl.dispose(); w.detach();
+  });
+  it('a resumed run goes through the area crew and is tracked (so Stop per window works after a resume)', async () => {
+    const w = await world();
+    w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'frontend').state, 2, 'backend').state);
+    await w.settle();
+    w.ctl.stop({ keepBookmark: true });
+    await w.ended();
+    await w.settle();
+    const runId = w.st().crewRun!.runId;
+    const res = await w.actions.start({ resumeFrom: { runId, remainingIds: w.st().crewRun!.items.map((i) => i.id) } as never });
+    expect(res.ok).toBe(true);
+    expect(w.ac.getState()).toMatchObject({ runAreas: ['frontend', 'backend'], runId });
+    w.ctl.dispose(); w.detach();
+  });
+  it('an explicit start takes lit windows whose run finished; with every lit window stopped it is refused with a reason', async () => {
+    const w = await world(manyLinkPages(1));
+    w.place(1, 'frontend');
+    await w.settle();
+    await approveAll(w);
+    await w.settle();
+    expect(w.ac.getState().done).toEqual(['frontend']);
+    const again = await w.actions.start({ mode: 'review' });
+    expect(again.ok).toBe(true);
+    expect(w.ac.getState().runAreas).toEqual(['frontend']);
+    w.actions.stopWindow('frontend');
+    await w.ended();
+    await w.settle();
+    const refused = await w.actions.start({ mode: 'review' });
+    expect(refused).toEqual({ ok: false, reason: AREA_CREW_REASONS.allStopped });
+    // Screen 5's own Start for that window makes it live again
+    const forArea = await w.actions.start({ mode: 'review' }, 'frontend');
+    expect(forArea.ok).toBe(true);
+    expect(w.ac.getState()).toMatchObject({ stopped: [], runAreas: ['frontend'] });
+    w.ctl.dispose(); w.detach();
+  });
+  it('no automatic start while the Edit panel is open; it starts when the panel closes', async () => {
+    let editing = true;
+    let notify: () => void = () => undefined;
+    const w = await world(MULTI, { editing: () => editing, watch: (fn) => { notify = fn; return () => { notify = () => undefined; }; } });
+    w.place(1, 'frontend');
+    await w.settle();
+    expect(w.st().crewRun).toBeNull();
+    editing = false;
+    notify();
+    await w.settle();
+    expect(w.st().crewRun).not.toBeNull();
+    w.ctl.dispose(); w.detach();
+  });
+  it('detach cancels a start that was about to happen', async () => {
+    const w = await world();
+    w.place(1, 'frontend');
+    w.detach();
+    await w.settle();
+    expect(w.st().crewRun).toBeNull();
+    w.ctl.dispose();
+  });
+  it('Stop results: "window" when others keep working, "run" when it was the last, "none" without a run', async () => {
+    const w = await world();
+    expect(w.actions.stopWindow('api_data')).toBe('none');
+    w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'frontend').state, 2, 'backend').state);
+    await w.settle();
+    expect(w.actions.stopWindow('frontend')).toBe('window');
+    expect(w.actions.stopWindow('frontend')).toBe('none');
+    expect(w.actions.stopWindow('backend')).toBe('run');
     w.ctl.dispose(); w.detach();
   });
 });
