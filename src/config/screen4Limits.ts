@@ -33,7 +33,7 @@ export const SCREEN4_FRAMES = {
   /** The ground band along the bottom (the painted frame line is at y 700). */
   ground: { y0: 700, y1: 768 },
   /** The large still watcher spider (F17.9) sits here, in the top-right corner. */
-  watcher: { cx: 1290, cy: 72 },
+  watcher: { cx: 1278, cy: 104 },
   /** The painted round frame at the top (with a pause mark). A painting only: no control sits in it (Q7 closed). */
   topFrame: { cx: 875.5, cy: 66, r: 33 },
 } as const;
@@ -76,4 +76,41 @@ export const WINDOW_FRAME_PICTURE = {
   sillTop: 411 / 512,
   sillX0: 35 / 512,
   sillX1: 477 / 512,
+} as const;
+
+/**
+ * @node: F17.7 The 3D scene of Screen 4: the portal's look and place, the timed bloom, the skeletons, the spiders and
+ * their flames, and the 4 GB budgets. Picture px are pixels of screen4-bg.webp.
+ */
+export const SCREEN4_3D = {
+  maxFps: 30,
+  maxPixelRatio: 1.25,
+  drawCallBudget: 100,
+  triangleBudget: 200_000,
+  portal: {
+    /** Arcane Violet vortex (material 4). */
+    vortexColor: 0x7c3aed,
+    vortexEmissive: 0xa855f7,
+    vortexIntensity: 0.56,
+    /** The source viewer's base swirl rate (rad/s) times the asked portal speed. */
+    baseSwirl: 1.45,
+    speed: 1.2,
+    /** Stair, lava and crack glow (materials 0, 2 and 3), at all times. */
+    glowMaterials: [0, 2, 3] as readonly number[],
+    glowEmissive: 0xff9a3c,
+    glowIntensity: 0.65,
+    vortexMaterial: 4,
+    rockMaterial: 1,
+    /** Where it stands: picture px of its centre line and foot, its width, and its turn (radians). */
+    cx: 228,
+    footY: 716,
+    width: 330,
+    yaw: 0.78,
+    pitch: 0.12,
+  },
+  bloom: { startMs: 1000, strength: 0.85, radius: 0.4, threshold: 0.62 },
+  emerge: { gapMs: 800, doorS: 0.45, stepS: 0.35, stairsS: 0.9, jumpArcPx: 46 },
+  skeleton: { heightPx: 116, walkPxPerS: 140, climbS: 0.8, dropS: 0.7 },
+  look: { yaw: 0.6, up: 0.45, easeS: 0.6, gapMinS: 2.5, gapMaxS: 4, chestShare: 0.35 },
+  spider: { tinyPx: 44, watcherPx: 132, flamesPerSpider: 3, crawlMinPxS: 18, crawlMaxPxS: 30, tilt: 0.95 },
 } as const;

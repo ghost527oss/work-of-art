@@ -63,3 +63,33 @@ describe('task parts', () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+// @node: F17.7 Screen 4's 3D kit parts and the screen releasers.
+describe('the Screen 4 3D kit parts (F17.7)', () => {
+  it('Loading A lists six real 3D steps after the pictures, the code, the window data and the card', async () => {
+    const { partsFor } = await import('../src/three/scenePrep');
+    const four = partsFor(4);
+    expect(four).toHaveLength(11);
+    expect(four.slice(5).map((p) => [p.id, p.kind, p.label])).toEqual([
+      ['s4-portal', 'task', 'Portal'],
+      ['s4-skeleton', 'task', 'Skeleton model'],
+      ['s4-moves', 'task', 'Skeleton moves'],
+      ['s4-walk', 'task', 'Walk and jump moves'],
+      ['s4-spider', 'task', 'Spider and fur'],
+      ['s4-shaders', 'task', '3D shaders'],
+    ]);
+    for (const p of four.slice(5)) expect(typeof p.run).toBe('function');
+  });
+  it('releaseScreen runs what a screen registered (once per call) and stops after unregistering', async () => {
+    const { onReleaseScreen, releaseScreen } = await import('../src/three/scenePrep');
+    let four = 0, five = 0;
+    const off = onReleaseScreen(4, () => { four++; });
+    const off5 = onReleaseScreen(5, () => { five++; });
+    releaseScreen(4, []);
+    expect([four, five]).toEqual([1, 0]);
+    off();
+    releaseScreen(4, []);
+    expect(four).toBe(1);
+    off5();
+  });
+});
