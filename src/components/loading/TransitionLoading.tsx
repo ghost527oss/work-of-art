@@ -16,6 +16,7 @@ import { PART_TEXT } from '../LoadingScene';
 import { STREET_H, STREET_W } from '../screen2/streetLayout';
 import { useStreetStage, type StreetStageLive } from '../screen2/useStreetStage';
 import { progressLine, progressShare, screenOf, screensToFree } from './loadingProgress';
+import { setArrivedFrom } from '../screen4/screen4Ui';
 
 const EMPTY_PREP: PrepView = { status: 'pending', done: 0, total: 0, skipped: 0, parts: [] };
 
@@ -53,7 +54,8 @@ export function TransitionLoading({ view, initial }: TransitionLoadingProps) {
 
   const done = prep.status === 'done';
   const live = useRef<StreetStageLive>({ isDone: () => false, isFailed: () => false, onDark: () => undefined });
-  live.current = { isDone: () => done, isFailed: () => false, onDark: () => shellActions.loadingDone() };
+  // @node: F17.9 Screen 4 learns where the user came from (only a visit from Screen 3 plays the emergence).
+  live.current = { isDone: () => done, isFailed: () => false, onDark: () => { if (target === 4) setArrivedFrom(view.from.screen); shellActions.loadingDone(); } };
 
   // Free the other screens first, let the screen that was left finish unmounting, then prepare the target.
   useEffect(() => {

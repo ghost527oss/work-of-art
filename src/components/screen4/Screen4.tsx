@@ -2,6 +2,7 @@
 // @node: F17.4 (the four staggered windows with their counts; the scan starts here, as the old Screen 4 did)
 // @node: F17.5 (the static preview card in the painted box, and the four silk strands to the windows)
 // @node: F17.6 (placing skeletons by drag, tap or keyboard; lit windows come from the assignment store)
+// @node: F17.9 (the 3D scene: portal, skeletons, burning sill spiders, watcher; the skull tray until it is ready, or if it fails)
 // Screen 4 (Skeleton Crew): a full-screen, locked, minimal scene drawn over the user's screen4-bg.webp blueprint.
 // It shows only: the hollow Return to Studio button in the painted top-left ring, the static preview card in the
 // gold-bordered box (F17.5), the four staggered wooden windows (F17.4), and, from F17.9, the 3D portal, skeletons and
@@ -18,12 +19,16 @@ import { useScreenLock } from '../StudioLayout';
 import { bgMap, bgVars, type BgMap } from './bgMap';
 import { leave } from './leave';
 import { ReturnButton } from './ReturnButton';
-import { announce, screen4Ui, setMap } from './screen4Ui';
+import { announce, screen4Ui, setArrivedFrom, setMap } from './screen4Ui';
 import { useEscapeToStudio } from './useEscapeToStudio';
 import { assignStore, crewAssignActions, useAssign } from '../../hooks/useCrewAssign';
 import { litAreas, type SkeletonId } from '../../store/crewAssign';
 import { areaLabel } from '../../store/shellView';
-import { SkeletonHits } from './SkeletonHits';
+import { dragStore, hitsBridge, SkeletonHits } from './SkeletonHits';
+import { homeOf } from './crewSlots';
+import { SKELETON_IDS } from '../../store/crewAssign';
+import { studioStore } from '../../store/useStudioStore';
+import type { CrewSceneHandle } from '../../three/crewScene';
 import { clearPreviewCard, previewCardFor } from '../../preview/previewCard';
 import { PreviewCard } from './PreviewCard';
 import { WebStrands } from './WebStrands';
@@ -70,6 +75,50 @@ export interface Screen4Props {
 
 const none = () => undefined;
 
+/**
+ * Takes the 3D kit Loading A prepared and runs the scene in the host. Until it is ready, and whenever it cannot run
+ * (no WebGL, no skeleton model, a lost GPU context), the skeletons are the skull buttons of the tray.
+ */
+function useCrewScene(host: React.RefObject<HTMLDivElement | null>, setMode: (m: 'tray' | '3d') => void): void {
+  useEffect(() => {
+    const el = host.current;
+    if (!el || typeof window === 'undefined') return undefined;
+    let handle: CrewSceneHandle | null = null;
+    let gone = false;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    void (async () => {
+      try {
+        const [{ createCrewScene }, { takeCrewKit, disposeCrewKit }] = await Promise.all([import('../../three/crewScene'), import('../../three/crewPrep')]);
+        if (gone) return;
+        const kit = takeCrewKit();
+        if (!kit?.skeletons) {
+          if (kit) disposeCrewKit(kit);
+          console.info('[screen4] the 3D skeletons are not loaded; Screen 4 uses the skull buttons.');
+          return;
+        }
+        handle = createCrewScene(el, kit, {
+          emergeVisit: screen4Ui.getState().arrivedFrom === 'studio',
+          reduced,
+          view: () => ({ w: el.clientWidth || window.innerWidth, h: el.clientHeight || window.innerHeight, map: screen4Ui.getState().map }),
+          homes: () => SKELETON_IDS.map((id) => { const s = assignStore.getState(); const h = homeOf(s, id); return { x: h.x, y: h.y, onSill: s.place[id] !== null }; }),
+          drag: () => { const d = dragStore.getState(); return d ? { index: d.id - 1, x: d.x, y: d.y } : null; },
+          picked: () => { const p = assignStore.getState().picked; return p === null ? null : p - 1; },
+          spiders: () => windowData(studioStore.getState()).spiders,
+          onBox: (i, box) => hitsBridge.place?.(SKELETON_IDS[i]!, box),
+          onLost: (why) => { console.info(`[screen4] ${why}; Screen 4 uses the skull buttons.`); handle?.dispose(); handle = null; if (!gone) setMode('tray'); },
+        });
+        setArrivedFrom(null); // the emergence plays once per arrival
+        if (!gone) setMode('3d');
+      } catch (err) {
+        console.info(`[screen4] the 3D scene could not start (${err instanceof Error ? err.message : 'unknown'}); Screen 4 uses the skull buttons.`);
+        handle?.dispose();
+        handle = null;
+      }
+    })();
+    return () => { gone = true; handle?.dispose(); handle = null; };
+  }, [host, setMode]);
+}
+
 export default function Screen4({ scan, lit: litProp, states = {}, onStop = none, onComplete = none }: Screen4Props) {
   const assign = useAssign((a) => a);
   const lit = litProp ?? litAreas(assign);
@@ -85,6 +134,9 @@ export default function Screen4({ scan, lit: litProp, states = {}, onStop = none
   useEffect(() => clearPreviewCard, []);
   const map = useBgMap(root);
   const [noBg, setNoBg] = useState(false);
+  const host3d = useRef<HTMLDivElement | null>(null);
+  const [mode, setMode] = useState<'tray' | '3d'>('tray');
+  useCrewScene(host3d, setMode);
   const said = useSyncExternalStore(screen4Ui.subscribe, () => screen4Ui.getState().said, () => screen4Ui.getState().said);
   useScreenLock();
   const back = () => leave(shellActions.backToStudio);
@@ -139,7 +191,8 @@ export default function Screen4({ scan, lit: litProp, states = {}, onStop = none
           />
         ))}
       </div>
-      <SkeletonHits mode="tray" assign={assign} map={map} onPick={pickOne} onPlace={place} onSendBack={sendBackOne} onCancelPick={cancel} />
+      <div className="s4-3d" ref={host3d} aria-hidden="true" />
+      <SkeletonHits mode={mode} assign={assign} map={map} onPick={pickOne} onPlace={place} onSendBack={sendBackOne} onCancelPick={cancel} />
       <ReturnButton onReturn={back} />
       <p className="s4-sr" role="status" aria-live="polite" key={said.n}>{said.text}</p>
     </main>

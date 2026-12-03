@@ -111,15 +111,18 @@ describe('the look (CSS rules)', () => {
     expect(css).toMatch(/\.s4-win\[data-lit='true'\] \.s4-win-light \{\s*background: radial-gradient\(ellipse at 50% 55%, #ffe9a8/);
   });
   it('hover and keyboard focus lift a lit window and show its controls; never a dim one', () => {
-    expect(css).toMatch(/\.s4-win\[data-lit='true'\]:hover,\s*\.s4-win\[data-lit='true'\]:focus-within \{\s*transform: translateY\(-6px\);/);
-    expect(rule('.s4-win')).toContain('transition: transform 180ms ease-out');
+    // A margin lift, not a transform: a transform would make a stacking context and trap Stop and Complete under the 3D layer.
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]:hover,\s*\.s4-win\[data-lit='true'\]:focus-within \{\s*margin-top: -6px;/);
+    expect(rule('.s4-win')).toContain('transition: margin-top 180ms ease-out');
+    expect(rule('.s4-win')).not.toMatch(/transform|z-index/);
+    expect(rule('.s4-windows')).not.toContain('z-index');
     expect(rule('.s4-win-actions')).toContain('visibility: hidden');
     expect(css).not.toMatch(/\.s4-win:hover/);
   });
   it('reduced motion: no lift and no transition; touch screens: the controls always show', () => {
     const blocks = css.split('@media (prefers-reduced-motion: reduce)').slice(1);
     const reduced = blocks.find((b) => b.includes('.s4-win,')) ?? '';
-    expect(reduced).toContain('transform: none');
+    expect(reduced).toContain('margin-top: 0');
     expect(reduced).toContain('transition: none');
     expect(css).toMatch(/@media \(hover: none\) \{\s*\.s4-win\[data-lit='true'\] \.s4-win-actions \{\s*opacity: 1;\s*visibility: visible;/);
   });

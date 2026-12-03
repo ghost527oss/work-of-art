@@ -114,7 +114,8 @@ describe('wiring (source checks)', () => {
     expect(src).toContain('ctl.abort()');
   });
   it('shows the target after the fade, and Back cancels and returns', () => {
-    expect(src).toContain('onDark: () => shellActions.loadingDone()');
+    // Loading A notes where it came from (only Studio plays the emergence, F17.8) and then shows the screen.
+    expect(src).toContain('onDark: () => { if (target === 4) setArrivedFrom(view.from.screen); shellActions.loadingDone(); }');
     expect(src).toMatch(/function back\(\) \{\s*abortRef\.current\?\.abort\(\);\s*releaseScreen\(target\);/);
     expect(src).toContain('shellActions.loadingBack()');
   });

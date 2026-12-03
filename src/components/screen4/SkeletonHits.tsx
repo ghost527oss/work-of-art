@@ -59,7 +59,12 @@ export function SkeletonHits({ mode, assign, map, onPick, onPlace, onSendBack, o
       el.style.width = `${box.w.toFixed(1)}px`;
       el.style.height = `${box.h.toFixed(1)}px`;
     };
-    return () => { hitsBridge.place = null; };
+    const els = refs.current;
+    return () => {
+      hitsBridge.place = null;
+      // Back to the tray (3D failed or ended): drop the positions the scene wrote.
+      for (const el of els.values()) { el.style.transform = ''; el.style.width = ''; el.style.height = ''; el.style.visibility = ''; }
+    };
   }, [mode]);
 
   const down = (id: SkeletonId) => (e: PointerEvent<HTMLButtonElement>) => {
@@ -112,6 +117,7 @@ export function SkeletonHits({ mode, assign, map, onPick, onPlace, onSendBack, o
             type="button"
             className="s4-skel"
             data-skeleton={id}
+            data-area={assign.place[id] ?? undefined}
             data-picked={assign.picked === id ? 'true' : undefined}
             aria-label={`Skeleton ${id}`}
             aria-description={skeletonState(assign, id)}

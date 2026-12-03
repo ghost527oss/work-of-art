@@ -179,10 +179,11 @@
    the count line below. Dim: darkened wood, charcoal opening. Lit: a golden-amber halo that follows the wood (drop-shadow
    on the picture) and a golden light in the opening. Hover / focus on a lit window lifts it and shows Stop and Complete. */
 
+/* No z-index here and no transform on .s4-win: neither may make a stacking context, so Stop and Complete (z 6) can
+   rise above the 3D layer (z 3) and the skeleton buttons (z 4) while the frame itself stays under the 3D skeletons. */
 .s4-windows {
   position: absolute;
   inset: 0;
-  z-index: 2;
   pointer-events: none;
 }
 
@@ -193,7 +194,7 @@
   width: calc(var(--w) * var(--bg-s) * 1px);
   height: calc(var(--w) * var(--bg-s) * 1px);
   pointer-events: auto;
-  transition: transform 180ms ease-out;
+  transition: margin-top 180ms ease-out;
 }
 
 .s4-win-frame {
@@ -286,7 +287,7 @@
 /* Hover or keyboard focus on a lit window: lift it a little and show Stop and Complete. */
 .s4-win[data-lit='true']:hover,
 .s4-win[data-lit='true']:focus-within {
-  transform: translateY(-6px);
+  margin-top: -6px;
 }
 
 .s4-win[data-lit='true']:hover .s4-win-img,
@@ -296,6 +297,7 @@
 
 .s4-win-actions {
   position: absolute;
+  z-index: 6;
   left: 50%;
   top: 27%;
   translate: -50% 0;
@@ -309,6 +311,24 @@
 
 .s4-win[data-lit='true']:hover .s4-win-actions,
 .s4-win[data-lit='true']:focus-within .s4-win-actions {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 140ms ease-out, visibility 0s;
+}
+
+/* A sill skeleton's button lies over its window's opening, so the window loses :hover there. Hovering that button
+   keeps the window lifted with Stop and Complete showing (F17.9). */
+.s4-root:has(.s4-skel[data-area='frontend']:hover) .s4-win[data-area='frontend'][data-lit='true'],
+.s4-root:has(.s4-skel[data-area='backend']:hover) .s4-win[data-area='backend'][data-lit='true'],
+.s4-root:has(.s4-skel[data-area='api_data']:hover) .s4-win[data-area='api_data'][data-lit='true'],
+.s4-root:has(.s4-skel[data-area='security']:hover) .s4-win[data-area='security'][data-lit='true'] {
+  margin-top: -6px;
+}
+
+.s4-root:has(.s4-skel[data-area='frontend']:hover) .s4-win[data-area='frontend'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='backend']:hover) .s4-win[data-area='backend'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='api_data']:hover) .s4-win[data-area='api_data'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='security']:hover) .s4-win[data-area='security'][data-lit='true'] .s4-win-actions {
   opacity: 1;
   visibility: visible;
   transition: opacity 140ms ease-out, visibility 0s;
@@ -362,7 +382,7 @@
   }
   .s4-win[data-lit='true']:hover,
   .s4-win[data-lit='true']:focus-within {
-    transform: none;
+    margin-top: 0;
   }
 }
 
@@ -417,7 +437,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 1;
   pointer-events: none;
   overflow: visible;
 }
@@ -509,4 +528,19 @@
   .s4-hits--tray .s4-skel {
     transition: none;
   }
+}
+
+/* ---------- @node: F17.9 The 3D layer: the shared canvas over the picture and the windows, under the skeleton buttons ---------- */
+.s4-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.s4-3d canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
 }

@@ -161,6 +161,7 @@ Rules for every task:
   - `tests/flameField.test.ts`: one draw object, capacity 96, and the per-instance attributes vary.
 
   All of these run in Node: three.js geometry and FBX parsing need no WebGL, and fake textures stand in for images.
+- **As built:** `src/three/textures.ts` (spiral and flame as pixel arrays) and `onReleaseScreen` in `scenePrep.ts`. Six Loading A parts: Portal, Skeleton model, Skeleton moves, Walk and jump moves, Spider and fur, 3D shaders (Screen 4 has 11 parts). The FBX's picture names go to a blank image, and the fur is loaded once on its own. The kit tests parse the shipped files in Node through `tests/helpers/crewAssets.ts`.
 - **Verify:** `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
 
 ## W8 (F17.8) Motion and timing (pure)
@@ -169,6 +170,7 @@ Rules for every task:
   - `tests/emergeTimeline.test.ts`: the starts are 1000, 1800, 2600, and 3400 ms; bloom is off before 1000 ms, on from 1000 ms, and off after the fourth landing; it is never on for the return visit or with reduced motion;
   - `tests/lookAround.test.ts`: the order is left, right, up, centre; the gaps are 2.5 to 4 s; it is seeded and stops when picked;
   - `tests/spiderMotion.test.ts`: crawling stays on the sill for 10,000 steps, turns at the ends, has no allocation, and is seeded.
+- **As built:** `stepDirector` takes the picked index, so picking stops the look-around and restarts its schedule afterwards.
 - **Verify:** `npx vitest run tests/emergeTimeline.test.ts tests/lookAround.test.ts tests/spiderMotion.test.ts && npm run typecheck`
 
 ## W9 (F17.9) Screen 4 3D scene
@@ -182,6 +184,10 @@ Rules for every task:
   6. Handle context loss and fall back to the skull tray.
   7. Dispose, and write the `scene_memory` log line.
 - **Tests:** `tests/crewSceneLayout.test.ts` and `tests/screen4Scene.test.ts` (fake renderer and kits: one lease, bloom on and off calls at the right times, the watcher never updated, the pause rules, and dispose counts).
+- **As built:**
+  - also changed: `screen4Ui.ts` (`arrivedFrom`), `TransitionLoading.tsx` (sets it in `onDark`), and `screen4.css` (the 3D layer, Stop and Complete above it);
+  - there is no Preview pop-up on Screen 4, so only the hidden tab pauses the loop;
+  - a lost context goes to the skull tray at once.
 - **Verify:** `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 - **Screenshots:**
   - at 0.5 s: no bloom, the portal violet and glowing at 0.65;
