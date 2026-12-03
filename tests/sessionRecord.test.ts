@@ -61,7 +61,7 @@ describe('the session record', () => {
     clearSessionRecord(s);
     expect(s.removals).toEqual([SESSION_KEY]);
     clearAllSession(s);
-    expect(s.removals.slice(1)).toEqual([SESSION_KEY, 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.run.v1']);
+    expect(s.removals.slice(1)).toEqual([SESSION_KEY, 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.run.v1', 'patchbay.crew4.v1']); // F17.6: the Screen 4 skeleton places too
     expect([...s.data.keys()].sort()).toEqual(['patchbay.journal.v1', 'patchbay.studio-layout.v1']);
     expect(() => { clearSessionRecord(throwingStorage); clearAllSession(throwingStorage); clearAllSession(undefined); }).not.toThrow();
   });

@@ -9,6 +9,7 @@
 // @node: F17.1 (the loading view between screens; no Stop bar on it)
 // @node: F17.2 (Loading A and B draw the loading view; the target fades in from black; Screen 4 closes its decoded pictures)
 // @node: F17.3 (the new minimal Screen 4, lazy and without the Stop bar; the run controls go to Screen 5)
+// @node: F17.6 (the Screen 4 skeleton places are loaded and saved while the Studio is shown)
 // The Studio shell. Screen 3 is the locked, non-scrolling Halloween studio: the lava oval bar on top (Project icon
 // and the Start/Stop toggle), the Sandbox stage on the left, one right-hand panel, and the round icon toolbar on the
 // far right edge, with the ground layer and the sitting skeleton drawn on top (they never take a click).
@@ -56,6 +57,7 @@ import { closePopup, openPopup, setSplit } from '../store/screen3Ui';
 import { SplitDivider } from './screen3/SplitDivider';
 import { LazyPart } from './screen3/LazyPart';
 import { releasePictures } from '../three/scenePrep';
+import { useCrewAssignPersistence } from '../hooks/useCrewAssign';
 import { TransitionLoading } from './loading/TransitionLoading';
 
 export interface StudioLayoutProps {
@@ -159,6 +161,7 @@ export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError,
 /** Screen 3 gets the locked Halloween root; Screens 4 and 5 keep the Stop bar above their page. */
 function StudioRoot({ harness, children }: { harness?: HarnessActions; children: ReactNode }) {
   const view = useShellView();
+  useCrewAssignPersistence();
   const studio = view.screen === 'studio';
   // F17.3: Screen 4 has no Stop bar (each lit window has its own Stop); Screen 5 keeps it until F17.11.
   const withBar = view.screen === 'domain';

@@ -447,3 +447,66 @@
 .s4-strand--lit .s4-strand__glow {
   stroke: rgba(255, 210, 122, 0.2);
 }
+
+/* ---------- @node: F17.6 The four skeleton controls ----------
+   Tray (no 3D): a round skull button whose bottom centre is the skeleton's feet point (--fx, --fy in picture px).
+   3D (F17.9): a transparent button the scene moves over its skeleton every frame. Picked: a gold ring. */
+
+.s4-hits {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.s4-skel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 40% 40% 12px 12px;
+  color: var(--s3-text);
+}
+
+.s4-skel:active {
+  cursor: grabbing;
+}
+
+.s4-hits--tray .s4-skel {
+  --size: max(40px, calc(52px * var(--bg-s)));
+  left: calc(var(--bg-x) + var(--fx) * var(--bg-s) * 1px - var(--size) / 2);
+  top: calc(var(--bg-y) + var(--fy) * var(--bg-s) * 1px - var(--size));
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--s3-line-hi);
+  background: radial-gradient(circle at 50% 40%, #232326, #0c0c0e);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+  transition: left 220ms ease-out, top 220ms ease-out;
+}
+
+.s4-skel:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 3px;
+}
+
+.s4-skel[data-picked='true'] {
+  outline: 2px dashed var(--s3-gold-hi);
+  outline-offset: 4px;
+  box-shadow: 0 0 16px 2px rgba(255, 196, 90, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s4-hits--tray .s4-skel {
+    transition: none;
+  }
+}

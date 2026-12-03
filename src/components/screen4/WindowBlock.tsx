@@ -25,9 +25,11 @@ export interface WindowBlockProps {
   onDim(area: WindowPlace['area']): void;
   onStop(area: WindowPlace['area']): void;
   onComplete(area: WindowPlace['area']): void;
+  /** @node: F17.6 A skeleton is picked: the frame places it here instead. */
+  placing?: number | null;
 }
 
-export function WindowBlock({ place, lit, line, onOpen, onDim, onStop, onComplete }: WindowBlockProps) {
+export function WindowBlock({ place, lit, line, onOpen, onDim, onStop, onComplete, placing = null }: WindowBlockProps) {
   const { area } = place;
   const label = areaLabel(area);
   const style = { '--cx': place.cx, '--cy': place.cy, '--w': place.w } as CSSProperties;
@@ -40,8 +42,8 @@ export function WindowBlock({ place, lit, line, onOpen, onDim, onStop, onComplet
       <button
         type="button"
         className="s4-win-frame"
-        aria-label={lit ? `Open ${label}` : `${label}: ${DIM_HINT.toLowerCase()}`}
-        title={lit ? `Open ${label}` : DIM_HINT}
+        aria-label={placing ? `Place Skeleton ${placing} on ${label}` : lit ? `Open ${label}` : `${label}: ${DIM_HINT.toLowerCase()}`}
+        title={placing ? `Place Skeleton ${placing} here` : lit ? `Open ${label}` : DIM_HINT}
         onClick={() => (lit ? onOpen(area) : onDim(area))}
       >
         <span className="s4-win-light" aria-hidden="true" />

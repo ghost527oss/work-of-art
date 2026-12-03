@@ -117,7 +117,8 @@ describe('the look (CSS rules)', () => {
     expect(css).not.toMatch(/\.s4-win:hover/);
   });
   it('reduced motion: no lift and no transition; touch screens: the controls always show', () => {
-    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    const blocks = css.split('@media (prefers-reduced-motion: reduce)').slice(1);
+    const reduced = blocks.find((b) => b.includes('.s4-win,')) ?? '';
     expect(reduced).toContain('transform: none');
     expect(reduced).toContain('transition: none');
     expect(css).toMatch(/@media \(hover: none\) \{\s*\.s4-win\[data-lit='true'\] \.s4-win-actions \{\s*opacity: 1;\s*visibility: visible;/);
