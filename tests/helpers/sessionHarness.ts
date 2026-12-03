@@ -16,7 +16,7 @@ import type { LayoutState } from '../../src/store/layoutSlice';
 import { attachSessionPersistence } from '../../src/store/sessionPersistence';
 import { createSessionStore } from '../../src/store/sessionStore';
 import { INITIAL_VIEW, viewWhenStudio, type ShellView } from '../../src/store/shellView';
-import { createStore, initialState, type StudioState } from '../../src/store/useStudioStore';
+import { createStore, initialState, type Store, type StudioState } from '../../src/store/useStudioStore';
 import type { ApiError, RepoRequest, RepoSnapshot } from '../../src/types/contracts';
 import { IngestError } from '../../src/engine/githubSource';
 import { recordingStorage } from './sessionFakes';
@@ -35,7 +35,8 @@ export function network(): Network { return { repos: new Map(), requests: [] }; 
 
 const fast = { yieldToMain: async () => undefined };
 
-export function makePage(storage: Storage, net: Network) {
+/** `opts.screenRestored` (F17.1) is passed to the session controller as the app does; the other callers leave it out. */
+export function makePage(storage: Storage, net: Network, opts: { screenRestored?(shell: Store<ShellView>): void } = {}) {
   let clock = 1_000_000;
   let ids = 0;
   const timers: Array<{ fn: () => void; at: number; id: number; live: boolean }> = [];
@@ -67,7 +68,7 @@ export function makePage(storage: Storage, net: Network) {
   const harness = createHarnessController(studio, layout, { storage, setTimer, clearTimer, now, newId: () => `id${++ids}`, cancelAI: () => undefined, page: { logRestored: false } });
   const scan = createScanController(studio, { now, scan: (i, o) => scanProject(i, { ...o, ...fast }), ...fast });
   const preview = createPreviewController(studio, { now, setTimer, clearTimer, raf: async () => undefined, addMessageListener: () => () => undefined });
-  const sessionCtl = createSessionController({ studio, shell, session, ingestion: ingestion.actions, preview: preview.actions, storage, setTimer, clearTimer, now, page: { started: false } });
+  const sessionCtl = createSessionController({ studio, shell, session, ingestion: ingestion.actions, preview: preview.actions, storage, setTimer, clearTimer, now, page: { started: false }, ...(opts.screenRestored ? { screenRestored: () => opts.screenRestored!(shell) } : {}) });
   const offSession = sessionCtl.attach();
   const offSave = attachSessionPersistence({ studio, shell, session, storage, now });
 

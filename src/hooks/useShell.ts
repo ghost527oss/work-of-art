@@ -1,4 +1,5 @@
 // @node: F3.2
+// @node: F17.1 (Screen 4 and Screen 5 are reached through the loading screen; a restored Screen 4 or 5 too)
 // The screen store (plain data, NOT saved in 2A), its selector hook, the actions, and the
 // effect that returns to the Studio screen whenever the experience leaves `studio`.
 import { useEffect, useSyncExternalStore } from 'react';
@@ -7,8 +8,11 @@ import {
   INITIAL_VIEW,
   backToSkeleton,
   backToStudio,
+  loadingBack,
+  loadingDone,
   openDomain,
   openSkeleton,
+  viaLoading,
   viewWhenStudio,
   type AreaId,
   type ShellView,
@@ -21,10 +25,16 @@ export function useShellView(): ShellView {
 }
 
 export const shellActions = {
-  openSkeleton: (): void => shellStore.update(openSkeleton),
-  openDomain: (area: AreaId): void => shellStore.update((v) => openDomain(v, area)),
-  backToSkeleton: (): void => shellStore.update(backToSkeleton),
+  openSkeleton: (): void => shellStore.update((v) => viaLoading(v, openSkeleton(v))),
+  openDomain: (area: AreaId): void => shellStore.update((v) => viaLoading(v, openDomain(v, area))),
+  backToSkeleton: (): void => shellStore.update((v) => viaLoading(v, backToSkeleton(v))),
   backToStudio: (): void => shellStore.update(backToStudio),
+  /** The loading screen faded to black: show its target screen. */
+  loadingDone: (): void => shellStore.update(loadingDone),
+  /** Back on the loading screen. */
+  loadingBack: (): void => shellStore.update(loadingBack),
+  /** A session restore set Screen 4 or 5 directly: show its loading screen first (Back then returns to Screen 3). */
+  loadRestored: (): void => shellStore.update((v) => viaLoading(INITIAL_VIEW, v)),
   reset: (): void => shellStore.setState(INITIAL_VIEW),
 };
 

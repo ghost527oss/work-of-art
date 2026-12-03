@@ -1,4 +1,5 @@
 // @node: F10.4
+// @node: F17.1 (a restored Screen 4 or 5 is shown through its loading screen in the app: the optional `screenRestored`)
 // The session controller (design 8.2): startup restore once per page load, resume, apply the screen and the
 // Sandbox settings after the load, cancel and failure handling, Back to Start, and Reset session.
 // It copies nothing that 2A, 2B, 2C, or 2F already restore.
@@ -14,11 +15,11 @@ import { clearAllSession, clearSessionRecord, loadSession, type SessionRecord } 
 import {
   applied, begin, cancelled, createSessionStore, failed, loaded, markApplied, resetSessionStore, RESET_NOTICE, setRecord, type SessionStoreState,
 } from '../store/sessionStore';
-import { INITIAL_VIEW, openDomain, openSkeleton, type ShellView } from '../store/shellView';
+import { INITIAL_VIEW, openDomain, openSkeleton, savedScreenOf, type ShellView } from '../store/shellView';
 import { studioStore, type Store, type StudioState } from '../store/useStudioStore';
 import type { IngestionActions } from './useIngestion';
 import type { PreviewActions } from './usePreview';
-import { shellStore } from './useShell';
+import { shellActions, shellStore } from './useShell';
 
 export interface SessionDeps {
   studio: Store<StudioState>;
@@ -32,6 +33,8 @@ export interface SessionDeps {
   now(): number;
   /** Shared by the controllers of one page, so the automatic restore starts once (React's double effect). */
   page: { started: boolean };
+  /** F17.1: called after the saved screen is applied. The app passes `shellActions.loadRestored`, so Screen 4 or 5 opens through its loading screen. */
+  screenRestored?(): void;
 }
 
 export interface SessionActions {
@@ -71,7 +74,7 @@ export function createSessionController(deps: SessionDeps): SessionController {
     if (s.status !== 'applying' || !s.record) return;
     const r = s.record;
     const snap = studio.getState().snapshot;
-    const view = shell.getState();
+    const view = savedScreenOf(shell.getState());
     const screenNo = view.screen === 'domain' ? 5 : view.screen === 'skeleton' ? 4 : 3;
     const now = deps.now();
     studio.update((st) => {
@@ -86,6 +89,7 @@ export function createSessionController(deps: SessionDeps): SessionController {
   function applyScreen(r: SessionRecord): void {
     if (r.screen.screen === 'skeleton') shell.update(openSkeleton);
     else if (r.screen.screen === 'domain' && r.screen.area) { shell.update(openSkeleton); shell.update((v) => openDomain(v, r.screen.area!)); }
+    if (r.screen.screen !== 'studio') deps.screenRestored?.();
     session.update((s) => markApplied(s, 'screen'));
   }
 
@@ -213,7 +217,7 @@ export function useSessionView(): SessionStoreState {
 export function useSessionRestore(ingestion: IngestionActions, preview: SessionDeps['preview']): SessionActions {
   const controller = useMemo(() => createSessionController({
     studio: studioStore, shell: shellStore, session: sessionStore, ingestion, preview, storage: browserStorage(),
-    setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>), now: () => Date.now(), page: pageFlags,
+    setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>), now: () => Date.now(), page: pageFlags, screenRestored: shellActions.loadRestored,
   }), [ingestion, preview]);
   useEffect(() => {
     const detach = controller.attach();

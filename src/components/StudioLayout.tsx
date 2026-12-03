@@ -6,6 +6,7 @@
 // @node: F16.10 (the merged Project section, lazy, in the Project panel)
 // @node: F16.15 (the Edit workspace: ribbon tabs and canvas, lazy, in the Edit panel)
 // @node: F16.4 (Screen 3 redesign: lava bar, Sandbox stage, one right panel with tabs, round icon toolbar, locked page)
+// @node: F17.1 (the loading view between screens; no Stop bar on it)
 // The Studio shell. Screen 3 is the locked, non-scrolling Halloween studio: the lava oval bar on top (Project icon
 // and the Start/Stop toggle), the Sandbox stage on the left, one right-hand panel, and the round icon toolbar on the
 // far right edge, with the ground layer and the sitting skeleton drawn on top (they never take a click).
@@ -157,9 +158,10 @@ export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError,
 function StudioRoot({ harness, children }: { harness?: HarnessActions; children: ReactNode }) {
   const view = useShellView();
   const studio = view.screen === 'studio';
+  const heavy = view.screen === 'skeleton' || view.screen === 'domain';
   return (
     <div className={studio ? 'studio-root s3-root' : 'studio-root'}>
-      {harness && !studio && <HarnessBar harness={harness} />}
+      {harness && heavy && <HarnessBar harness={harness} />}
       {children}
     </div>
   );
@@ -182,6 +184,8 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
   useEffect(() => { if (aiHidden) assistant.discardHeld?.(); }, [aiHidden, assistant]);
 
   if (!snapshot) return null;
+
+  if (view.screen === 'loading') return <LoadingPlaceholder />;
 
   if (view.screen === 'skeleton') {
     return (
@@ -212,6 +216,15 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
       journal={journal} session={session} crew={crew} snapshot={snapshot} work={work} log={log} layout={layout}
     />
   );
+}
+
+/** F17.1: shows the target screen on the next frame (F17.2 replaces this with Loading A and B). */
+function LoadingPlaceholder() {
+  useEffect(() => {
+    const id = requestAnimationFrame(() => shellActions.loadingDone());
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <main className="studio-loading" aria-busy="true" />;
 }
 
 type Screen3Props = StudioLayoutProps & {
