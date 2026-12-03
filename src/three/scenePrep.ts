@@ -67,6 +67,8 @@ export const PREP_PARTS: readonly PrepPart[] = [
   { id: 's4-window', screen: 4, kind: 'image', url: `${BASE}${SCREEN4_ASSETS.windowFrame}`, label: 'Window frame picture' },
   // @node: F17.3 The Screen 4 code chunk, so the screen shows at once after the fade.
   { id: 's4-code', screen: 4, kind: 'task', url: 'task:s4-code', label: 'Screen 4 code', run: async () => { await import('../components/screen4/Screen4'); } },
+  // @node: F17.4 The windows' bug counts and Security matches, computed before the screen shows.
+  { id: 's4-data', screen: 4, kind: 'task', url: 'task:s4-data', label: 'Window data', run: async () => { (await import('../components/screen4/windowData')).prepareWindowData(); } },
 ];
 
 /** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */

@@ -229,7 +229,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - **Text** has `text-shadow: 0 1px 3px #000, 0 0 8px #000`, so the labels read on the bright web strands. W4 measures the contrast on screenshots.
 
 ### 7.3 Data
-- **Counts** come from `src/engine/areaBugs.ts` (pure, reads only): `areaBugCounts(findings, files)`, `securityFindingIds`, `findingsInAreas`, and `spiderCount`.
+- **Counts** come from `src/engine/areaBugs.ts` (pure, reads only): `areaBugCounts(findings, files)`, `securityFindingIds`, `findingsInAreas`, `spiderCount`, and `spiderCounts`. A finding counts in every area in its `areas` list (as Screen 5's table lists it). The result is cached once per input change (`windowData`), and the Loading A part "Window data" fills the cache.
+- **Measured from the picture** (alpha channel): the opening is x 152 to 359 and y 97 to 383, and the sill plank's top is y 411, spanning x 35 to 477 (of 512).
 - **Security matching** lives in `src/config/securityMatch.ts`, as in requirement R5.5. `isSecurityFile(path, labels)` splits the path on `/`, `.`, `-`, and `_`, and matches case-insensitively.
 - **Count line:** the pure `windowLine({ scanStatus, count, state })` turns the state into words. The state is `null`, `'waiting'`, `'stopped'`, `'pending'`, or `{ complete, left }`.
 - **Lit:** `litAreas` comes from the assignment store (W6). In W4 and W5 Screen 4 has no assignments yet, so every window is dim in the live app. The lit look and the hover controls are checked on a static-markup page in the browser (section 19).

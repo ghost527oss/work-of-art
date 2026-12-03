@@ -173,3 +173,195 @@
     transition: none;
   }
 }
+
+/* ---------- @node: F17.4 The four broken wooden windows ----------
+   Each group box is the frame's square box in picture px (--cx, --cy, --w), mapped by --bg-*. The title sits above,
+   the count line below. Dim: darkened wood, charcoal opening. Lit: a golden-amber halo that follows the wood (drop-shadow
+   on the picture) and a golden light in the opening. Hover / focus on a lit window lifts it and shows Stop and Complete. */
+
+.s4-windows {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.s4-win {
+  position: absolute;
+  left: calc(var(--bg-x) + (var(--cx) - var(--w) / 2) * var(--bg-s) * 1px);
+  top: calc(var(--bg-y) + (var(--cy) - var(--w) / 2) * var(--bg-s) * 1px);
+  width: calc(var(--w) * var(--bg-s) * 1px);
+  height: calc(var(--w) * var(--bg-s) * 1px);
+  pointer-events: auto;
+  transition: transform 180ms ease-out;
+}
+
+.s4-win-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.s4-win-light {
+  position: absolute;
+  left: 29.7%;
+  top: 18.9%;
+  right: 29.7%;
+  bottom: 25%;
+  background: #0d0d10;
+  transition: background-color 180ms ease-out;
+}
+
+.s4-win-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  filter: brightness(0.45) saturate(0.7);
+  transition: filter 180ms ease-out;
+}
+
+.s4-win-title,
+.s4-win-count {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  /* A small dark pill keeps the words readable where they cross the bright web strands (contrast >= 4.5:1). */
+  padding: 0.08em 0.6em 0.12em;
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.78);
+  text-shadow: 0 1px 2px #000;
+}
+
+.s4-win-title {
+  bottom: calc(100% + 2px);
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-weight: 700;
+  font-size: clamp(11px, calc(15px * var(--bg-s)), 22px);
+  letter-spacing: 0.03em;
+  color: var(--s3-dim);
+}
+
+.s4-win-count {
+  top: calc(100% + 1px);
+  font-size: clamp(10px, calc(12.5px * var(--bg-s)), 18px);
+  color: var(--s3-text);
+}
+
+.s4-win-flame {
+  color: #ffb347;
+}
+
+.s4-win-frame:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+}
+
+/* Lit: golden-amber halo along the wood, golden light inside. */
+.s4-win[data-lit='true'] .s4-win-img {
+  filter: drop-shadow(0 0 calc(14px * var(--bg-s)) rgba(255, 186, 72, 0.7)) drop-shadow(0 0 3px rgba(255, 214, 140, 0.9));
+}
+
+.s4-win[data-lit='true'] .s4-win-light {
+  background: radial-gradient(ellipse at 50% 55%, #ffe9a8 0%, #ffc24a 55%, #b86414 100%);
+}
+
+.s4-win[data-lit='true'] .s4-win-title {
+  color: var(--s3-gold-hi);
+}
+
+/* Hover or keyboard focus on a lit window: lift it a little and show Stop and Complete. */
+.s4-win[data-lit='true']:hover,
+.s4-win[data-lit='true']:focus-within {
+  transform: translateY(-6px);
+}
+
+.s4-win[data-lit='true']:hover .s4-win-img,
+.s4-win[data-lit='true']:focus-within .s4-win-img {
+  filter: drop-shadow(0 0 calc(22px * var(--bg-s)) rgba(255, 186, 72, 0.85)) drop-shadow(0 0 4px rgba(255, 220, 150, 1));
+}
+
+.s4-win-actions {
+  position: absolute;
+  left: 50%;
+  top: 27%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6px * var(--bg-s));
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 140ms ease-out, visibility 0s linear 140ms;
+}
+
+.s4-win[data-lit='true']:hover .s4-win-actions,
+.s4-win[data-lit='true']:focus-within .s4-win-actions {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 140ms ease-out, visibility 0s;
+}
+
+.s4-win-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  min-height: 0;
+  margin: 0;
+  padding: 0.28em 0.7em;
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.82);
+  color: var(--s3-text);
+  font-family: inherit;
+  font-weight: 600;
+  font-size: clamp(10px, calc(12px * var(--bg-s)), 16px);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.s4-win-act:hover {
+  border-color: var(--s3-gold-hi);
+  color: var(--s3-gold-hi);
+}
+
+.s4-win-act:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+}
+
+/* Touch screens have no hover: a lit window shows its controls all the time. */
+@media (hover: none) {
+  .s4-win[data-lit='true'] .s4-win-actions {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s4-win,
+  .s4-win-img,
+  .s4-win-light,
+  .s4-win-actions {
+    transition: none;
+  }
+  .s4-win[data-lit='true']:hover,
+  .s4-win[data-lit='true']:focus-within {
+    transform: none;
+  }
+}

@@ -200,7 +200,7 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
     return (
       <>
         {fade}
-        <LazyPart name="Skeleton Crew" load={() => import('./screen4/Screen4')} props={{}} />
+        <LazyPart name="Skeleton Crew" load={() => import('./screen4/Screen4')} props={{ scan }} />
         {notice && <div className="s4-notice">{notice}</div>}
       </>
     );

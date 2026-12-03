@@ -37,3 +37,43 @@ export const SCREEN4_FRAMES = {
   /** The painted round frame at the top (with a pause mark). A painting only: no control sits in it (Q7 closed). */
   topFrame: { cx: 875.5, cy: 66, r: 33 },
 } as const;
+
+/** @node: F17.4 Limits read by Screen 4's counts (later tasks add the 3D budgets here). */
+export const SCREEN4_LIMITS = {
+  /** Burning spiders on one sill. */
+  tinyPerBlock: 8,
+  /** Burning spiders on Screen 4 in total. */
+  tinyTotal: 32,
+} as const;
+
+export interface WindowPlace {
+  area: 'frontend' | 'backend' | 'api_data' | 'security';
+  /** Frame centre and width in picture pixels. The frame picture is square (512 x 512). */
+  cx: number;
+  cy: number;
+  w: number;
+}
+
+/**
+ * @node: F17.4 The four broken wooden windows, staggered across the middle-right and right of the web (reading order
+ * Frontend, Backend, APIs & Data, Security). Tuned on screenshots so no window covers the Return ring, the preview
+ * box, the portal, the painted top frame, or the watcher's corner.
+ */
+export const SCREEN4_WINDOWS: readonly WindowPlace[] = [
+  { area: 'frontend', cx: 590, cy: 240, w: 188 },
+  { area: 'backend', cx: 1105, cy: 190, w: 176 },
+  { area: 'api_data', cx: 835, cy: 475, w: 188 },
+  { area: 'security', cx: 1195, cy: 528, w: 176 },
+];
+
+/**
+ * Where the opening and the sill plank are inside window-frame.png (512 x 512), as shares of its size. Measured from
+ * the picture's alpha channel (2026-12-03): the opening is x 152 to 359, y 97 to 383; the sill plank's top is y 411,
+ * and it spans x 35 to 477.
+ */
+export const WINDOW_FRAME_PICTURE = {
+  opening: { x0: 152 / 512, y0: 97 / 512, x1: 360 / 512, y1: 384 / 512 },
+  sillTop: 411 / 512,
+  sillX0: 35 / 512,
+  sillX1: 477 / 512,
+} as const;

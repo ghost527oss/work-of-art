@@ -113,7 +113,9 @@ describe('Screen 4 is minimal', () => {
     expect(m).toContain('--bg-s:1.00000');
   });
   it('has nothing else: no run controls, pop-up buttons, Stop bar, or global Stop / Complete', () => {
-    expect(buttons(m)).toEqual(['']); // the one Return button, which draws no text
+    // Only the Return button and the four window frames (F17.4); Stop and Complete appear only on a lit window.
+    const names = [...m.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((x) => x[1]);
+    expect(names).toEqual(['Frontend: place a skeleton here first', 'Backend: place a skeleton here first', 'APIs &amp; Data: place a skeleton here first', 'Security: place a skeleton here first', 'Return to Studio']);
     for (const t of ['stop-bar', 'run-panel-heading', 'Preview', 'Crew narration', 'Resume', 'What was', 'Approve', 'Complete', 'Command', 'Worker slots']) expect(m).not.toContain(t);
   });
   it('has a polite live region and no emoji', () => {
