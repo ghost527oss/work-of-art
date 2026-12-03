@@ -13,7 +13,7 @@ Everything below was read from `main` at `512cb51`. Items marked **Inspect first
 | Q5 | **Closed:** the dark charcoal gradient. `SCREEN4_ASSETS.loadingBg = null`, so no picture is requested. | 4.5 |
 | Q6 | After Complete, the window's spiders stay away until the next scan result. The "N left" text stays. | 13.3 |
 | Q7 | **Closed:** no control in the painted top frame. Screen 4 has no global Stop / Complete button. | 5, 12 |
-| Q8 | **Open.** Stop on one window while the run also covers other windows: stop the run, then start a new run for the other lit windows that still have work. | 11.4 |
+| Q8 | **Answered by the user (2026-12-03):** Stop on one window stops only that window; the other lit windows keep working. W10 chooses the mechanism (section 11.4). | 11.4 |
 
 ## 1. What exists today (read from the repo)
 | Need | Existing piece | Fact that shapes the design |
@@ -380,7 +380,8 @@ interface AssignState {
   consent: boolean;                      // memory only, never saved
 }
 ```
-- Functions: `assign`, `sendBack` (refused with "Stop the run first" while the run covers that area), `pick`, `cancelPick`, `markPending`, `clearPending`, `complete`, and `litAreas`.
+- Functions (W6 builds `assign`, `sendBack`, `pick`, `cancelPick`, `countOn`, `litAreas`, and `onWindow`; W10 adds `markPending`, `clearPending`, and `complete`). `sendBack` is refused with "Stop the run first" only for the **last** skeleton on a window the run covers.
+- **W6 as built:** the store state is `{ place, picked }`. `pending`, `autoStart`, `completed`, and `consent` arrive with W10 and W13. The app store, its actions, and the save hook live in `src/hooks/useCrewAssign.ts`. Slot positions and the drop test live in `src/components/screen4/crewSlots.ts`. One input component (`SkeletonHits`) serves both the skull tray and the 3D scene. Send back is by drag off, by picking and then clicking the bare picture, or with Delete or Backspace (no extra menu on Screen 4).
 - A refusal returns `{ state, reason }`, where the state is the same object.
 
 ### 10.2 Saving (`src/store/crewAssignStorage.ts`)
@@ -416,12 +417,14 @@ interface AssignState {
 - A manual Start on Screen 5 uses a wrapped `CrewRunLive` that adds `areas: activeAreas`.
 
 ### 11.4 Stop and Complete on one window (R11.2, R11.3)
-- **`stopWindow(area)`:**
+- **`stopWindow(area)`** (Q8: only that window stops; the other lit windows keep working):
   1. mark `area` as `stopped` in the assignment store;
-  2. if the active run covers `area`, call the plain `harness.stop()`;
-  3. if the run also covered other active areas that still have findings, start a new run for exactly those areas once the stop has ended the run (`crewRun.status === 'stopped'`).
+  2. if the active run covers only `area`, call the plain `harness.stop()`;
+  3. if the run also covers other lit windows, their work must go on. W10 first reads the crew loop again (**Inspect first**) and chooses between:
+     - (a) within E1: skip the stopped area's remaining items as the loop reaches them (an `areas` filter that the loop reads per item);
+     - (b) a new exception E3, put to the user before any code: a `dropArea(area)` action that marks that area's waiting items skipped.
 
-  `autoStart` stays true for those areas.
+     Restarting the run for the other windows is not used, because it would visibly interrupt them (a new measure and audit).
 - **`completeWindow(area)`:** runs `stopWindow(area)`, then `complete([area], counts, scanRef)`, then the Screen 4 victory for that window (13.2).
 - Both are pure transitions plus one effect, tested with the existing fake crew deps.
 

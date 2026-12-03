@@ -1475,7 +1475,7 @@ Known limits (Unverified or not done): text buttons *inside* panel content (AI C
 - verify: `npx vitest run tests/shapeModel.test.ts tests/editDock.test.tsx tests/screen3Polish.test.tsx && npm run typecheck`
 
 ## F17 — Screen 4 Skeleton Crew, loading screens A and B, Screen 5 link (Phase 4)
-plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 and F17.2 built (PR #19). F17.3 to F17.5 approved for modification** ("Go W3 to W5", after the minimal Screen 4 revision of 2026-12-03). Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
+plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 approved for modification** ("Go W6 to W9", 2026-12-03). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
 Contract: A full-screen dark Screen 4 on the user's spider-web picture.
 - Screen 4 is minimal: the Return ring, a static preview card, the portal, the skeletons, the windows, and the spiders. Every run control lives on Screen 5.
 - Four 3D skeletons come out of a violet 3D portal at the bottom-left, under a timed bloom.

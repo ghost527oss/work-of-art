@@ -1,7 +1,7 @@
 # Tasks: 17 skeleton-crew-screen4 (Phase 4)
 
 These tasks build `design.md` to meet `requirements.md`; both are in this folder. Every task uses `plan_id: P4-S4` and the F17 nodes in `traceability/PLAN.md`. Active product phase: **Phase 4**.
-Status: **W1 and W2 built (PR #19). W3 to W5 approved ("Go W3 to W5", 2026-12-03)** after the minimal Screen 4 revision. E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
+Status: **W1 to W5 built (PR #19). W6 to W9 approved ("Go W6 to W9", 2026-12-03).** E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
 
 ## How each task runs
 1. **Wait for your explicit "Go" naming the task**, or a group such as "Go W3 to W5". A "Go" covers only the tasks it names.
@@ -26,7 +26,7 @@ Rules for every task:
 - Later sub-phases use `feat/phase4-screen4-*` branches. Nothing is committed directly to `main`.
 
 ## Assets (supplied in `public/asset/screen4/`)
-`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Q5 and Q7 are closed. Q8 (Stop on one window of a multi-window run) is open.
+`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Q5, Q7, and Q8 are closed (Q8: Stop on one window stops only that window; the others keep working).
 
 ## Task index
 | # | Node | Sub-phase | Goal | Depends on |
