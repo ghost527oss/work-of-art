@@ -43,6 +43,31 @@ describe('the background map at every screen shape (R3.6)', () => {
       expect(b.y0 - 26, p.area).toBeGreaterThanOrEqual(S.y0); // the title pill above it
     }
   });
+  it('the longest count line stays on screen at its real size (nowrap on wide screens, wrapped under the frame on phones)', () => {
+    const longest = 'Waiting for you: open this window';
+    for (const [vw, vh] of SIZES) {
+      const m = bgMap(vw, vh);
+      const font = Math.min(18, Math.max(9, 12.5 * m.s));
+      for (const p of SCREEN4_WINDOWS) {
+        const frame = p.w * m.s;
+        const natural = longest.length * 0.56 * font + 1.2 * font; // text plus the pill's padding
+        const width = vw <= 900 || vh > vw ? Math.min(natural, frame + 16) : natural;
+        const cx = m.x + p.cx * m.s;
+        expect(cx - width / 2, `${p.area} at ${vw}x${vh}`).toBeGreaterThanOrEqual(-1);
+        expect(cx + width / 2, `${p.area} at ${vw}x${vh}`).toBeLessThanOrEqual(vw + 1);
+      }
+    }
+  });
+  it('the skeleton buttons never overlap at the bottom (as wide as the slot gap allows, 36 px or more when it fits)', async () => {
+    const { skeletonBox } = await import('../src/three/crewSceneLayout');
+    const { BOTTOM_SLOTS, GROUND_FEET_Y } = await import('../src/components/screen4/crewSlots');
+    for (const [vw, vh] of SIZES) {
+      const v = { w: vw, h: vh, map: bgMap(vw, vh) };
+      const boxes = ([1, 2, 3, 4] as const).map((id) => skeletonBox(v, BOTTOM_SLOTS[id], GROUND_FEET_Y, 40, SCREEN4_3D.skeleton.heightPx, 1));
+      for (let i = 1; i < 4; i++) expect(boxes[i]!.x, `${vw}x${vh}`).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.w - 0.5);
+      for (const b of boxes) expect(b.w).toBeGreaterThanOrEqual(Math.min(36, 90 * v.map.s) - 1e-9);
+    }
+  });
   it('on screens shaped like the picture it is plain cover (nothing lost, nothing letterboxed)', () => {
     expect(bgMap(1376, 768)).toEqual({ s: 1, x: 0, y: 0 });
     expect(bgMap(2752, 1536)).toEqual({ s: 2, x: 0, y: 0 });

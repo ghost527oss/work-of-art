@@ -54,8 +54,17 @@ describe('Screen 4 (R15.1 to R15.3)', () => {
     }
     expect(rule('.s4-return:focus-visible')).toContain('0 0 0 2px var(--s3-gold-hi, #ffe8b0)');
   });
-  it('the Return ring keeps a 44 px tap target on small scenes', () => {
-    expect(rule('.s4-return::before')).toContain('inset: min(0px, calc((100% - 44px) / 2));');
+  it('the Return ring keeps a 44 px tap target on small scenes, kept on screen at the left and top edges', () => {
+    const r = rule('.s4-return::before');
+    expect(r).toContain('width: max(100%, 44px);');
+    expect(r).toContain('height: max(100%, 44px);');
+    expect(r).toContain('left: max(min(0px, calc((100% - 44px) / 2)), calc(-1 * (var(--bg-x) + (var(--cx) - var(--r)) * var(--bg-s) * 1px)));');
+    expect(r).toContain('top: max(min(0px, calc((100% - 44px) / 2)), calc(-1 * (var(--bg-y) + (var(--cy) - var(--r)) * var(--bg-s) * 1px)));');
+  });
+  it('Stop and Complete keep a 24 px target with a 4 px gap; the Screen 5 menu button is 44 px on phones', () => {
+    expect(rule('.s4-win-act')).toContain('min-height: 24px;');
+    expect(rule('.s4-win-actions')).toContain('gap: max(4px, calc(6px * var(--bg-s)));');
+    expect(rule('  .s5-root .s5-stop-btn .s3-btn-face')).toContain('width: 44px;');
   });
   it('the victory and the window moves are spoken (fixed phrases)', () => {
     const src = read('src/components/screen4/Screen4.tsx');

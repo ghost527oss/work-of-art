@@ -60,7 +60,9 @@ describe('skeletonBox', () => {
     expect(b.x + b.w / 2).toBeCloseTo(feet.x, 6);
     expect(b.h).toBeCloseTo(116 * v.map.s, 6);
     const small = skeletonBox(views[3]!, 560, 742, 0, 116, 0.2);
-    expect(small.w).toBeGreaterThanOrEqual(36);
+    // F17.14: at least 36 px wide, unless the bottom slots are closer than that (then the slot gap, so none overlap).
+    expect(small.w).toBeGreaterThanOrEqual(Math.min(36, 90 * views[3]!.map.s) - 1e-9);
+    expect(small.w).toBeLessThanOrEqual(90 * views[3]!.map.s + 1e-9);
     expect(small.h).toBeGreaterThanOrEqual(44);
   });
 });

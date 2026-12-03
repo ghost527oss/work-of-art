@@ -118,11 +118,15 @@
   transition: color 160ms ease-out, box-shadow 160ms ease-out;
 }
 
-/* @node: F17.14 On a small scene the painted ring is small; the button still takes a 44 px tap (an invisible margin). */
+/* @node: F17.14 On a small scene the painted ring is small; the button still takes a 44 px tap (an invisible margin),
+   kept on screen at the left and top edges. */
 .s4-return::before {
   content: '';
   position: absolute;
-  inset: min(0px, calc((100% - 44px) / 2));
+  left: max(min(0px, calc((100% - 44px) / 2)), calc(-1 * (var(--bg-x) + (var(--cx) - var(--r)) * var(--bg-s) * 1px)));
+  top: max(min(0px, calc((100% - 44px) / 2)), calc(-1 * (var(--bg-y) + (var(--cy) - var(--r)) * var(--bg-s) * 1px)));
+  width: max(100%, 44px);
+  height: max(100%, 44px);
   border-radius: 50%;
 }
 
@@ -354,7 +358,7 @@
   translate: -50% 0;
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--bg-s));
+  gap: max(4px, calc(6px * var(--bg-s)));
   opacity: 0;
   visibility: hidden;
   transition: opacity 140ms ease-out, visibility 0s linear 140ms;
@@ -558,7 +562,8 @@
 }
 
 .s4-hits--tray .s4-skel {
-  --size: max(40px, calc(52px * var(--bg-s)));
+  /* @node: F17.14 At most the gap between two bottom slots (90 picture px), so neighbours never overlap. */
+  --size: min(max(40px, calc(52px * var(--bg-s))), calc(90px * var(--bg-s)));
   left: calc(var(--bg-x) + var(--fx) * var(--bg-s) * 1px - var(--size) / 2);
   top: calc(var(--bg-y) + var(--fy) * var(--bg-s) * 1px - var(--size));
   width: var(--size);
@@ -1201,6 +1206,22 @@
   }
 }
 
+/* @node: F17.14 Narrow or portrait screens: on the small Screen 4 scene a window's count line wraps under its frame
+   instead of running off the screen. Stop and Complete keep a 24 px target everywhere. */
+@media (max-width: 900px), (orientation: portrait) {
+  .s4-win-count {
+    white-space: normal;
+    width: max-content;
+    max-width: calc(var(--w) * var(--bg-s) * 1px + 16px);
+    text-align: center;
+    line-height: 1.2;
+  }
+}
+
+.s4-win-act {
+  min-height: 24px;
+}
+
 /* @node: F17.14 Phones: the four top pills do not fit with their words, so they become round 44 px icon buttons. The
    words stay in the button (read out as its name), only hidden from view. */
 @media (max-width: 560px) {
@@ -1210,6 +1231,11 @@
     min-height: 44px;
     padding: 0;
     justify-content: center;
+  }
+
+  .s5-root .s5-stop-btn .s3-btn-face {
+    width: 44px;
+    height: 44px;
   }
 
   .s5-root button.s5-pill > span {
