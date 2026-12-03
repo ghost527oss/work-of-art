@@ -256,6 +256,13 @@ Rules for every task:
 
 ## W15 (F17 gate)
 - **Verify:** `npm test && npm run typecheck && npm run build`, and the main chunk grows by no more than 15 KB gzip.
+- **Gate result (2026-12-03, branch `feat/phase4-screen4-victory`):**
+  - `npm test`: 255 files, 9,865 tests passed;
+  - `npm run typecheck` and `npm run build`: exit 0;
+  - main chunk 219.13 KB gzip against 275.31 KB on `main` (56 KB smaller: Screens 4 and 5 are lazy chunks);
+  - three.js is not in the main chunk's static imports; `package.json` is unchanged;
+  - `?fightDemo`, the budget warnings and `scene_memory` are not in the production build.
+  - The manual checklist below is still **Unverified**: it needs a real browser, a live AI run and the 4 GB laptop.
 - **Manual checklist (Unverified until you run it):**
   - [ ] Screen 3 -> Loading A (the warrior walks in from the left; real parts; leap) -> Screen 4 on the spider-web picture. The Return button is centred in the painted ring, and Screen 4 shows nothing but the card, the portal, the skeletons, the windows, and the spiders.
   - [ ] The portal is bottom-left and violet. The stairs and lava glow at 0.65. Bloom is off, comes on at 1 s while four skeletons come out 0.8 s apart, and goes off after the last one lands.

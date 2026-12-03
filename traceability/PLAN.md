@@ -1609,3 +1609,4 @@ Shared invariants:
 
 ### F17 gate
 - verify: `npm test && npm run typecheck && npm run build`, a main chunk growth of 15 KB gzip or less, and the manual checklist in `tasks.md` W15 (Unverified until the user runs it).
+- Result (2026-12-03): 255 files and 9,865 tests passed; typecheck and build exit 0; main chunk 219.13 KB gzip against 275.31 KB on `main`. The manual checklist is Unverified.
