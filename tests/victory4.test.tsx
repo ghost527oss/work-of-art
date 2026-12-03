@@ -68,17 +68,59 @@ describe('the victory controller', () => {
     expect(c.calls).toEqual([['api_data', [0], [BOTTOM_SLOTS[1]]]]);
     expect([...c.timers.values()].map((t) => t.ms)).toEqual([VICTORY4_SAFETY_MS]);
   });
-  it('no scene in time (no WebGL, the skull tray), or reduced motion: everyone is sent back at once', () => {
+  it('no 3D on this visit (the scene effect says so), or reduced motion: everyone is sent back at once', () => {
     const c = controller({ place: { 1: 'security', 2: 'security' } });
+    c.v.noScene();
     c.v.start('security');
-    c.fire();
     expect(c.log).toEqual(['back 1', 'back 2']);
     expect(c.v.running()).toEqual([]);
+    expect(c.timers.size).toBe(0);
+    // Said while a victory waits: it ends then.
+    const w = controller({ place: { 1: 'backend' } });
+    w.v.start('backend');
+    w.v.noScene();
+    expect(w.log).toEqual(['back 1']);
+    // The next visit may have a scene again.
+    w.v.shown();
+    w.place[2] = 'backend';
+    w.v.start('backend');
+    expect(w.v.running()).toEqual(['backend']);
     const r = controller({ place: { 3: 'frontend' }, reduced: true });
     r.v.attach(r.scene);
     r.v.start('frontend');
     expect(r.calls).toEqual([]);
     expect(r.log).toEqual(['back 3']);
+  });
+  it('the scene never came in 2.5 s: everyone is sent back', () => {
+    const c = controller({ place: { 1: 'security' } });
+    c.v.start('security');
+    c.fire();
+    expect(c.log).toEqual(['back 1']);
+  });
+  it('a skeleton moved to another window while the victory waited for the scene is left out of it', () => {
+    const c = controller({ place: { 1: 'frontend', 2: 'frontend' } });
+    c.v.start('frontend');
+    c.place[2] = 'backend';
+    c.v.attach(c.scene);
+    expect(c.calls).toEqual([['frontend', [0], [BOTTOM_SLOTS[1]]]]);
+    const all = controller({ place: { 1: 'frontend' } });
+    all.v.start('frontend');
+    all.place[1] = 'security';
+    all.v.attach(all.scene);
+    expect(all.calls).toEqual([]);
+    expect(all.v.running()).toEqual([]);
+    expect(all.log).toEqual([]);
+  });
+  it('the app\'s controller sends back through the assignment store and keeps a pick of another skeleton', async () => {
+    const { victory4 } = await import('../src/components/screen4/victory4');
+    const { assignStore } = await import('../src/hooks/useCrewAssign');
+    victory4.reset();
+    assignStore.setState({ place: { 1: 'frontend', 2: 'frontend', 3: null, 4: null }, picked: 3 });
+    victory4.noScene();
+    victory4.start('frontend');
+    expect(assignStore.getState()).toEqual({ place: { 1: null, 2: null, 3: null, 4: null }, picked: 3 });
+    victory4.reset();
+    assignStore.setState(INITIAL_ASSIGN);
   });
   it('a scene that never reports (6 s), or that ends (lost context, leaving Screen 4), sends back the rest', () => {
     const c = controller({ place: { 1: 'frontend', 2: 'frontend' } });
@@ -181,13 +223,13 @@ async function kit(): Promise<CrewKit> {
   return p.takeCrewKit()!;
 }
 
-async function sceneWith(assign: AssignState, spiders: Record<AreaId, number>) {
+async function sceneWith(assign: AssignState, spiders: Record<AreaId, number>, reduced = false) {
   const { createCrewScene } = await import('../src/three/crewScene');
   const k = await kit();
   const landed: number[] = [];
   let a = assign;
   const handle = createCrewScene({ appendChild: () => undefined, dataset: {} } as unknown as HTMLElement, k, {
-    emergeVisit: false, reduced: false,
+    emergeVisit: false, reduced,
     view: () => ({ w: 1376, h: 768, map: bgMap(1376, 768) }),
     homes: () => ([1, 2, 3, 4] as const).map((id) => { const h = homeOf(a, id); return { x: h.x, y: h.y, onSill: a.place[id] !== null }; }),
     drag: () => null, picked: () => null, spiders: () => spiders,
@@ -244,9 +286,23 @@ describe('the victory in the Screen 4 scene', () => {
     expect(s.landed).toEqual([0, 1]);
     expect(alive).toEqual([2, 0]); // half at the first landing, the rest at the last
     expect(s.handle.info().sillSpiders.backend).toBe(2);
-    // The dead burn out and shrink; then the window lets its sill go (the screen shows none for a completed window).
+    // The dead burn out and shrink; then the window lets its sill go.
     tickFor(2.5);
     expect(s.handle.info().victories).toBe(0);
+    // The screen still asks for 4 here (a skeleton placed again, or a new scan with the same count): they come back
+    // alive, crawling, on the next frame.
+    tickFor(0.1);
+    expect(s.handle.info().sillSpiders).toMatchObject({ frontend: 4, backend: 2 });
+    s.handle.dispose();
+  });
+  it('a sill whose window is complete (the screen asks for 0) is empty once its dead are gone', async () => {
+    const counts = { ...SPIDERS };
+    const s = await sceneWith(ON_FRONT, counts);
+    tickFor(1);
+    s.handle.victory('frontend', [0, 1], [BOTTOM_SLOTS[1], BOTTOM_SLOTS[2]]);
+    counts.frontend = 0; // completed: spidersShown hides them once the victory ends
+    tickFor(7);
+    expect(s.handle.info()).toMatchObject({ victories: 0, sillSpiders: { frontend: 0, backend: 2 } });
     s.handle.dispose();
   });
   it('a skeleton not on its way to that sill is reported at once (nothing to play)', async () => {

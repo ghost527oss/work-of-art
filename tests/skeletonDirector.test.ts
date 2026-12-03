@@ -150,6 +150,12 @@ describe('the window victory (design 13.2)', () => {
     expect(s).toMatchObject({ phase: 'idle', x: BOTTOM_SLOTS[1], y: GROUND_FEET_Y, vLanded: true, vOrder: -1 });
     w.step(1, [bottom(1), bottom(2), bottom(3), bottom(4)]);
     expect(s).toMatchObject({ phase: 'idle', x: BOTTOM_SLOTS[1], vLanded: false });
+    // Not sent back: it goes back onto its sill at once.
+    const k = world([onSill(560), bottom(2), bottom(3), bottom(4)], true);
+    k.step(1);
+    startVictory4(k.states[0]!, 0, FRAME_W, BOTTOM_SLOTS[1]);
+    k.step(2);
+    expect(k.states[0]!).toMatchObject({ phase: 'sill', x: 560, y: SILL_Y });
   });
   it('leapSeconds: 1 s straight down, a little longer sideways, at most 1.5 s', () => {
     expect(leapSeconds(0)).toBe(V.leapS);

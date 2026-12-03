@@ -120,6 +120,7 @@ function useCrewScene(host: React.RefObject<HTMLDivElement | null>, setMode: (m:
       started: () => setArrivedFrom(null), // the emergence plays once per arrival
       log: (m) => console.info(`[screen4] ${m}`),
       onHandle: (h) => victory4.attach(h),
+      noScene: () => victory4.noScene(),
     });
   }, [host, setMode]);
 }
@@ -148,6 +149,7 @@ export default function Screen4({ scan, lit: litProp, states: statesProp, onStop
   // Arriving from a Screen 5 victory: play it once for those windows, then drop the flag (a refresh or a second mount
   // never replays it; the session record does not save it either).
   useEffect(() => {
+    victory4.shown();
     const won = victoryOf(shellStore.getState());
     if (won.length === 0) return;
     for (const a of won) victory4.start(a);

@@ -200,7 +200,7 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
     // Reduced motion: a victory lands at once (on the ground in front of the window; the caller sends it home).
     if (i.reduced && (inVictory(s) || (s.vOrder >= 0 && s.phase === 'sill'))) {
       s.phase = 'idle'; s.t = 0; s.x = s.vLandX; s.y = groundY(); s.z = GROUND_Z; s.scale = 1; s.yaw = 0; s.clip = 'Idle_A';
-      s.vOrder = -1; s.vLanded = true; // it stays there until its home changes (the caller sends it back)
+      s.vOrder = -1; s.vLanded = true; s.hx = Number.NaN; // from the next frame it goes to its home (as after a leap)
     }
     // Reduced motion (also when it is turned on midway): any move ends at once in its final place.
     if (i.reduced && s.phase !== 'idle' && s.phase !== 'sill' && s.phase !== 'drag') {
@@ -215,7 +215,7 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
       if (i.reduced) { s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.phase = h.onSill ? 'sill' : 'idle'; }
       else if (h.onSill) setJump(s, h.x, h.y, GROUND_Z, 'climb');
       else setJump(s, s.x, Math.max(s.y, groundY()), GROUND_Z, 'drop');
-    } else if (s.phase !== 'hidden' && s.phase !== 'door' && s.phase !== 'step' && s.phase !== 'stairs' && !inVictory(s)) {
+    } else if (s.phase !== 'hidden' && s.phase !== 'door' && s.phase !== 'step' && s.phase !== 'stairs' && !inVictory(s) && !s.vLanded) {
       towardHome(s, h, i.reduced);
     }
     s.t += i.dt;

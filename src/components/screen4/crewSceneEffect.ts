@@ -31,6 +31,8 @@ export interface CrewSceneDeps<O = CrewSceneOptions, H extends { dispose(): void
   onHandle?(handle: H | null): void;
   /** What the screen shows without 3D, for the log lines. Default: Screen 4's skull buttons. */
   fallback?: string;
+  /** @node: F17.13 The scene could not start, or was lost: this visit has no 3D. */
+  noScene?(): void;
 }
 
 /** Scene effects mounted right now, per kit (StrictMode mounts, unmounts and mounts again). */
@@ -58,12 +60,14 @@ export function startCrewSceneEffect<O = CrewSceneOptions, H extends { dispose()
         if (kit) mods.disposeCrewKit(kit);
         kit = null;
         deps.log(`the 3D skeletons are not loaded; ${fallback}`);
+        deps.noScene?.();
         return;
       }
       setHandle(mods.createCrewScene(host, kit, deps.options(host, (why) => {
         deps.log(`${why}; ${fallback}`);
         handle?.dispose();
         setHandle(null);
+        deps.noScene?.();
         if (!gone) setMode('tray');
       })));
       kit = null; // the scene owns it now
@@ -74,6 +78,7 @@ export function startCrewSceneEffect<O = CrewSceneOptions, H extends { dispose()
       (handle as H | null)?.dispose(); // set through setHandle, which TypeScript cannot follow
       setHandle(null);
       if (kit && mods) mods.disposeCrewKit(kit);
+      if (!gone) deps.noScene?.();
     }
   })();
   return () => {

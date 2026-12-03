@@ -222,31 +222,36 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
     if (sig === spiderSig || !kit.spiders) return;
     spiderSig = sig;
     active.length = 0;
-    SCREEN4_WINDOWS.forEach((wnd, wi) => {
+    let n = 0; // the seed index runs over the windows in order, as it always has
+    for (const wnd of SCREEN4_WINDOWS) {
       const want = Math.min(8, held.get(wnd.area)?.count ?? counts[wnd.area] ?? 0);
       const list = crawlers.get(wnd.area) ?? [];
       crawlers.set(wnd.area, list);
       const sill = sills.get(wnd.area)!;
-      const before = shownCount.get(wnd.area) ?? -1;
-      for (let j = 0; j < want; j++) {
+      const before = shownCount.get(wnd.area) ?? 0;
+      for (let j = 0; j < want; j++, n++) {
         let c = list[j];
         if (!c) {
           const copy = kit.spiders!.make(true);
           world.add(copy.holder);
-          c = { copy, crawl: startCrawl(sill, j, want, 977 + (wi * 8 + j) * 13), area: wnd.area, current: null, dieAt: Infinity };
+          c = { copy, crawl: startCrawl(sill, j, want, 977 + n * 13), area: wnd.area, current: null, dieAt: Infinity };
           list.push(c);
-        } else if (before !== want || c.dieAt !== Infinity) {
-          // A new count on this sill (a dead one comes back only after a new scan): spread them again.
-          c.crawl = startCrawl(sill, j, want, 977 + (wi * 8 + j) * 13);
-          c.dieAt = Infinity;
+        } else if (c.dieAt !== Infinity) {
+          // A dead one back (a new scan, or the window placed again): alive, crawling again, the die pose gone.
+          c.copy.mixer?.stopAllAction();
           c.current = null;
+          c.dieAt = Infinity;
+          c.crawl = startCrawl(sill, j, want, 977 + n * 13);
+        } else if (j >= before) {
+          // Newly shown on this sill: it starts its own crawl; the ones already crawling keep theirs.
+          c.crawl = startCrawl(sill, j, want, 977 + n * 13);
         }
         c.copy.holder.visible = true;
         active.push(c);
       }
       for (let j = want; j < list.length; j++) list[j]!.copy.holder.visible = false;
       shownCount.set(wnd.area, want);
-    });
+    }
   }
 
   /** Kills `n` living spiders of a sill (the right-most first). */
@@ -291,7 +296,8 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
       const n = shownCount.get(area) ?? 0;
       let gone = true;
       for (let j = 0; j < n; j++) if (shownMs - list[j]!.dieAt < (SILL_DIE.dieS + SILL_DIE.shrinkS) * 1000) gone = false;
-      if (gone) held.delete(area);
+      // Let the sill go, and read the screen's count again on the next frame (it may be the same number).
+      if (gone) { held.delete(area); spiderSig = ''; }
     }
   }
 
