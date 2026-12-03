@@ -1,5 +1,6 @@
 // @node: F17.3
 // @node: F17.4 (the four staggered windows with their counts; the scan starts here, as the old Screen 4 did)
+// @node: F17.5 (the static preview card in the painted box, and the four silk strands to the windows)
 // Screen 4 (Skeleton Crew): a full-screen, locked, minimal scene drawn over the user's screen4-bg.webp blueprint.
 // It shows only: the hollow Return to Studio button in the painted top-left ring, the static preview card in the
 // gold-bordered box (F17.5), the four staggered wooden windows (F17.4), and, from F17.9, the 3D portal, skeletons and
@@ -18,6 +19,9 @@ import { leave } from './leave';
 import { ReturnButton } from './ReturnButton';
 import { announce, screen4Ui, setMap } from './screen4Ui';
 import { useEscapeToStudio } from './useEscapeToStudio';
+import { clearPreviewCard, previewCardFor } from '../../preview/previewCard';
+import { PreviewCard } from './PreviewCard';
+import { WebStrands } from './WebStrands';
 import { DIM_HINT, WindowBlock } from './WindowBlock';
 import { windowData } from './windowData';
 import { windowLine, type WindowState } from './windowModel';
@@ -69,6 +73,9 @@ export default function Screen4({ scan, lit = [], states = {}, onStop = none, on
   const snapshotId = state.snapshot?.id;
   const analysisStatus = state.understanding.status;
   useEffect(() => { scan?.ensure(); }, [scan, analysisStatus, snapshotId]);
+  // Built during Loading A ("Preview card"); only read here. Dropped when Screen 4 closes (Loading A builds it again).
+  const card = previewCardFor(state);
+  useEffect(() => clearPreviewCard, []);
   const map = useBgMap(root);
   const [noBg, setNoBg] = useState(false);
   const said = useSyncExternalStore(screen4Ui.subscribe, () => screen4Ui.getState().said, () => screen4Ui.getState().said);
@@ -81,6 +88,8 @@ export default function Screen4({ scan, lit = [], states = {}, onStop = none, on
     <main ref={root} className={noBg ? 's4-root s4--nobg' : 's4-root'} style={style} aria-label="Skeleton Crew">
       <h1 className="s4-sr">Skeleton Crew</h1>
       <img className="s4-bg" src={BG_URL} alt="" aria-hidden="true" decoding="async" onError={() => setNoBg(true)} />
+      <WebStrands map={map} lit={lit} />
+      <PreviewCard card={card} />
       <div className="s4-windows">
         {SCREEN4_WINDOWS.map((place) => (
           <WindowBlock

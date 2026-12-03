@@ -69,6 +69,11 @@ export const PREP_PARTS: readonly PrepPart[] = [
   { id: 's4-code', screen: 4, kind: 'task', url: 'task:s4-code', label: 'Screen 4 code', run: async () => { await import('../components/screen4/Screen4'); } },
   // @node: F17.4 The windows' bug counts and Security matches, computed before the screen shows.
   { id: 's4-data', screen: 4, kind: 'task', url: 'task:s4-data', label: 'Window data', run: async () => { (await import('../components/screen4/windowData')).prepareWindowData(); } },
+  // @node: F17.5 The still start page for the preview card, built once.
+  { id: 's4-card', screen: 4, kind: 'task', url: 'task:s4-card', label: 'Preview card', run: async () => {
+    const [{ previewCardFor }, { studioStore }] = await Promise.all([import('../preview/previewCard'), import('../store/useStudioStore')]);
+    previewCardFor(studioStore.getState());
+  } },
 ];
 
 /** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */

@@ -365,3 +365,85 @@
     transform: none;
   }
 }
+
+/* ---------- @node: F17.5 The static preview card and the silk strands ---------- */
+
+/* Inside the painted gold border (inset in picture px), clipped to its rounded corners. Takes no pointer events. */
+.s4-card {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--bg-x) + var(--x0) * var(--bg-s) * 1px);
+  top: calc(var(--bg-y) + var(--y0) * var(--bg-s) * 1px);
+  width: calc(var(--iw) * var(--bg-s) * 1px);
+  height: calc(var(--ih) * var(--bg-s) * 1px);
+  border-radius: calc(var(--rad) * var(--bg-s) * 1px);
+  overflow: hidden;
+  pointer-events: none;
+  background: #0e0e11;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.s4-card-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  background: #fff;
+  transform-origin: 0 0;
+  transform: scale(calc(var(--k) * var(--bg-s)));
+  pointer-events: none;
+}
+
+.s4-card-facts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35em;
+  height: 100%;
+  padding: 0 0.9em;
+  font-size: clamp(10px, calc(13px * var(--bg-s)), 18px);
+  color: var(--s3-dim);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.s4-card-facts strong {
+  color: var(--s3-text);
+  font-size: 1.1em;
+}
+
+.s4-strands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.s4-strand path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.s4-strand__line,
+.s4-strand__cross {
+  stroke: rgba(236, 222, 190, 0.22);
+  stroke-width: 1px;
+}
+
+.s4-strand__glow {
+  stroke: transparent;
+  stroke-width: 4px;
+}
+
+.s4-strand--lit .s4-strand__line,
+.s4-strand--lit .s4-strand__cross {
+  stroke: var(--s3-gold-hi);
+  stroke-width: 1.4px;
+}
+
+.s4-strand--lit .s4-strand__glow {
+  stroke: rgba(255, 210, 122, 0.2);
+}

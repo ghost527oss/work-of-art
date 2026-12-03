@@ -180,16 +180,16 @@ These behave exactly as on Screen 2, because the stage hook is the same code.
 ## 6. Preview card and strands (R4)
 ### 6.1 Card (`screen4/PreviewCard.tsx`, data from `src/preview/previewCard.ts`)
 - **Building** (`buildPreviewCard(state)`, pure, run once by the Loading A part "Preview card"):
-  - when the preview mode is `static` with an entry page, it calls `buildStaticPreview` with the same input `SandboxPanel` uses (`effective` from `practiceContent`, the loaded paths, `scripts: false`, the snapshot's media, the media notes, and no Preview Only styles);
-  - it keeps the HTML only when the build is `ok` and the HTML is under 300,000 characters;
+  - when the preview mode is `static` with an entry page (or, before the Sandbox has run, the page the same detection rule finds), it calls `buildStaticPreview` with the `SandboxPanel` input (`effective` from `practiceContent`, the loaded paths, `scripts: false`, and no Preview Only styles). Pictures are not inlined: the builder shows its small placeholders, so the picture bytes stay readable only by the loader, the Sandbox, and the preview builder (the 3B-1 rule);
+  - it keeps the HTML only when the build is `ok` and both the page source and the HTML are under 300,000 characters (the source is checked first, so no work is done for an oversized page);
   - it inserts a stricter content policy right after `<head>`: `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:`. The page's own policy stays as well, and the browser applies both, so the stricter one wins: no network request is possible from the card;
   - otherwise it returns the fallback data: the repository name, the entry page title (from `<title>`, else the entry path, else "No start page"), and the file count.
-- **The result is kept in memory** in `previewCardStore`, keyed by snapshot id and the applied-change ids. It is rebuilt only when that key changes, and freed when the Studio closes.
+- **The result is kept in memory** in a one-entry cache, keyed by the snapshot id, the applied-change ids, and the chosen page. It is rebuilt only when that key changes, and freed when Screen 4 closes (Loading A builds it again).
 - **Drawing:**
-  - the iframe is `<iframe sandbox="" srcdoc tabIndex={-1} aria-hidden title="">`, drawn at 1280 x 800 and scaled with `transform: scale(k)` to fit the painted box's inner area (inset 7 picture px from the gold border);
+  - the iframe is `<iframe sandbox="" srcdoc tabIndex={-1} aria-hidden title="">`, laid out 720 px wide (readable once scaled; tuned on screenshots) with the box's own shape, and scaled with `transform: scale(k)` into the painted box's inner area (inset 7 picture px from the gold border);
   - the wrapper has `overflow: hidden`, the box radius, and `pointer-events: none`;
   - the card's accessible name is "Preview of {repository}" (`role="img"` on the wrapper).
-- The fallback is drawn as text in `--s3-text` and `--s3-dim` inside the box.
+- The fallback is drawn as text in `--s3-text` and `--s3-dim` inside the box. For a component app it uses the detected start page's `<title>`.
 - The card never mounts `SandboxPanel`, never publishes `previewHandle` hooks, and runs no layout check.
 
 ### 6.2 Strands (`screen4/WebStrands.tsx`)

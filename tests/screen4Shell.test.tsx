@@ -116,7 +116,8 @@ describe('Screen 4 is minimal', () => {
     // Only the Return button and the four window frames (F17.4); Stop and Complete appear only on a lit window.
     const names = [...m.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((x) => x[1]);
     expect(names).toEqual(['Frontend: place a skeleton here first', 'Backend: place a skeleton here first', 'APIs &amp; Data: place a skeleton here first', 'Security: place a skeleton here first', 'Return to Studio']);
-    for (const t of ['stop-bar', 'run-panel-heading', 'Preview', 'Crew narration', 'Resume', 'What was', 'Approve', 'Complete', 'Command', 'Worker slots']) expect(m).not.toContain(t);
+    for (const t of ['stop-bar', 'run-panel-heading', 'Crew narration', 'Resume', 'What was', 'Approve', 'Complete', 'Command', 'Worker slots', 'class="sandbox']) expect(m).not.toContain(t);
+    expect(m).not.toMatch(/>Preview</); // the card is labelled "Preview of ...", but there is no Preview button
   });
   it('has a polite live region and no emoji', () => {
     expect(m).toContain('aria-live="polite"');
