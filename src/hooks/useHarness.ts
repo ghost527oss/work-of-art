@@ -14,7 +14,7 @@ import { parseCommand, type ActionName, type CommandArg } from '../engine/comman
 import { closePanel, openPanelById, type LayoutState } from '../store/layoutSlice';
 import { browserStorage, type KeyValueStorage } from '../store/layoutStorage';
 import { layoutStore } from './useLayout';
-import type { ActionResult, StartOptions } from './useCrewRun';
+import type { ActionResult, StartOptions, StopOptions } from './useCrewRun';
 import { studioStore, withLog, type Store, type StudioState } from '../store/useStudioStore';
 import { isActive, isQueueDriven } from '../store/workSlice';
 import {
@@ -28,7 +28,8 @@ import {
 /** The two things the harness needs from the crew run controller (A12). `start` is always Review, never Autopilot. */
 export interface CrewBridge {
   start(opts?: StartOptions): Promise<ActionResult>;
-  stop(): void;
+  /** F17.10 (E2): `{ keepBookmark: true }` is Stop and Save; the harness's own Stop stays a plain stop. */
+  stop(opts?: StopOptions): void;
 }
 
 export interface HarnessServices {

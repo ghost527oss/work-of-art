@@ -451,8 +451,38 @@ interface AssignState {
      - (b) a new exception E3, put to the user before any code: a `dropArea(area)` action that marks that area's waiting items skipped.
 
      Restarting the run for the other windows is not used, because it would visibly interrupt them (a new measure and audit).
+
+     **Chosen by the user (2026-12-03): (a).** No exception E3.
 - **`completeWindow(area)`:** runs `stopWindow(area)`, then `complete([area], counts, scanRef)`, then the Screen 4 victory for that window (13.2).
 - Both are pure transitions plus one effect, tested with the existing fake crew deps.
+
+### 11.5 W10 as built
+- **The controller (`useCrewRun.ts`):**
+  - `StartOptions.areas` scopes the queue with `findingsInAreas`. Each finding counts in every window it belongs to, as the window counts do, so a run for Security includes findings in security-sensitive files.
+  - `StartOptions.areasNow()` is read before each item. An item none of whose windows is still wanted is skipped with the new note `skippedWindowStopped` ("Skipped: this window was stopped."). The map from finding to windows is `windowsOfFindings` in `areaBugs.ts`. The Design item counts as Frontend.
+  - A throwing `areasNow` keeps the item.
+  - `stop({ keepBookmark: true })` writes a fresh bookmark, then stops without clearing it, and logs "Run {id} stopped and saved."
+- **The window state lives in its own memory-only store** (`src/store/areaCrew.ts`, `areaCrewStore`), not in `AssignState`, so the saved skeleton places and their load stay as W6 built them. Its fields are `stopped`, `completed`, `done`, `pending`, `autoStart`, `runAreas` and `runId`.
+- **`attachAreaCrew` (`src/hooks/useAreaCrew.ts`, mounted once in `App` through `useAreaCrew`):**
+  - **When a run starts:**
+    - it starts a Review run for the wanted windows when no run is active and the start gate (`crewStartState`) is open;
+    - the start waits one microtask, so placements made in the same moment share one run, and the previous run's last update is never mistaken for a free controller;
+    - runs it starts get no code-lines consent, so no code goes to the AI from Screen 4.
+  - **When a run ends:**
+    - a finished run marks its windows `done`, and they do not start again until a skeleton is placed on them again (no loop of runs);
+    - a stop from outside Screen 4 (the Stop bar, the stop command, the Run panel) turns automation off until the next placement;
+    - stopping the last window keeps automation on.
+  - **Stop on one window:**
+    - when the stopped window is the run's last, the harness's plain Stop;
+    - otherwise its items are skipped as the loop reaches them;
+    - if the current item belongs only to stopped windows and waits for Approve or Apply, it is rejected with the existing reject actions, so the other windows are not held up.
+  - **Complete:** Stop on that window, then `completed[area] = { left, scanRef }`. The Screen 4 victory and the unassignment come with W13.
+  - **The harness:** its `start crew` goes through `areaCrewActions.start`, which scopes the run to the wanted windows, or runs the whole project when none is lit (as before).
+- **The windows (`WindowBlock`):**
+  - `data-mode="stopped"`: a banked ember light, a stop mark, and only Complete.
+  - `data-mode="complete"`: a quiet charcoal opening, a check mark, no controls, no lift.
+  - Lines: "Stopped", "Complete, N left", "Waiting for the current run", and "Waiting for you: open this window".
+  - Screen 4 announces each Stop and Complete in its live region.
 
 ## 12. Stop and Complete controls (R11)
 - **Screen 4:** only the per-window Stop and Complete (7.1, 11.4). There is no menu and no global button.

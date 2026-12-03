@@ -22,6 +22,8 @@ import { ReturnButton } from './ReturnButton';
 import { announce, screen4Ui, setArrivedFrom, setMap } from './screen4Ui';
 import { useEscapeToStudio } from './useEscapeToStudio';
 import { assignStore, crewAssignActions, useAssign } from '../../hooks/useCrewAssign';
+import { areaCrewActions, itemWindowsIn, useAreaCrewState } from '../../hooks/useAreaCrew';
+import { windowStates } from '../../store/areaCrew';
 import { litAreas, type SkeletonId } from '../../store/crewAssign';
 import { areaLabel } from '../../store/shellView';
 import { dragStore, hitsBridge, SkeletonHits } from './SkeletonHits';
@@ -66,14 +68,13 @@ export interface Screen4Props {
   scan?: ScanActions;
   /** Lit windows. Default: the windows that have a skeleton (the assignment store). Tests pass them directly. */
   lit?: readonly AreaId[];
-  /** Extra state lines per window (waiting, stopped, complete), from F17.10 and F17.13. */
+  /** Extra state lines per window (waiting, stopped, complete). Default: the area crew (F17.10). Tests pass them directly. */
   states?: Partial<Record<AreaId, WindowState>>;
-  /** Per-window Stop and Complete (connected in F17.10). */
+  /** Per-window Stop and Complete. Default: the area crew (F17.10). */
   onStop?(area: AreaId): void;
   onComplete?(area: AreaId): void;
 }
 
-const none = () => undefined;
 
 /**
  * Takes the 3D kit Loading A prepared and runs the scene in the host (see crewSceneEffect.ts for who owns the kit).
@@ -107,11 +108,14 @@ function useCrewScene(host: React.RefObject<HTMLDivElement | null>, setMode: (m:
   }, [host, setMode]);
 }
 
-export default function Screen4({ scan, lit: litProp, states = {}, onStop = none, onComplete = none }: Screen4Props) {
+export default function Screen4({ scan, lit: litProp, states: statesProp, onStop = (a) => areaCrewActions.stopWindow(a), onComplete = (a) => areaCrewActions.completeWindow(a) }: Screen4Props) {
   const assign = useAssign((a) => a);
   const lit = litProp ?? litAreas(assign);
   const root = useRef<HTMLElement | null>(null);
   const state = useStudioStore((s) => s);
+  // F17.10: each window's line (complete, stopped, waiting for the current run, waiting for you) from the area crew.
+  const crewWindows = useAreaCrewState((s) => s);
+  const states = statesProp ?? windowStates(crewWindows, state.crewRun, itemWindowsIn(state));
   const data = windowData(state);
   const scanStatus = state.scan.status;
   const snapshotId = state.snapshot?.id;
@@ -173,9 +177,10 @@ export default function Screen4({ scan, lit: litProp, states = {}, onStop = none
             line={windowLine({ scanStatus, count: data.bugs[place.area], state: states[place.area] })}
             onOpen={(area) => onWindow(area, () => leave(() => shellActions.openDomain(area)))}
             onDim={(area) => onWindow(area, () => announce(DIM_HINT))}
-            onStop={onStop}
-            onComplete={onComplete}
+            onStop={(area) => { onStop(area); announce(`${areaLabel(area)} stopped. The other windows keep working.`); }}
+            onComplete={(area) => { onComplete(area); announce(`${areaLabel(area)} is complete.`); }}
             placing={assign.picked}
+            state={states[place.area]}
           />
         ))}
       </div>

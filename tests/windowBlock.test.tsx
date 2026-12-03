@@ -154,3 +154,41 @@ describe('Screen 4 with its windows', () => {
     expect(windowData(studioStore.getState())).not.toBe(a); // a new scan result is counted again
   });
 });
+
+// @node: F17.10 The window's crew state on Screen 4.
+describe('stopped and complete windows (F17.10)', () => {
+  const withState = (state: Parameters<typeof WindowBlock>[0]['state'], lit = true) => renderToStaticMarkup(createElement(WindowBlock, {
+    place: SCREEN4_WINDOWS[0]!, lit, line: 'x', onOpen: noop, onDim: noop, onStop: noop, onComplete: noop, state,
+  }));
+  it('working (no state): Stop and Complete, the flame mark, no mode', () => {
+    const m = withState(null);
+    expect(m).toContain('aria-label="Stop Frontend"');
+    expect(m).toContain('aria-label="Complete Frontend"');
+    expect(m).toContain('s4-win-flame');
+    expect(m).not.toContain('data-mode');
+    expect(withState('pending')).not.toContain('data-mode');
+    expect(withState('waiting')).not.toContain('data-mode');
+  });
+  it('stopped: only Complete, a stop mark instead of the flame', () => {
+    const m = withState('stopped');
+    expect(m).toContain('data-mode="stopped"');
+    expect(m).not.toContain('aria-label="Stop Frontend"');
+    expect(m).toContain('aria-label="Complete Frontend"');
+    expect(m).not.toContain('s4-win-flame');
+    expect(m).toContain('s4-win-mark');
+  });
+  it('complete: neither control, a check mark', () => {
+    const m = withState({ complete: true, left: 2 });
+    expect(m).toContain('data-mode="complete"');
+    expect(m).not.toContain('s4-win-actions');
+    expect(m).toContain('s4-win-mark');
+  });
+  it('a dim window never shows a mode', () => {
+    expect(withState('stopped', false)).not.toContain('data-mode');
+  });
+  it('the CSS: a banked light when stopped, a quiet charcoal opening when complete, and a complete window does not lift', () => {
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]\[data-mode='stopped'\] \.s4-win-light \{\s*background: radial-gradient/);
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]\[data-mode='complete'\] \.s4-win-light \{\s*background: radial-gradient/);
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]\[data-mode='complete'\]:hover,\s*\.s4-win\[data-lit='true'\]\[data-mode='complete'\]:focus-within \{\s*margin-top: 0;/);
+  });
+});

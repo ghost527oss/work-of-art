@@ -284,6 +284,44 @@
   color: var(--s3-gold-hi);
 }
 
+/* @node: F17.10 Stopped: the light burns low (a banked ember, the skeleton still reads against it) and the halo is
+   faint. Complete: the opening goes quiet charcoal with no halo, and the title carries a check. */
+.s4-win[data-lit='true'][data-mode='stopped'] .s4-win-light {
+  background: radial-gradient(ellipse at 50% 55%, #9a6526 0%, #5c3a14 58%, #2a1a0a 100%);
+}
+
+.s4-win[data-lit='true'][data-mode='stopped'] .s4-win-img {
+  filter: brightness(0.8) drop-shadow(0 0 calc(8px * var(--bg-s)) rgba(255, 170, 60, 0.32));
+}
+
+.s4-win[data-lit='true'][data-mode='complete'] .s4-win-light {
+  background: radial-gradient(ellipse at 50% 55%, #4a463d 0%, #2c2a25 62%, #161512 100%);
+}
+
+.s4-win[data-lit='true'][data-mode='complete'] .s4-win-img {
+  filter: brightness(0.72) saturate(0.8);
+}
+
+.s4-win[data-mode='stopped'] .s4-win-title,
+.s4-win[data-mode='complete'] .s4-win-title {
+  color: var(--s3-dim);
+}
+
+.s4-win-mark {
+  color: var(--s3-gold);
+}
+
+/* A complete window has no controls: it does not lift. */
+.s4-win[data-lit='true'][data-mode='complete']:hover,
+.s4-win[data-lit='true'][data-mode='complete']:focus-within {
+  margin-top: 0;
+}
+
+.s4-win[data-lit='true'][data-mode='complete']:hover .s4-win-img,
+.s4-win[data-lit='true'][data-mode='complete']:focus-within .s4-win-img {
+  filter: brightness(0.72) saturate(0.8);
+}
+
 /* Hover or keyboard focus on a lit window: lift it a little and show Stop and Complete. */
 .s4-win[data-lit='true']:hover,
 .s4-win[data-lit='true']:focus-within {

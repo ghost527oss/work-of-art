@@ -202,6 +202,9 @@ Rules for every task:
   1. Make the E1 and E2 changes (design 11.1, 11.2).
   2. Write `useAreaCrew` (design 11.3), and `stopWindow` and `completeWindow` (design 11.4, open question Q8).
 - **Tests:** `tests/crewAreas.test.ts`, `tests/crewStopSave.test.ts`, `tests/areaCrew.test.ts` (including stopping one window of a multi-window run), and every existing `tests/crew*` file, plus `tests/runResume.test.ts` and `tests/harnessUi.test.tsx`.
+- **As built (option (a) chosen, design 11.5):**
+  - files: `src/store/areaCrew.ts` (memory-only window state); `windowsOfFindings` in `src/engine/areaBugs.ts`; the note key `skippedWindowStopped` in `src/store/crewRunState.ts`; and the stopped and complete looks in `WindowBlock.tsx` and `screen4.css`;
+  - `crewAssign.ts` is unchanged: its last-skeleton refusal reads the run's live windows through `setRunAreasSource`.
 - **Verify:** `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
 
 ## W11 (F17.11) Screen 5 shell with every run control
