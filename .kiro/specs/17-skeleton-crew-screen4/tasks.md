@@ -1,7 +1,7 @@
 # Tasks: 17 skeleton-crew-screen4 (Phase 4)
 
 These tasks build `design.md` to meet `requirements.md`; both are in this folder. Every task uses `plan_id: P4-S4` and the F17 nodes in `traceability/PLAN.md`. Active product phase: **Phase 4**.
-Status: **W1 and W2 approved ("Go W1 to W2", 2026-12-03)**. E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
+Status: **W1 and W2 built (PR #19). W3 to W5 approved ("Go W3 to W5", 2026-12-03)** after the minimal Screen 4 revision. E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
 
 ## How each task runs
 1. **Wait for your explicit "Go" naming the task**, or a group such as "Go W3 to W5". A "Go" covers only the tasks it names.
@@ -26,24 +26,24 @@ Rules for every task:
 - Later sub-phases use `feat/phase4-screen4-*` branches. Nothing is committed directly to `main`.
 
 ## Assets (supplied in `public/asset/screen4/`)
-`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Still open: the loading picture (Q5) and the stop frame position (Q7).
+`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Q5 and Q7 are closed. Q8 (Stop on one window of a multi-window run) is open.
 
 ## Task index
 | # | Node | Sub-phase | Goal | Depends on |
 |---|---|---|---|---|
 | W1 | F17.1 | 4-W1 | Screen flow through a loading state; session saves the target; restore through loading (app only) | none |
 | W2 | F17.2 | 4-W1 | Pinned Screen 2 finish rule, shared street stage, Loading A and B with real part progress and the leap | W1 |
-| W3 | F17.3 | 4-W2 | Screen 4 shell on `screen4-bg.webp`: background map, Return and Escape, Stop / Complete menu UI (and the Stop bar removed), Crew and approval pop-ups, `task` parts, lazy Screen 4 code part | W2 |
-| W4 | F17.4 | 4-W2 | Window blocks from `window-frame.png`, staggered; bug counts; Security matching; window data part | W3 |
-| W5 | F17.5 | 4-W2 | Preview card in the painted box, Preview pop-up, silk strands | W3, W4 |
+| W3 | F17.3 | 4-W2 | Minimal Screen 4 shell on `screen4-bg.webp`: background map, Return ring and Escape, no Stop bar; run controls moved to Screen 5; `task` parts; lazy Screen 4 code part; Loading A walks in from the left | W2 |
+| W4 | F17.4 | 4-W2 | Staggered `window-frame.png` windows with hover lift and per-window Stop and Complete; bug counts; Security matching; window data part | W3 |
+| W5 | F17.5 | 4-W2 | Static preview card in the painted box (no network, no Preview button), silk strands; preview card part | W3, W4 |
 | W6 | F17.6 | 4-W2 | Assignment store, saving, Reset, the skull tray fallback | W4 |
 | W7 | F17.7 | 4-W3 | Kits: portal (merge, materials, vortex spiral), skeleton copies and clips, FBX spider and fur, flame field, bloom controller with shaders prepared; Loading A and B parts | W2, W3 |
 | W8 | F17.8 | 4-W3 | Pure motion and timing: emergence timeline, bloom timeline, look-around schedule, sill crawl | W7 |
 | W9 | F17.9 | 4-W3 | Screen 4 3D scene: portal, timed bloom, emergence, look-around, drag in 3D, sills, burning spiders, still watcher, pauses, context loss | W6, W7, W8 |
-| W10 | F17.10 | 4-W4 | `areas` start option (E1), stop and save (E2), `useAreaCrew`, Stop / Complete actions | W6, W3 |
-| W11 | F17.11 | 4-W4 | Screen 5 shell, lazy code part, side panel, Preview, Stop menu, Back through Loading A | W1, W3, W5 |
+| W10 | F17.10 | 4-W4 | `areas` start option (E1), stop and save (E2), `useAreaCrew`, per-window Stop and Complete on Screen 4 | W6, W4 |
+| W11 | F17.11 | 4-W4 | Screen 5 shell: every run control in the side panel, Preview pop-up, Stop / Complete menu, lazy code part, Back through Loading A | W1, W3 |
 | W12 | F17.12 | 4-W5 | Screen 5 fight with the FBX spider, fight director, victory on Screen 5 | W9, W10, W11 |
-| W13 | F17.13 | 4-W5 | Victory on Screen 4: stand on the sill, jump down, burning spiders die | W9, W10, W12 |
+| W13 | F17.13 | 4-W5 | Victory on Screen 4 for one window: step out onto the sill, stand, jump down; that sill's burning spiders die | W9, W10, W12 |
 | W14 | F17.14 | 4-W5 | Narrow screens, reduced motion, accessibility, budget checks | W13 |
 | W15 | F17 gate | 4-W5 | Full verify, bundle check, manual checklist, as-built notes | W1 to W14 |
 
@@ -79,46 +79,62 @@ Rules for every task:
 - **Verify:** `npx vitest run tests/screen2Timeline.test.ts tests/transitionLoading.test.tsx tests/groundSkeleton.test.tsx tests/shellLoading.test.ts && npm run typecheck && npm run build`
 - **Screenshots:** Screen 2 (unchanged), Loading A (walk, bar, pop-up), the fade to Screen 4, and Loading B. Console errors are checked.
 
-## W3 (F17.3) Screen 4 shell on the background picture
+## W3 (F17.3) Minimal Screen 4 shell, run controls moved to Screen 5, Loading A from the left
 - **Scope:**
-  - `src/components/screen4/{Screen4,ReturnButton,StopMenu,CrewPopup,ApprovalPopup,Announcer}.tsx`;
-  - `src/components/screen4/{bgMap,useEscapeToStudio,leave,screen4Ui}.ts`;
-  - `src/components/screen3/icons.tsx` (`return`, `stopMenu`, `crew`);
-  - `src/three/scenePrep.ts` (`task` parts) and the Screen 4 code part;
-  - `src/config/screen4Limits.ts` (`SCREEN4_FRAMES`) and `src/styles/screen4.css`;
-  - `src/components/StudioLayout.tsx` (lazy Screen 4; no Stop bar on Screens 4 and 5);
-  - `src/components/SkeletonCrewScreen.tsx` (its content moves into `CrewPopup`).
+  - `src/components/screen4/{Screen4,ReturnButton}.tsx` and `src/components/screen4/{bgMap,leave,useEscapeToStudio,screen4Ui}.ts`;
+  - `src/components/CrewControls.tsx` (new), `src/components/SkeletonCrewScreen.tsx` (uses it), `src/components/DomainScreen.tsx` (renders it; stale line text);
+  - `src/components/StudioLayout.tsx` (lazy Screen 4, no Stop bar on Screen 4, the A14 notice beside it, `crew` passed to Screen 5, `useScreenLock` exported);
+  - `src/three/scenePrep.ts` (`task` parts and the "Screen 4 code" part);
+  - `src/config/screen4Limits.ts` (`SCREEN4_FRAMES`), `src/styles/screen4.css`, `src/components/screen3/icons.tsx` (`return`);
+  - `src/components/screen2/{warriorScene,useStreetStage}.ts` and `src/components/loading/TransitionLoading.tsx` (`enterFrom: 'left'` for Loading A).
 - **Steps:**
-  1. Build the background map and the CSS variables.
-  2. Place the Return button and the Stop button inside the painted frames.
-  3. Add the Escape rules.
-  4. Build the Crew pop-up with every R17 function.
-  5. Add the approval pop-up, which opens by itself.
-  6. Build the menu UI. Normal Stop is wired; the other two items are wired in W10.
-  7. Remove the Stop bar on Screens 4 and 5.
-  8. Edit the static-markup tests that read the old Screen 4 page and the Stop bar on Screen 4 (`crewUi`, `crewRunUi`, `crewNoticeOnSkeleton`, `crewNarrationWrap`, `harnessUi`), listing each edit.
-- **Tests:** `tests/screen4Shell.test.tsx` (map math, frames, lock, no bars, Escape rule function, every R17 row reachable in the markup, menu order and disabled states) and `tests/scenePrepTasks.test.ts`.
-- **Verify:** `npx vitest run tests/screen4Shell.test.tsx tests/scenePrepTasks.test.ts tests/crewUi.test.tsx tests/crewRunUi.test.tsx tests/crewNoticeOnSkeleton.test.tsx tests/crewNarrationWrap.test.tsx tests/harnessUi.test.tsx tests/screen3Foundations.test.tsx && npm run typecheck && npm run build`
-- **Screenshots:** the buttons sit centred in the painted frames at 1376 x 768, 1920 x 1080, and 1280 x 720.
+  1. Build the background map, `useBgMap`, and the CSS variables. Draw the picture with the map.
+  2. Put the hollow Return button in the painted ring, saving before it leaves. Add the Escape rules.
+  3. Move the run controls that leave Screen 4 into `CrewControls` on the existing Screen 5 page in the same commit.
+  4. Remove the Stop bar on Screen 4 (Screen 5 keeps it until W11). Draw the A14 notice on Screen 4 only while a request is held.
+  5. Add `task` parts and the lazy Screen 4 code part.
+  6. Loading A walks in from the left; Screen 2 and Loading B are unchanged.
+  7. Edit the tests that looked for the run controls or the Stop bar on Screen 4 (`crewUi`, `crewRunUi`, `crewNoticeOnSkeleton`, `harnessUi`), listing each edit.
+- **Tests:** `tests/screen4Shell.test.tsx`:
+  - the map maths and frame positions, and Escape rules;
+  - Screen 4 has only the allowed elements, and every R17 row is on Screen 5;
+  - the lazy part, and walking in from the left.
 
-## W4 (F17.4) Window blocks, counts, Security
-- **Scope:** `src/engine/areaBugs.ts`, `src/config/securityMatch.ts`, `src/components/screen4/WindowBlock.tsx`, `src/config/screen4Limits.ts` (`SCREEN4_WINDOWS`), the window data part, `Screen4.tsx`, and `screen4.css`.
+  Also `tests/scenePrepTasks.test.ts`.
+- **Verify:** `npx vitest run tests/screen4Shell.test.tsx tests/scenePrepTasks.test.ts tests/crewUi.test.tsx tests/crewRunUi.test.tsx tests/crewNoticeOnSkeleton.test.tsx tests/crewNarrationWrap.test.tsx tests/harnessUi.test.tsx tests/screens.test.tsx tests/screen5Scan.test.ts tests/screen2Timeline.test.ts tests/transitionLoading.test.tsx && npm run typecheck && npm run build`
+- **Screenshots:** the Return button centred in the painted ring at 1376 x 768, 1920 x 1080, and 1280 x 720; Loading A walking in from the left; Screen 5 carrying the run controls.
+
+## W4 (F17.4) Windows with hover lift and per-window Stop and Complete; counts; Security
+- **Scope:** `src/engine/areaBugs.ts`, `src/config/securityMatch.ts`, `src/components/screen4/WindowBlock.tsx`, `src/config/screen4Limits.ts` (`SCREEN4_WINDOWS`), the "Window data" part, `Screen4.tsx`, and `screen4.css`.
 - **Steps:**
-  1. Write the pure counting and Security matching.
-  2. Build the frame picture block with its dim and lit styles (the golden-amber halo with `drop-shadow`, and the golden inner light).
-  3. Place the title above and the count below.
-  4. Place the blocks staggered and tune them on screenshots.
-  5. Publish the sill lines.
-- **Tests:** `tests/areaBugs.test.ts` and `tests/windowBlock.test.tsx`.
-- **Verify:** `npx vitest run tests/areaBugs.test.ts tests/windowBlock.test.tsx && npm run typecheck`
-- **Screenshots:** all dim; one lit; all four lit; and the labels' contrast on the web.
+  1. Write the pure counting, the Security matching, `windowLine`, and `sillOf`.
+  2. Build the window group (title, frame button with the light and the picture, actions, count line), dim and lit.
+  3. Add the hover and focus lift with the reveal of Stop and Complete; no movement with reduced motion; actions always shown with `hover: none`.
+  4. Place the windows staggered and tune them on screenshots.
+  5. Stop and Complete call `onStop(area)` and `onComplete(area)`. W10 connects them; lit windows need W6's assignments.
+- **Tests:**
+  - `tests/areaBugs.test.ts`;
+  - `tests/windowBlock.test.tsx`: dim and lit markup, the actions only when lit, the names, the count lines, a dim click does not navigate, and the CSS rules for the lift, reduced motion, and `hover: none`.
+- **Verify:** `npx vitest run tests/areaBugs.test.ts tests/windowBlock.test.tsx tests/screen4Shell.test.tsx && npm run typecheck && npm run build`
+- **Screenshots:**
+  - the live Screen 4 with all windows dim at three sizes;
+  - a static-markup page with lit windows: at rest, hovered (lifted, controls shown), and focused;
+  - the labels' contrast on the web.
 
-## W5 (F17.5) Preview card, Preview pop-up, strands
-- **Scope:** `src/components/screen4/{PreviewCard,PreviewPopup,WebStrands}.tsx`, the preview card part, `icons.tsx` (`preview`), `Screen4.tsx`, and `screen4.css`.
-- **Inspect first:** the `SandboxPanel` input to `buildStaticPreview`.
-- **Tests:** `tests/previewCard.test.tsx`.
-- **Verify:** `npx vitest run tests/previewCard.test.tsx tests/sandboxStage.test.tsx && npm run typecheck`
-- **Screenshots:** the card fits inside the gold border, and the strands are dim and lit.
+## W5 (F17.5) Static preview card and silk strands
+- **Scope:** `src/preview/previewCard.ts` (new), `src/components/screen4/{PreviewCard,WebStrands}.tsx`, the "Preview card" part, `Screen4.tsx`, and `screen4.css`.
+- **Inspect first:** the `SandboxPanel` input to `buildStaticPreview` (read on 2026-12-03: `entryPath`, `effective` from `practiceContent`, `loaded`, `scripts`, `nonce`, `origin`, `previewStyles`, `media`, `mediaNote`).
+- **Steps:**
+  1. Build the card once in Loading A: the look-only page with the stricter no-network policy inserted, the 300,000-character limit, and the fallback.
+  2. Draw it in `iframe sandbox=""` scaled into the painted box. Screen 4 has no Preview button.
+  3. Draw the four strands from the box to the windows.
+- **Tests:** `tests/previewCard.test.tsx`:
+  - the policy is inserted after `<head>`, and the page is never fetched from the network;
+  - the size limit and the fallback lines;
+  - `sandbox=""` and no `SandboxPanel` in the Screen 4 markup;
+  - the strand paths and the lit and dim classes.
+- **Verify:** `npx vitest run tests/previewCard.test.tsx tests/screen4Shell.test.tsx tests/windowBlock.test.tsx && npm run typecheck && npm run build`
+- **Screenshots:** the card inside the gold border for the static sample, and the fallback card for the React sample; the strands.
 
 ## W6 (F17.6) Assignments, saving, skull tray
 - **Scope:** `src/store/{crewAssign,crewAssignStorage,sessionRecord}.ts`, `src/components/screen4/{SkullTray,Screen4,Announcer}.tsx`.
@@ -173,14 +189,17 @@ Rules for every task:
   - at 5 s: bloom off, the skeletons waiting and looking around;
   - burning spiders on lit sills, and the watcher in the corner.
 
-## W10 (F17.10) Automation only on lit blocks (E1 and E2, approved)
-- **Scope:** `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{StopMenu,CrewPopup}.tsx`, `src/store/crewAssign.ts`.
-- **Tests:** `tests/crewAreas.test.ts`, `tests/crewStopSave.test.ts`, `tests/areaCrew.test.ts`, `tests/stopMenu.test.tsx`, and every existing `tests/crew*` file, plus `tests/runResume.test.ts` and `tests/harnessUi.test.tsx`.
-- **Verify:** `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/stopMenu.test.tsx tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
+## W10 (F17.10) Automation only on lit windows (E1 and E2, approved)
+- **Scope:** `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{WindowBlock,Screen4}.tsx` (Stop and Complete wired), `src/store/crewAssign.ts`.
+- **Steps:**
+  1. Make the E1 and E2 changes (design 11.1, 11.2).
+  2. Write `useAreaCrew` (design 11.3), and `stopWindow` and `completeWindow` (design 11.4, open question Q8).
+- **Tests:** `tests/crewAreas.test.ts`, `tests/crewStopSave.test.ts`, `tests/areaCrew.test.ts` (including stopping one window of a multi-window run), and every existing `tests/crew*` file, plus `tests/runResume.test.ts` and `tests/harnessUi.test.tsx`.
+- **Verify:** `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
 
-## W11 (F17.11) Screen 5 shell
-- **Scope:** `src/components/screen5/Screen5.tsx`, `src/components/DomainScreen.tsx`, `src/components/StudioLayout.tsx` (lazy Screen 5 and the Screen 5 code part), `screen4.css` (`.s5-*`).
-- **Tests:** `tests/screen5Shell.test.tsx`, `tests/screen5Scan.test.ts`, `tests/screens.test.tsx`, and `tests/crewUi.test.tsx` (edited where it reads the old Screen 5 page).
+## W11 (F17.11) Screen 5 shell with every run control
+- **Scope:** `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/DomainScreen.tsx`, `src/components/CrewControls.tsx`, `src/components/StudioLayout.tsx` (lazy Screen 5, the Screen 5 code part, the Stop bar removed), `screen4.css` (`.s5-*`).
+- **Tests:** `tests/screen5Shell.test.tsx` (every R10.2 control; Preview mounts only on click and unmounts on close; the menu order and disabled states), `tests/screen5Scan.test.ts`, `tests/screens.test.tsx`, and `tests/crewUi.test.tsx` (edited where it reads the old Screen 5 page).
 - **Verify:** `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
 ## W12 (F17.12) Screen 5 fight and victory
@@ -204,12 +223,13 @@ Rules for every task:
 ## W15 (F17 gate)
 - **Verify:** `npm test && npm run typecheck && npm run build`, and the main chunk grows by no more than 15 KB gzip.
 - **Manual checklist (Unverified until you run it):**
-  - [ ] Screen 3 -> Loading A (real parts, leap) -> Screen 4 on the spider-web picture, with the buttons centred in the painted frames.
+  - [ ] Screen 3 -> Loading A (the warrior walks in from the left; real parts; leap) -> Screen 4 on the spider-web picture. The Return button is centred in the painted ring, and Screen 4 shows nothing but the card, the portal, the skeletons, the windows, and the spiders.
   - [ ] The portal is bottom-left and violet. The stairs and lava glow at 0.65. Bloom is off, comes on at 1 s while four skeletons come out 0.8 s apart, and goes off after the last one lands.
   - [ ] The skeletons wait at the bottom centre and look left, right, and up.
   - [ ] Burning spiders crawl on the sills, more where there are more bugs. The watcher sits still in the corner.
   - [ ] Drag, tap, and keyboard all assign a skeleton. The window glows golden-amber with a golden inside, and only that area's run starts.
+  - [ ] Hovering a lit window lifts it slightly and shows Stop and Complete. Stop stops that window's automation. Complete: the skeleton steps out onto the sill, stands, jumps down, and that sill's spiders are cleared.
   - [ ] A lit window -> Loading B -> Screen 5, where the skeletons fight the spider.
-  - [ ] Complete: the spiders play dead, then Loading A -> Screen 4: the skeletons stand on the sill, jump down, and the sill spiders are cleared.
+  - [ ] Complete on Screen 5 (menu in the top-right corner): the spiders play dead, then Loading A -> Screen 4, where that window's skeletons step out, stand on the sill, jump down, and the sill spiders are cleared.
   - [ ] Stop and Save, then a refresh: Resume run offers the rest.
   - [ ] The Chrome task manager shows flat memory over five loops of 3 -> 4 -> 5 -> 4 -> 3. Zero console errors. 30 fps on the 4 GB laptop.

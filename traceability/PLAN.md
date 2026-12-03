@@ -1475,10 +1475,11 @@ Known limits (Unverified or not done): text buttons *inside* panel content (AI C
 - verify: `npx vitest run tests/shapeModel.test.ts tests/editDock.test.tsx tests/screen3Polish.test.tsx && npm run typecheck`
 
 ## F17 — Screen 4 Skeleton Crew, loading screens A and B, Screen 5 link (Phase 4)
-plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 and F17.2 approved for modification** ("Go W1 to W2"). Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
+plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 and F17.2 built (PR #19). F17.3 to F17.5 approved for modification** ("Go W3 to W5", after the minimal Screen 4 revision of 2026-12-03). Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
 Contract: A full-screen dark Screen 4 on the user's spider-web picture.
+- Screen 4 is minimal: the Return ring, a static preview card, the portal, the skeletons, the windows, and the spiders. Every run control lives on Screen 5.
 - Four 3D skeletons come out of a violet 3D portal at the bottom-left, under a timed bloom.
-- They are placed on four broken wooden window frames (Frontend, Backend, APIs & Data, Security). Only windows with a skeleton run the crew automation.
+- They are placed on four broken wooden window frames (Frontend, Backend, APIs & Data, Security). Only windows with a skeleton run the crew automation. A hovered lit window lifts and shows its own Stop and Complete.
 - Burning 3D FBX spiders, loaded once and copied, crawl on each sill in numbers that follow the bug count. A still spider watches from the corner, and on Screen 5 a spider fights the skeletons.
 - Two loading screens with the Screen 2 layout and leap track the real loading of the next screen.
 - The live Sandbox opens only from a Preview button.
@@ -1509,28 +1510,28 @@ Shared invariants:
 - Depends on: F17.1, F1.7
 - verify: `npx vitest run tests/screen2Timeline.test.ts tests/transitionLoading.test.tsx tests/groundSkeleton.test.tsx tests/shellLoading.test.ts && npm run typecheck && npm run build`
 
-### F17.3 — Screen 4 shell on the background picture
-- Inputs: `screen4-bg.webp`, design 3, 5, and 12
-- Outputs: background map; Return and Stop buttons in the painted frames; Escape rules; Crew pop-up with every R17 function; approval pop-up; Stop / Complete menu UI; Stop bar removed on Screens 4 and 5; `task` parts; lazy Screen 4 code part
-- Invariants: every exit saves first; Escape closes pop-ups and menus first and ignores text fields; a Stop control always exists
-- Files: `src/components/screen4/*`, `src/components/screen3/icons.tsx`, `src/three/scenePrep.ts`, `src/config/screen4Limits.ts`, `src/styles/screen4.css`, `src/components/{StudioLayout,SkeletonCrewScreen}.tsx`, listed tests
+### F17.3 — Minimal Screen 4 shell; run controls moved to Screen 5; Loading A from the left
+- Inputs: `screen4-bg.webp`, design 2.3, 3, 4.0, 5, and 15.1
+- Outputs: background map; the hollow Return button in the painted ring; Escape rules; Screen 4 with no Stop bar, no pop-up buttons, and no global Stop / Complete; the A14 notice only while a request is held; `CrewControls` on the existing Screen 5 page; `task` parts and the lazy Screen 4 code part; Loading A walks in from the left
+- Invariants: every exit saves first; every R17 function is reachable on Screen 5 in the same commit; Screen 2 and Loading B still walk in from the right
+- Files: `src/components/screen4/{Screen4,ReturnButton}.tsx`, `src/components/screen4/{bgMap,leave,useEscapeToStudio,screen4Ui}.ts`, `src/components/{CrewControls,SkeletonCrewScreen,DomainScreen,StudioLayout}.tsx`, `src/three/scenePrep.ts`, `src/config/screen4Limits.ts`, `src/styles/screen4.css`, `src/components/screen3/icons.tsx`, `src/components/screen2/{warriorScene,useStreetStage}.ts`, `src/components/loading/TransitionLoading.tsx`, listed tests
 - Depends on: F17.2, F16.1, F6.11, F14.12
-- verify: `npx vitest run tests/screen4Shell.test.tsx tests/scenePrepTasks.test.ts tests/crewUi.test.tsx tests/crewRunUi.test.tsx tests/crewNoticeOnSkeleton.test.tsx tests/crewNarrationWrap.test.tsx tests/harnessUi.test.tsx tests/screen3Foundations.test.tsx && npm run typecheck && npm run build`
+- verify: `npx vitest run tests/screen4Shell.test.tsx tests/scenePrepTasks.test.ts tests/crewUi.test.tsx tests/crewRunUi.test.tsx tests/crewNoticeOnSkeleton.test.tsx tests/crewNarrationWrap.test.tsx tests/harnessUi.test.tsx tests/screens.test.tsx tests/screen5Scan.test.ts tests/screen2Timeline.test.ts tests/transitionLoading.test.tsx && npm run typecheck && npm run build`
 
-### F17.4 — Window blocks, bug counts, Security matching
+### F17.4 — Windows with hover lift and per-window Stop and Complete; counts; Security
 - Inputs: `window-frame.png`, merged findings, file labels
-- Outputs: `areaBugCounts`, `securityFindingIds`, `findingsInAreas`, `spiderCount`; staggered frame-picture blocks with a golden-amber halo and a golden inner light when lit; sill lines
-- Invariants: each block counts a finding once; Security = `primary: security` plus auth, login, env, and configuration files; a dim block never navigates
-- Files: `src/engine/areaBugs.ts`, `src/config/{securityMatch,screen4Limits}.ts`, `src/components/screen4/{WindowBlock,Screen4}.tsx`, `src/styles/screen4.css`
+- Outputs: `areaBugCounts`, `securityFindingIds`, `findingsInAreas`, `spiderCount`, `windowLine`, `sillOf`; staggered window groups (title, frame button, actions, count); a golden-amber halo and golden inner light when lit; hover and focus lift with Stop and Complete; the "Window data" part
+- Invariants: each window counts a finding once; Security = `primary: security` plus auth, login, env, and configuration files; a dim window never navigates and never shows the actions; no movement with reduced motion; actions always shown on touch screens
+- Files: `src/engine/areaBugs.ts`, `src/config/{securityMatch,screen4Limits}.ts`, `src/components/screen4/{WindowBlock,Screen4}.tsx`, `src/three/scenePrep.ts`, `src/styles/screen4.css`
 - Depends on: F17.3, F6
-- verify: `npx vitest run tests/areaBugs.test.ts tests/windowBlock.test.tsx && npm run typecheck`
+- verify: `npx vitest run tests/areaBugs.test.ts tests/windowBlock.test.tsx tests/screen4Shell.test.tsx && npm run typecheck && npm run build`
 
-### F17.5 — Preview card, Preview pop-up, silk strands
-- Outputs: a still card inside the painted gold box (`iframe sandbox=""`) or a fallback; a Preview pop-up that mounts the Sandbox only on click; four SVG strands
-- Invariants: no scripts, timers, or layout checks in the card; the Sandbox is unmounted on close; 3D is paused while the pop-up is open
-- Files: `src/components/screen4/{PreviewCard,PreviewPopup,WebStrands,Screen4}.tsx`, `icons.tsx`, `screen4.css`
+### F17.5 — Static preview card and silk strands
+- Outputs: a still card inside the painted gold box (`iframe sandbox=""` with a stricter no-network policy) or a fallback card; four SVG strands; the "Preview card" part
+- Invariants: no scripts, timers, layout checks, or network requests in the card; Screen 4 never mounts the live Sandbox and has no Preview button
+- Files: `src/preview/previewCard.ts`, `src/components/screen4/{PreviewCard,WebStrands,Screen4}.tsx`, `src/three/scenePrep.ts`, `screen4.css`
 - Depends on: F17.3, F17.4, F7
-- verify: `npx vitest run tests/previewCard.test.tsx tests/sandboxStage.test.tsx && npm run typecheck`
+- verify: `npx vitest run tests/previewCard.test.tsx tests/screen4Shell.test.tsx tests/windowBlock.test.tsx && npm run typecheck && npm run build`
 
 ### F17.6 — Assignments, saving, skull tray
 - Outputs: `crewAssign` store; `patchbay.crew4.v1` with a `repoKey` check; Reset and Settings list it; skull tray with drag, tap, keyboard, and Send back
@@ -1568,16 +1569,17 @@ Shared invariants:
 - verify: `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 
 ### F17.10 — Automation only on lit blocks (E1 and E2, approved)
-- Outputs: `StartOptions.areas`; `stop({ keepBookmark })`; `useAreaCrew`; Stop and Save, Normal Stop, and Complete wired
+- Outputs: `StartOptions.areas`; `stop({ keepBookmark })`; `useAreaCrew`; per-window Stop and Complete on Screen 4 (`stopWindow`, `completeWindow`)
 - Invariants: only the listed areas are queued; plain `stop()` is unchanged; loop steps, gates, approval, quota pause, try cap, Undo run, and the AI adapter are unchanged; every crew test passes
-- Files: `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{StopMenu,CrewPopup}.tsx`, `src/store/crewAssign.ts`
+- Files: `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{WindowBlock,Screen4}.tsx`, `src/store/crewAssign.ts`
 - Depends on: F17.6, F17.3, F14
-- verify: `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/stopMenu.test.tsx tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
+- verify: `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
 
-### F17.11 — Screen 5 shell
-- Outputs: a full-screen Screen 5 on the Screen 3 gradient; a top row (Return, Back through Loading A, title, Preview, Stop menu); the arena; a side panel that scrolls inside itself; the lazy code part
-- Files: `src/components/screen5/Screen5.tsx`, `src/components/{DomainScreen,StudioLayout}.tsx`, `screen4.css`
-- Depends on: F17.1, F17.3, F17.5, F6.11
+### F17.11 — Screen 5 shell with every run control
+- Outputs: a full-screen Screen 5 on the Screen 3 gradient; a top row (Return, Back through Loading A, title, Preview, Stop / Complete menu); the arena; a side panel that scrolls inside itself, with every R10.2 control; the approval pop-up; the Preview pop-up (mounted only on click); the lazy code part
+- Invariants: the Sandbox is unmounted when Preview closes; the stop items are disabled when no run is active
+- Files: `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/{DomainScreen,CrewControls,StudioLayout}.tsx`, `screen4.css`
+- Depends on: F17.1, F17.3
 - verify: `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
 ### F17.12 — Screen 5 fight and victory
@@ -1587,7 +1589,7 @@ Shared invariants:
 - verify: `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.ts && npm run typecheck && npm run build`
 
 ### F17.13 — Victory on Screen 4
-- Outputs: the skeletons stand on the sill and jump down; the sill spiders play `die`, their flames go out, and they are removed; the block shows Complete and "N left"
+- Outputs: for one window, the skeletons step out onto the sill, stand with natural poses, and jump down; that sill's spiders play `die`, their flames go out, and they are removed; the window shows Complete and "N left"
 - Files: `src/three/{skeletonDirector,crewScene}.ts`, `src/components/screen4/{Screen4,WindowBlock}.tsx`, `src/store/crewAssign.ts`
 - Depends on: F17.9, F17.10, F17.12
 - verify: `npx vitest run tests/victory4.test.ts tests/emergeTimeline.test.ts && npm run typecheck`
