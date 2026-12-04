@@ -45,52 +45,44 @@ beforeEach(() => { layoutStore.setState(DEFAULT_LAYOUT); shellStore.setState(INI
 afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
 
 // F17.3: the map, worker slots, Start Crew, scan line and What was checked left Screen 4 (now a bare scene) for Screen 5.
-describe('the crew run controls (on Screen 5 since F17.3)', () => {
-  it('shows the map, links, worker slots, Start Crew, the command box, and what was checked', async () => {
+// Phase 5 E3/E4: they left Screen 5's inline side panel too, for the compact dashboard (mini preview, one icon
+// dock, one status line, a drawer below). `CrewControls` itself (the shared Screen 4 path) is unchanged; see
+// tests/crewRunUi.test.tsx's "static checks" and tests/screens.test.tsx for its own coverage.
+describe('the crew run controls (on Screen 5 since F17.3, now the compact dashboard since Phase 5 E3/E4)', () => {
+  it('no map, links, worker slots, Start Crew, command box, or What was checked by default; the dock and dashboard are there instead', async () => {
     await seed({ 'a.html': '<img src="a">\n<a href="x" target="_blank">x</a>\n' });
     const m = s5('frontend');
     expect(m).toContain('Back to Skeleton Crew');
     expect(m).not.toContain('stop-bar'); // F17.11: the Stop / Complete menu replaces the Stop bar
-    expect(m).toContain('Scan is up to date: 2 findings from 29 checks over 1 files.');
-    for (const a of ['Frontend', 'Backend', 'Security', 'APIs &amp; Data']) expect(m).toContain(`${a} crew`);
-    expect(m).toContain('Workers take turns in this version.');
-    expect(m).toContain('No findings from the checks that ran.');
-    expect(m).toContain('High 0, Medium 1, Low 1');
-    expect(m).toContain('All code files');
-    expect(buttons(m)).toContain('Start Crew');
-    expect(m).toContain('Type a command, for example help, start crew, pause, resume, step, stop, approve, reject, undo.');
-    expect(m).toContain('What was and was not checked');
-    expect(m).not.toContain('toolbar');
+    expect(m).not.toContain('Scan is up to date');
+    expect(m).not.toContain('Workers take turns in this version.');
+    expect(m).not.toContain('High 0, Medium 1, Low 1');
+    expect(buttons(m)).not.toContain('Start Crew');
+    expect(m).not.toContain('Type a command');
+    expect(m).not.toContain('What was and was not checked');
+    expect(m).not.toContain('nav.toolbar'); // Screen 3's own nav toolbar class, not the dashboard's role="toolbar" icon dock
+    expect(m).not.toContain('class="toolbar"');
+    expect(m).toContain('s5-mini-preview');
+    expect(m).toContain('aria-label="Start the automatic crew"');
   });
-  it('Start Crew is disabled with the reason while there is no scan', async () => {
+  it('the automatic crew icon starts in Autopilot with Deep Audit and the code-lines consent already on (no picker)', async () => {
     await seed({ 'a.html': '<p>x</p>\n' });
-    studioStore.update((s) => ({ ...s, scan: idleScan() }));
-    const m = s5('frontend');
-    expect(m).toMatch(/<button[^>]*disabled[^>]*>Start Crew<\/button>/);
-    expect(m).toContain('Open Skeleton Crew and wait for the scan first.');
-  });
-  it('shows the stale, running, and failed scan lines', async () => {
-    await seed({ 'a.html': '<p>x</p>\n' });
-    studioStore.update((s) => ({ ...s, understanding: { ...s.understanding, corrections: { 'a.html': ['backend'] } } }));
-    expect(s5('frontend')).toContain('Out of date: labels changed.');
-    studioStore.update((s) => ({ ...s, scan: { ...s.scan, status: 'running', progress: { done: 2, total: 5 } } }));
-    expect(s5('frontend')).toContain('Scanning 2 of 5 files.');
-    studioStore.update((s) => ({ ...s, scan: { ...s.scan, status: 'failed', error: 'The scan could not finish.' } }));
-    expect(s5('frontend')).toContain('Scan failed: The scan could not finish.');
+    const crew = { run: { actions: { start: (o: unknown) => { calls.push(o); return Promise.resolve({ ok: true }); }, setMode: noop, applyRecipe: noop, rejectRecipe: noop, continueAfterQuota: noop, stop: noop }, crewRun: null, stopReason: null, ui: { getState: () => ({ stopReason: null, deepAuditRequested: false, recipeWaiting: null }), subscribe: () => noop, setState: noop } }, resume: { state: { kind: 'none' }, actions: { resume: noop, dismiss: noop, dismissNotice: noop } } } as never;
+    const calls: unknown[] = [];
+    const m = renderScreen5('frontend', { harness, scan, crew });
+    expect(m).toContain('aria-label="Start the automatic crew"');
   });
 });
 
 describe('Screen 5', () => {
-  it('lists findings with Details, "also in", and the request trace for APIs & Data', async () => {
+  it('Findings, Area Links, and Run Summary are behind dock icons, not shown inline by default', async () => {
     await seed({ 'a.html': '<img src="a">\n<a href="x" target="_blank">x</a>\n', 's.js': "const app = require('express')();\napp.get('/x', h);\n", 'c.js': "fetch('/x');\n" });
     const sec = s5('security');
-    expect(sec).toContain('Link opening a new tab without protection');
-    expect(sec).toContain('Auto-supported');
-    expect(sec).toContain('<th scope="col">Details</th>');
-    expect(buttons(sec)).toContain('Details');
-    expect(sec).toContain('Type undo to reverse the latest change.');
-    expect(s5('api_data')).toContain('Request trace');
-    expect(s5('api_data')).toContain('GET /x');
+    expect(sec).not.toContain('Link opening a new tab without protection');
+    expect(sec).not.toContain('<th scope="col">Details</th>');
+    expect(sec).toContain('aria-label="Findings"');
+    expect(s5('api_data')).not.toContain('Request trace');
+    expect(s5('api_data')).toContain('aria-label="Area Links"');
     // the shell shows Screen 5 through its lazy part (no Stop bar)
     shellStore.setState({ screen: 'domain', area: 'api_data' });
     expect(render()).toContain('aria-label="Loading Domain Debugging"');

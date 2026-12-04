@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { AINotice } from '../src/components/AINotice';
 import { ApprovalPopup, APPROVAL_TITLE } from '../src/components/screen5/ApprovalPopup';
 import { PreviewPopup } from '../src/components/screen5/PreviewPopup';
 import { arenaLine, arenaState, proposalInArea, runStopChoice } from '../src/components/screen5/Screen5';
@@ -42,11 +41,13 @@ const read = (p: string) => readFileSync(p, 'utf8');
 afterEach(() => { studioStore.setState(initialState()); assignStore.setState(INITIAL_ASSIGN); });
 
 describe('the top row', () => {
-  it('Return to Studio and Back to Skeleton Crew on the left, the area title, Preview and the Stop / Complete menu on the right', async () => {
+  it('Return to Studio and Back to Skeleton Crew on the left, the area title, Undo, Redo, Preview and the Stop / Complete menu on the right', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
     const m = page('backend');
     const top = m.slice(m.indexOf('class="s5-top"'), m.indexOf('class="s5-arena"'));
-    expect(buttons(top)).toEqual(['Return to Studio', 'Back to Skeleton Crew', 'Preview', '']);
+    expect(buttons(top)).toEqual(['Return to Studio', 'Back to Skeleton Crew', '', '', 'Preview', '']);
+    expect(top).toContain('aria-label="Undo"');
+    expect(top).toContain('aria-label="Redo"');
     expect(top).toContain('<span>Backend</span></h1>');
     expect(top).toContain(`aria-label="${MENU_TITLE}"`);
     expect(top).toContain('aria-haspopup="menu"');
@@ -55,6 +56,13 @@ describe('the top row', () => {
     expect(m).not.toContain('stop-bar');
     expect(m).not.toContain('s3-toolbar');
     expect(m).not.toContain('s3-lava');
+  });
+  it('Undo and Redo are disabled with nothing applied or undone', async () => {
+    studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
+    const m = page('frontend');
+    const top = m.slice(m.indexOf('class="s5-top"'), m.indexOf('class="s5-arena"'));
+    expect(top).toMatch(/aria-label="Undo"[^>]*disabled/);
+    expect(top).toMatch(/aria-label="Redo"[^>]*disabled/);
   });
 });
 
@@ -82,40 +90,37 @@ describe('the arena', () => {
   });
 });
 
-describe('every run control lives in the side panel (R10.2)', () => {
-  it('scan line, Run panel (ticks, Start, Stop, Undo), notice, command bar, narration, What was checked, map, links, worker slots, counts, findings, Changes made', async () => {
+describe('the compact dashboard (Phase 5 E3/E4): mini preview, locked icon dock, one status line, and a drawer below', () => {
+  it('no counts, map, links box, worker slots, command bar, or inline findings/run panel are shown by default', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS, 'index.html': LINK_HTML }));
-    const notice = createElement(AINotice, { status: { kind: 'live', ready: true, providers: [] } as never, onOk: noop, onCancel: noop });
-    const m = page('frontend', { notice });
+    const m = page('frontend');
     const side = m.slice(m.indexOf('class="s5-side"'));
-    expect(side).toMatch(/Scan is up to date: \d+ findings/);
-    expect(side).toContain('id="run-panel-heading"');
-    expect(side).toContain(RUN_CONSENT_LABEL);
-    expect(side).toContain('Deep Audit');
-    expect(buttons(side)).toEqual(expect.arrayContaining(['Start crew run', 'Stop', 'Undo this run', 'Start Crew', 'Run', 'Details']));
-    expect(buttons(side).some((b) => b.startsWith('Autopilot'))).toBe(true);
-    expect(side).toContain('Before the first live request');
-    expect(side.indexOf('Before the first live request')).toBeLessThan(side.indexOf('id="run-panel-heading"'));
-    expect(side).toContain('Type a command');
-    expect(side).toContain('Crew narration');
-    expect(side).toContain('What was and was not checked');
-    expect(side).toContain('Links between areas');
-    expect(side).toContain('Worker slots');
-    expect(side).toMatch(/High \d+, Medium \d+, Low \d+\./);
-    expect(side).toContain('<th scope="col">Details</th>');
-    expect(side).toContain('Changes made');
-    // the narration sits between the Run panel and What was checked
-    expect(side.indexOf('Crew narration')).toBeGreaterThan(side.indexOf('id="run-panel-heading"'));
-    expect(side.indexOf('Crew narration')).toBeLessThan(side.indexOf('What was and was not checked'));
+    expect(side).not.toMatch(/High \d+, Medium \d+, Low \d+\./);
+    expect(side).not.toContain('id="run-panel-heading"');
+    expect(side).not.toContain(RUN_CONSENT_LABEL);
+    expect(side).not.toContain('Worker slots');
+    expect(side).not.toContain('Type a command');
+    expect(side).not.toContain('<th scope="col">Details</th>');
+    expect(side).not.toContain('Changes made');
+    expect(side).toContain('s5-mini-preview');
+    expect(side).toContain('role="toolbar"');
+    for (const label of ['AI Chat', 'Journal and Log', 'Run Summary', 'Findings', 'Area Links', 'Crew Narration']) expect(side).toContain(`aria-label="${label}"`);
+    expect(side).toContain('Open a tool above to see it here.');
   });
-  it('Resume run is offered there', async () => {
+  it('the Findings icon opens the findings table and detail below the dock', async () => {
+    studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
+    const m = page('frontend');
+    expect(m).toContain('aria-label="Findings"');
+  });
+  it('Request trace is folded into the Findings drawer on APIs & Data (not shown by default)', async () => {
+    studioStore.setState(await scannedState({ 's.js': "const app = require('express')();\napp.get('/x', h);\n", 'c.js': "fetch('/x');\n" }));
+    expect(page('api_data')).not.toContain('Request trace');
+  });
+  it('Resume run is offered above the dock, outside any drawer', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
     const m = renderScreen5('frontend', { harness, scan, crew: crew({ kind: 'offer', runId: 'r-abc', left: 4, resumeAt: null, deepAudit: false, codeConsent: false }) } as never);
     expect(m).toContain('A run was in progress: 4 items left.');
-  });
-  it('Request trace on APIs & Data', async () => {
-    studioStore.setState(await scannedState({ 's.js': "const app = require('express')();\napp.get('/x', h);\n", 'c.js': "fetch('/x');\n" }));
-    expect(page('api_data')).toContain('Request trace');
+    expect(m.indexOf('A run was in progress')).toBeLessThan(m.indexOf('role="toolbar"'));
   });
   it('the approve / reject card is not inline: it opens in its own pop-up', async () => {
     studioStore.setState(await scannedState({ 'server/db.js': SQL_JS }));
@@ -231,7 +236,7 @@ describe('wiring', () => {
     expect(src).not.toContain('<DomainScreen');
   });
   it('Loading B loads the Screen 5 code, then the fight kit (F17.12)', () => {
-    expect(partsFor(5).map((p) => p.id)).toEqual(['s5-code', 's5-skeleton', 's5-moves', 's5-spider', 's5-shaders']);
+    expect(partsFor(5).map((p) => p.id)).toEqual(['s5-code', 's5-skeleton', 's5-moves', 's5-walk', 's5-spider', 's5-shaders']);
   });
   it('a start from the Run panel works on the lit windows and makes this window live again (F17.10)', () => {
     expect(read('src/components/screen5/Screen5.tsx')).toContain('start: (o) => areaCrewActions.start(o, area)');
@@ -243,7 +248,10 @@ describe('wiring', () => {
     expect(src).toContain('useEscapeToStudio(home, () => blocked.current);');
   });
   it('no emoji in the Screen 5 files', () => {
-    for (const f of ['Screen5', 'StopMenu', 'PreviewPopup', 'ApprovalPopup']) expect(read(`src/components/screen5/${f}.tsx`)).not.toMatch(/\p{Extended_Pictographic}/u);
+    for (const f of ['Screen5', 'StopMenu', 'PreviewPopup', 'ApprovalPopup', 'Screen5Dashboard', 'autoCrewLabel']) {
+      const ext = f === 'autoCrewLabel' ? 'ts' : 'tsx';
+      expect(read(`src/components/screen5/${f}.${ext}`)).not.toMatch(/\p{Extended_Pictographic}/u);
+    }
   });
 });
 

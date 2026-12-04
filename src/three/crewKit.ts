@@ -6,7 +6,7 @@
 import { AnimationMixer, Box3, Group, Vector3, type AnimationAction, type AnimationClip, type Bone, type Material, type Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-export const SKELETON_CLIPS = ['Idle_A', 'Idle_B', 'Interact', 'Throw', 'Hit_A', 'Hit_B', 'Walking_A', 'Jump_Start', 'Jump_Idle', 'Jump_Land'] as const;
+export const SKELETON_CLIPS = ['Idle_A', 'Idle_B', 'Interact', 'Throw', 'Hit_A', 'Hit_B', 'Walking_A', 'Running_A', 'Jump_Start', 'Jump_Idle', 'Jump_Land'] as const;
 export type SkeletonClip = (typeof SKELETON_CLIPS)[number];
 
 export interface SkeletonCopy {

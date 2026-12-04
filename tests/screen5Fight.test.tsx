@@ -14,6 +14,7 @@ import { SCREEN4_3D } from '../src/config/screen4Limits';
 import { partsFor } from '../src/three/scenePrep';
 import { FIGHT_TIMES, type FightPhase } from '../src/three/fightDirector';
 import { ARENA, FIGHT_CAMERA, arcPlace, fightCameraDistance } from '../src/three/fightScene';
+import { MINI } from '../src/three/miniFight';
 import type { CrewKit } from '../src/three/crewPrep';
 import { VICTORY_SAFETY_MS, clearedWhileWatched, createVictoryFlow } from '../src/components/screen5/victoryFlow';
 import { restoreCrewAssets, stubCrewAssets } from './helpers/crewAssets';
@@ -76,7 +77,7 @@ function tick(ts: number) { const f = queued; queued = null; f?.(ts); }
 async function fightKit(): Promise<CrewKit> {
   const p = await import('../src/three/crewPrep');
   const s = new AbortController().signal;
-  await p.loadSkeletonModel(s, 5); await p.loadRig('general', s, 5); await p.loadSpider(s, 5);
+  await p.loadSkeletonModel(s, 5); await p.loadRig('general', s, 5); await p.loadRig('movement', s, 5); await p.loadSpider(s, 5);
   return p.takeCrewKit(5)!;
 }
 
@@ -140,11 +141,12 @@ describe('the arena numbers (pure)', () => {
     expect(arcPlace(0, 1)).toMatchObject({ x: 0 });
     expect(arcPlace(0, 9)).toEqual(arcPlace(0, 4));
   });
-  it('everything stands on the floor disc: the arc, the tiny ring behind the enemy, the enemy itself', () => {
+  it('the skeletons stand on the floor disc, and the boss is four times the old enemy, far behind the middle (Phase 5 E1)', () => {
     expect(ARENA.arcRadius + 0.5).toBeLessThan(ARENA.floorRadius);
-    expect(ARENA.tinyRing + 0.5).toBeLessThan(ARENA.floorRadius);
-    expect(ARENA.enemyLength / 2).toBeLessThan(ARENA.arcRadius - 0.5);
-    expect(ARENA.tinyFromDeg).toBeGreaterThan(90); // behind the enemy, never between it and the skeletons
+    expect(ARENA.bossScale).toBeCloseTo(2.2 * 4, 6);
+    expect(ARENA.bossZ).toBeLessThan(-ARENA.arcRadius / 2); // behind the middle of the floor, never between it and the skeletons
+    expect(MINI.mouthZ).toBeGreaterThan(ARENA.bossZ); // the mouth is in front of the boss's middle
+    expect(MINI.mouthZ).toBeLessThan(0); // and behind the arena's centre
     expect(ARENA.maxTinies).toBe(8);
   });
   it('the camera backs off for narrow boxes and keeps the arena in view at every shape', () => {
@@ -175,14 +177,14 @@ describe('the arena lines', () => {
 describe('crewPrep: the Screen 5 kit slot (Loading B)', () => {
   it('Loading B lists five parts: the code, the skeleton model, the fight moves, the spider, the shaders', () => {
     expect(partsFor(5).map((p) => [p.id, p.label])).toEqual([
-      ['s5-code', 'Screen 5 code'], ['s5-skeleton', 'Skeleton model'], ['s5-moves', 'Fight moves'], ['s5-spider', 'Spider and fur'], ['s5-shaders', '3D shaders'],
+      ['s5-code', 'Screen 5 code'], ['s5-skeleton', 'Skeleton model'], ['s5-moves', 'Fight moves'], ['s5-walk', 'Run moves'], ['s5-spider', 'Spider and fur'], ['s5-shaders', '3D shaders'],
     ]);
     expect(partsFor(5).every((p) => p.kind === 'task')).toBe(true);
   });
-  it('fills its own slot (one rig is enough), never Screen 4\'s; no portal, no bloom', async () => {
+  it('fills its own slot (the General and Movement rigs), never Screen 4\'s; no portal, no bloom', async () => {
     const p = await import('../src/three/crewPrep');
     const s = new AbortController().signal;
-    await p.loadSkeletonModel(s, 5); await p.loadRig('general', s, 5); await p.loadSpider(s, 5);
+    await p.loadSkeletonModel(s, 5); await p.loadRig('general', s, 5); await p.loadRig('movement', s, 5); await p.loadSpider(s, 5);
     lease.peek = true;
     const bloom = await import('../src/three/bloomControl');
     const made = vi.spyOn(bloom, 'createBloom');
@@ -262,13 +264,21 @@ describe('the fight scene: lease, pixel ratio, frame budget', () => {
     expect(fake.renderer.renders).toBe(before + 1);
     s.handle.dispose();
   });
-  it('stays inside 100 draw calls and 200k triangles with four skeletons and eight tiny spiders', async () => {
+  it('stays inside 100 draw calls and 200k triangles with four skeletons, the boss and five mini spiders at once', async () => {
     const s = await start({ skeletons: 4, tinies: 8 });
-    tick(34); tick(68);
-    const { draws, tris } = drawn(s.kit.scene);
-    expect(draws).toBeLessThanOrEqual(SCREEN4_3D.drawCallBudget);
-    expect(tris).toBeLessThanOrEqual(SCREEN4_3D.triangleBudget);
-    expect(draws).toBeGreaterThan(1 + 9 + 4); // the floor, nine spiders, four skeletons, the flames
+    let most = 0;
+    let most5 = 0;
+    for (let ts = 34; ts <= 40_000; ts += 34) {
+      tick(ts);
+      const { draws, tris } = drawn(s.kit.scene);
+      most = Math.max(most, draws);
+      most5 = Math.max(most5, s.handle.info().tiniesAlive);
+      expect(draws).toBeLessThanOrEqual(SCREEN4_3D.drawCallBudget);
+      expect(tris).toBeLessThanOrEqual(SCREEN4_3D.triangleBudget);
+    }
+    expect(most5).toBeGreaterThanOrEqual(1);
+    expect(most5).toBeLessThanOrEqual(MINI.maxAlive);
+    expect(most).toBeGreaterThan(1 + 1 + 4); // the floor, the boss, four skeletons (and the spiders that came out)
     s.handle.dispose();
   });
   it('a skeleton leaving the area is hidden (the others take the smaller arc, see arcPlace)', async () => {
@@ -283,17 +293,32 @@ describe('the fight scene: lease, pixel ratio, frame budget', () => {
 });
 
 describe('the fight scene: kept items and the victory', () => {
-  it('each kept item kills one tiny spider', async () => {
-    const s = await start({ tinies: 3 });
-    tick(34);
-    expect(s.handle.info().tiniesAlive).toBe(3);
-    s.ctl.kept = 1;
-    tick(68);
-    expect(s.handle.info().tiniesAlive).toBe(2);
-    s.ctl.kept = 3;
-    tick(102);
-    expect(s.handle.info().tiniesAlive).toBe(0);
+  it('the boss spawns mini spiders only while the crew works, never more than the bugs left, and a kept item kills the oldest', async () => {
+    const idle = await start({ tinies: 3, phase: 'standoff' });
+    for (let ts = 34; ts <= 12_000; ts += 34) tick(ts);
+    expect(idle.handle.info().tiniesAlive).toBe(0);
+    idle.handle.dispose();
+
+    const s = await start({ tinies: 3, skeletons: 0 });
+    for (let ts = 34; ts <= 8_000; ts += 34) tick(ts);
+    expect(s.handle.info().tiniesAlive).toBe(0); // no skeleton to meet it: none come out
     s.handle.dispose();
+
+    const f = await start({ tinies: 3, skeletons: 4 });
+    let ts = 0;
+    let peak = 0;
+    for (ts = 34; ts <= 30_000 && f.handle.info().tiniesAlive < 1; ts += 34) tick(ts);
+    expect(f.handle.info().tiniesAlive).toBeGreaterThanOrEqual(1);
+    for (let k = 0; k < 600; k++) { ts += 34; tick(ts); peak = Math.max(peak, f.handle.info().tiniesAlive); }
+    expect(peak).toBeLessThanOrEqual(3);
+    // wait for one that is alive, then a kept item kills it
+    for (let k = 0; k < 900 && f.handle.info().tiniesAlive < 1; k++) { ts += 34; tick(ts); }
+    const before = f.handle.info().tiniesAlive;
+    expect(before).toBeGreaterThanOrEqual(1);
+    f.ctl.kept = 1;
+    ts += 34; tick(ts);
+    expect(f.handle.info().tiniesAlive).toBe(before - 1);
+    f.handle.dispose();
   });
   it('Complete: data-victory turns on, onVictoryStart once, onVictoryDone once about 2.4 s later, and the spiders are gone by then', async () => {
     const s = await start();
@@ -302,7 +327,7 @@ describe('the fight scene: kept items and the victory', () => {
     tick(68);
     expect(s.ds.victory).toBe('on');
     expect(s.started).toBe(1);
-    expect(s.handle.info()).toMatchObject({ victory: true, tiniesAlive: 0 });
+    expect(s.handle.info()).toMatchObject({ victory: true, tiniesAlive: 0 }); // every mini spider plays dead at once
     let doneAt = -1;
     for (let ts = 102; ts <= 6000; ts += 34) { tick(ts); if (doneAt < 0 && s.done > 0) doneAt = ts - 68; }
     expect(s.done).toBe(1);

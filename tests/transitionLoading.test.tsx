@@ -61,7 +61,7 @@ describe('the parts are real', () => {
     const four = partsFor(4);
     expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image'], ['s4-code', 'task'], ['s4-data', 'task'], ['s4-card', 'task'], ['s4-portal', 'task'], ['s4-skeleton', 'task'], ['s4-moves', 'task'], ['s4-walk', 'task'], ['s4-spider', 'task'], ['s4-shaders', 'task']]);
     for (const p of four.filter((x) => x.kind !== 'task')) expect(existsSync(pub(p.url))).toBe(true);
-    expect(partsFor(5).map((p) => [p.id, p.kind, p.label])).toEqual([['s5-code', 'task', 'Screen 5 code'], ['s5-skeleton', 'task', 'Skeleton model'], ['s5-moves', 'task', 'Fight moves'], ['s5-spider', 'task', 'Spider and fur'], ['s5-shaders', 'task', '3D shaders']]);
+    expect(partsFor(5).map((p) => [p.id, p.kind, p.label])).toEqual([['s5-code', 'task', 'Screen 5 code'], ['s5-skeleton', 'task', 'Skeleton model'], ['s5-moves', 'task', 'Fight moves'], ['s5-walk', 'task', 'Run moves'], ['s5-spider', 'task', 'Spider and fur'], ['s5-shaders', 'task', '3D shaders']]);
   });
 });
 

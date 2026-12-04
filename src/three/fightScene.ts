@@ -1,21 +1,23 @@
 // @node: F17.12
 // The Screen 5 fight arena, drawn on the app's one shared WebGL canvas inside the arena box (left of the side panel,
-// so nothing can reach the panel). It shows:
+// so nothing can reach the panel). Phase 5 E1 and E2:
 //   - a dark floor disc with a faint ember rim;
-//   - the enemy: the FBX spider, 2.2 x the skeleton height long, facing the skeletons;
-//   - the skeletons of this area (1 to 4) on an arc in front of it at -40, -14, 14 and 40 degrees, facing it;
-//   - up to 8 tiny burning spiders crawling on a ring behind it.
-// The moves come from fightDirector.ts. Budget: at most 30 frames a second, pixel ratio at most 1.25, nothing drawn
-// while the tab is hidden or the Preview pop-up is open, about 51 draw calls with four skeletons, everything freed on
-// dispose. A lost GPU context ends the scene (the arena keeps its words).
-import { Group, LoopOnce, LoopRepeat, Mesh, MeshBasicMaterial, CircleGeometry, PerspectiveCamera, Vector3, type AnimationAction } from 'three';
+//   - the boss: the FBX spider, about four times the old size, standing far back near the top edge so only its menacing
+//     face and its front legs reach into the arena (the rest of its body is above the picture);
+//   - the skeletons of this area (1 to 4) on an arc in front of it, facing it;
+//   - small black spiders that the boss spawns at its mouth while the crew works on a bug. A free skeleton runs out to
+//     meet each one, strikes it, and walks back (miniFight.ts); a bug the crew really fixes kills the oldest at once.
+// The boss's own moves come from fightDirector.ts. Budget: at most 30 frames a second, pixel ratio at most 1.25, nothing
+// drawn while the tab is hidden or the Preview is open, fewer than 100 draw calls, everything freed on dispose. A lost GPU
+// context ends the scene (the arena keeps its words).
+import { Group, LoopOnce, LoopRepeat, Mesh, MeshBasicMaterial, MeshStandardMaterial, CircleGeometry, PerspectiveCamera, Vector3, type AnimationAction } from 'three';
 import { SCREEN4_3D } from '../config/screen4Limits';
 import { disposeCrewKit, type CrewKit } from './crewPrep';
 import type { SkeletonCopy } from './crewKit';
 import { CREW_EXPOSURE, CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
 import { consoleBudgetLog, createBudgetCheck } from './budgetCheck';
-import { createFlameField } from './flameField';
-import { FIGHT_TIMES, spiderScale, startFight, stepFight, type FightEvent, type FightPhase } from './fightDirector';
+import { spiderScale, startFight, stepFight, type FightEvent, type FightPhase } from './fightDirector';
+import { alive, killAll, killOldest, miniClip, sortiePose, startMinis, stepMinis } from './miniFight';
 import { acquireRenderer, type RendererLease } from './sharedRenderer';
 import type { SpiderCopy } from './spiderKit';
 import { makeFloorTexture } from './textures';
@@ -24,16 +26,16 @@ const FRAME_MS = 1000 / SCREEN4_3D.maxFps;
 
 /** The arena in world units (a skeleton is 1 tall). */
 export const ARENA = {
-  enemyLength: 2.2,
+  /** Phase 5 E1: the boss is about four times the old enemy (2.2 -> 8.8). Its body length is the model's longest side. */
+  bossScale: 8.8,
+  /** Where the boss's centre stands: far behind the middle of the floor and a little to the front, so its face is a quarter of the way down. */
+  bossZ: -4.4,
+  bossY: 0,
   arcRadius: 2.55,
   /** Degrees, left to right, for 1, 2, 3 and 4 skeletons. */
   arcs: { 1: [0], 2: [-14, 14], 3: [-40, 0, 40], 4: [-40, -14, 14, 40] } as Record<number, number[]>,
-  tinyRing: 2.15,
-  tinyScale: 0.42,
-  /** The ring behind the enemy: from this angle to its mirror (0 is straight toward the camera). */
-  tinyFromDeg: 118,
   floorRadius: 3.7,
-  flamesPerTiny: 3,
+  /** The most bugs the fight counts (the spiders the window shows). */
   maxTinies: 8,
 } as const;
 
@@ -43,7 +45,7 @@ export interface FightSceneOptions {
   view(): { w: number; h: number };
   /** Skeletons on this area right now (0 to 4). */
   skeletons(): number;
-  /** Tiny spiders when the scene starts (this area's spider count, at most 8). */
+  /** The bugs this area has when the scene starts (its spider count, at most 8): the most mini spiders the boss spawns. */
   tinies: number;
   phase(): FightPhase;
   kept(): number;
@@ -93,6 +95,9 @@ function pixelRatio(): number {
 }
 
 interface Actor { holder: Group; mixer: { update(dt: number): void } | null; actions: Map<string, AnimationAction>; current: AnimationAction | null; base: string; backAt: number }
+interface MiniActor extends Actor { clip: string }
+/** `sortie` is the move of the skeleton's current sortie ('' while it stands at its place). */
+interface SkeletonActor extends Actor { sortie: string }
 
 function play(a: Actor, name: string, once: boolean, t: number): void {
   const next = a.actions.get(name);
@@ -167,43 +172,41 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
   let enemy: Actor | null = null;
   if (kit.spiders) {
     const c: SpiderCopy = kit.spiders.make(true);
-    c.holder.scale.setScalar(ARENA.enemyLength);
+    c.holder.scale.setScalar(ARENA.bossScale);
+    c.holder.position.set(0, ARENA.bossY, ARENA.bossZ);
     world.add(c.holder);
     enemy = { holder: c.holder, mixer: c.mixer, actions: c.actions, current: null, base: 'idle', backAt: Infinity };
     play(enemy, 'idle', false, 0);
   }
 
   // The skeletons (made when needed, at most 4).
-  const skeletons: Actor[] = [];
-  const skeletonFor = (i: number): Actor => {
+  const skeletons: SkeletonActor[] = [];
+  const skeletonFor = (i: number): SkeletonActor => {
     while (skeletons.length <= i) {
       const c: SkeletonCopy = skeletonKit.make();
       world.add(c.holder);
-      const a: Actor = { holder: c.holder, mixer: c.mixer, actions: c.actions, current: null, base: 'Idle_A', backAt: Infinity };
+      const a: SkeletonActor = { holder: c.holder, mixer: c.mixer, actions: c.actions, current: null, base: 'Idle_A', backAt: Infinity, sortie: '' };
       play(a, 'Idle_A', false, 0);
       skeletons.push(a);
     }
     return skeletons[i]!;
   };
 
-  // The tiny burning spiders on a ring behind the enemy.
+  // The mini spiders: small, black, and made on demand (at most five alive, so the pool stays small).
   const tinyCount = Math.max(0, Math.min(ARENA.maxTinies, Math.trunc(opts.tinies)));
-  const tinies: Array<Actor & { angle: number; speed: number; dir: 1 | -1; alive: boolean; dieAt: number }> = [];
-  const flames = createFlameField(ARENA.maxTinies * ARENA.flamesPerTiny, 31);
-  world.add(flames.mesh);
-  const from = (ARENA.tinyFromDeg * Math.PI) / 180;
-  const to = 2 * Math.PI - from;
-  if (kit.spiders) {
-    for (let k = 0; k < tinyCount; k++) {
-      const c = kit.spiders.make(true);
-      c.holder.scale.setScalar(ARENA.tinyScale);
-      world.add(c.holder);
-      const angle = from + ((k + 0.5) / tinyCount) * (to - from);
-      const t = { holder: c.holder, mixer: c.mixer, actions: c.actions, current: null as AnimationAction | null, base: 'walk', backAt: Infinity, angle, speed: 0.09 + 0.04 * ((k * 7) % 5) / 4, dir: (k % 2 === 0 ? 1 : -1) as 1 | -1, alive: true, dieAt: Infinity };
-      play(t, opts.reduced ? 'idle' : 'walk', false, 0);
-      tinies.push(t);
-    }
-  }
+  const blackMat = new MeshStandardMaterial({ color: 0x08080a, roughness: 0.55, metalness: 0.15 });
+  const pool: MiniActor[] = [];
+  const active = new Map<number, MiniActor>();
+  const takeMini = (): MiniActor | null => {
+    const spare = pool.pop();
+    if (spare) return spare;
+    if (!kit.spiders) return null;
+    const c = kit.spiders.make(true);
+    c.holder.traverse((o) => { const m = o as Mesh; if (m.isMesh) m.material = blackMat; });
+    world.add(c.holder);
+    return { holder: c.holder, mixer: c.mixer, actions: c.actions, current: null, base: 'idle', backAt: Infinity, clip: '' };
+  };
+  const minis = startMinis((opts.seed ?? 4242) + 17);
 
   const director = startFight({ seed: opts.seed ?? 4242, kept: opts.kept(), tinies: tinyCount, phase: opts.phase() });
   const events: FightEvent[] = [];
@@ -233,18 +236,16 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
     if (e.who === 'skeleton') {
       const a = skeletons[e.index];
       if (!a) return;
-      if (e.move === 'Idle_B') { a.base = 'Idle_B'; play(a, 'Idle_B', false, t); } else play(a, e.move, true, t);
+      if (e.move === 'Idle_B') { a.base = 'Idle_B'; play(a, 'Idle_B', false, t); return; }
+      // A skeleton out on a sortie is busy with its own spider: only the boss's blows reach it.
+      if (a.sortie !== '' && e.move !== 'Hit_A' && e.move !== 'Hit_B') return;
+      play(a, e.move, true, t);
     } else if (e.who === 'spider') {
       if (!enemy) return;
       if (e.move === 'die') { enemy.base = 'die'; play(enemy, 'die', true, t); enemy.backAt = Infinity; } else play(enemy, e.move, true, t);
     } else if (e.who === 'tiny') {
-      const tiny = tinies[e.index];
-      if (!tiny || !tiny.alive) return;
-      tiny.alive = false;
-      tiny.base = 'die';
-      play(tiny, 'die', true, t);
-      tiny.backAt = Infinity;
-      tiny.dieAt = t;
+      // A bug the crew really fixed kills the oldest mini spider; the victory kills them all.
+      if (director.victoryAt !== null) killAll(minis); else killOldest(minis);
     } else if (!victoryDoneSaid) {
       victoryDoneSaid = true;
       opts.onVictoryDone();
@@ -271,15 +272,29 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
     const v = opts.view();
     if (v.w !== view.w || v.h !== view.h) layout();
 
-    // Who stands where.
+    // Who stands where: at the place on the arc, or out on a sortie against a mini spider.
     const n = Math.max(0, Math.min(4, opts.skeletons()));
+    const fighting = opts.phase() === 'fighting' && director.victoryAt === null;
+    stepMinis(minis, { dt, fighting, skeletons: n, cap: Math.max(0, tinyCount - director.kept), reduced, home: (i) => arcPlace(i, n) });
     for (let i = 0; i < Math.max(n, skeletons.length); i++) {
       if (i >= n) { skeletons[i]!.holder.visible = false; continue; }
       const a = skeletonFor(i);
       const p = arcPlace(i, n);
+      const so = sortiePose(minis, i);
       a.holder.visible = true;
-      a.holder.position.set(p.x, 0, p.z);
-      a.holder.rotation.y = p.yaw;
+      if (so) {
+        a.holder.position.set(so.x, 0, so.z);
+        a.holder.rotation.y = so.yaw;
+        if (a.sortie !== so.clip) {
+          a.sortie = so.clip;
+          const loop = so.clip === 'Running_A' || so.clip === 'Walking_A';
+          if (loop) { a.base = so.clip; play(a, so.clip, false, clock); } else { a.base = 'Idle_A'; play(a, so.clip, true, clock); }
+        }
+      } else {
+        a.holder.position.set(p.x, 0, p.z);
+        a.holder.rotation.y = p.yaw;
+        if (a.sortie !== '') { a.sortie = ''; a.base = 'Idle_A'; play(a, 'Idle_A', false, clock); }
+      }
     }
 
     // The director.
@@ -291,7 +306,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
     if (director.victoryAt !== null && host.dataset.victory !== 'on') { host.dataset.victory = 'on'; opts.onVictoryStart?.(); }
 
     // One-shot moves go back to the actor's own loop.
-    const actors: Actor[] = enemy ? [enemy, ...skeletons, ...tinies] : [...skeletons, ...tinies];
+    const actors: Actor[] = enemy ? [enemy, ...skeletons, ...active.values()] : [...skeletons, ...active.values()];
     for (const a of actors) {
       if (clock >= a.backAt) { a.backAt = Infinity; play(a, a.base, a.base === 'die', clock); a.backAt = Infinity; }
       a.mixer?.update(reduced ? 0 : dt);
@@ -299,35 +314,32 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
 
     // The victory: spiders shrink away once they have played dead.
     const k = spiderScale(director);
-    if (enemy) { enemy.holder.scale.setScalar(ARENA.enemyLength * k); enemy.holder.visible = k > 0.001; }
+    if (enemy) { enemy.holder.scale.setScalar(ARENA.bossScale * k); enemy.holder.visible = k > 0.001; }
 
-    // The tiny spiders crawl along their ring; dead ones shrink away; their flames follow them.
-    let f = 0;
-    for (const t of tinies) {
-      if (t.alive && !reduced) {
-        t.angle += t.dir * t.speed * dt;
-        if (t.angle > to || t.angle < from) { t.angle = Math.min(to, Math.max(from, t.angle)); t.dir = t.dir === 1 ? -1 : 1; }
-      }
-      const x = Math.sin(t.angle) * ARENA.tinyRing;
-      const z = Math.cos(t.angle) * ARENA.tinyRing;
-      t.holder.position.set(x, 0, z);
-      t.holder.rotation.y = t.angle + (t.dir === 1 ? Math.PI / 2 : -Math.PI / 2);
-      const since = t.dieAt === Infinity ? 0 : clock - t.dieAt - FIGHT_TIMES.dieS;
-      const ks = since <= 0 ? 1 : Math.max(0, 1 - since / FIGHT_TIMES.shrinkS);
-      t.holder.scale.setScalar(ARENA.tinyScale * ks);
-      t.holder.visible = ks > 0.001;
-      // Its flames burn: a dying spider's flames shrink to nothing over 0.3 s (design 8.3), so the moment reads.
-      const burn = t.alive ? 1 : Math.max(0, 1 - (clock - t.dieAt) / 0.3);
-      if (burn > 0) {
-        for (let q = 0; q < ARENA.flamesPerTiny; q++) {
-          const off = (q - 1) * 0.13;
-          flames.place(f++, x + off * Math.cos(t.angle), 0.17, z - off * Math.sin(t.angle), (q === 1 ? 0.16 : 0.12) * burn);
-        }
+    // The mini spiders: new ones come out of the mouth, finished ones go back to the pool.
+    for (const x of minis.minis) {
+      let a = active.get(x.id);
+      if (!a) { const t = takeMini(); if (!t) continue; a = t; active.set(x.id, a); a.clip = ''; }
+      a.holder.visible = x.scale > 0.001;
+      a.holder.position.set(x.x, 0, x.z);
+      a.holder.rotation.y = x.yaw;
+      a.holder.scale.setScalar(Math.max(0.0001, x.scale));
+      const clip = miniClip(x);
+      if (a.clip !== clip) {
+        a.clip = clip;
+        a.base = clip;
+        play(a, clip, clip === 'die', clock);
+        if (clip === 'die') a.backAt = Infinity;
       }
     }
-    flames.setCount(f);
-    flames.tick(reduced ? 0 : clock);
-    flames.commit();
+    for (const [id, a] of active) {
+      if (minis.minis.some((x) => x.id === id)) continue;
+      active.delete(id);
+      a.holder.visible = false;
+      a.current?.stop();
+      a.current = null;
+      pool.push(a);
+    }
 
     renderer.render(scene, camera);
     budget?.frame(renderer.info.render.calls, renderer.info.render.triangles, clock * 1000);
@@ -352,7 +364,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
     victory() { if (!disposed && director.victoryAt === null) victoryAsked = true; },
     info() {
       const r = renderer.info;
-      return { calls: r.render.calls, triangles: r.render.triangles, phase: director.phase, victory: director.victoryAt !== null, tiniesAlive: tinies.filter((t) => t.alive).length };
+      return { calls: r.render.calls, triangles: r.render.triangles, phase: director.phase, victory: director.victoryAt !== null, tiniesAlive: alive(minis) };
     },
     dispose() {
       if (disposed) return;
@@ -361,8 +373,8 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
       mq.removeEventListener('change', onReduce);
       canvas.removeEventListener('webglcontextlost', onLost);
       window.removeEventListener('resize', onResize);
-      flames.dispose();
       lights.dispose();
+      blackMat.dispose();
       floorGeo.dispose();
       floorMat.dispose();
       floorTex.dispose();

@@ -1,6 +1,6 @@
 // @node: F17.7
 // The skeleton kit and the kit slot, built from the real Skeleton_Warrior.glb and the two rig files in Node through
-// crewPrep's parts: the ten clips, four copies that share geometry and materials but not bones, the rig meshes
+// crewPrep's parts: the eleven clips, four copies that share geometry and materials but not bones, the rig meshes
 // freed, height 1 with feet on y 0, brighter eyes; one kit at a time, handed over once, freed by Back or by
 // another screen; the "3D shaders" part needs the shared renderer.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -42,7 +42,7 @@ describe('pickClips and disposeTree (synthetic)', () => {
 });
 
 describe('buildSkeletonKit from the real files', () => {
-  it('finds all ten clips, frees the rig meshes, and makes copies that share geometry but not bones', async () => {
+  it('finds all eleven clips (Running_A joined for Screen 5), frees the rig meshes, and makes copies that share geometry but not bones', async () => {
     const [model, general, movement] = await Promise.all([parse('asset/screen3/Skeleton_Warrior.glb'), parse('assets/screen1/Rig_Medium_General.glb'), parse('assets/screen2/Rig_Medium_MovementBasic.glb')]);
     const rigGeos: BufferGeometry[] = [];
     for (const r of [general, movement]) r.scene.traverse((o) => { const m = o as Mesh; if (m.isMesh) rigGeos.push(m.geometry); });
@@ -90,7 +90,7 @@ describe('the kit slot (crewPrep)', () => {
     await loadRig('movement', signal());
     const k = takeCrewKit();
     expect(k?.portal?.meshes.size).toBe(5);
-    expect(k?.skeletons?.clips.size).toBe(10);
+    expect(k?.skeletons?.clips.size).toBe(11);
     expect(k?.skeletonModel).toBeNull();
     expect(k?.rigs).toEqual([]);
     expect(takeCrewKit()).toBeNull();

@@ -88,6 +88,7 @@ export const PREP_PARTS: readonly PrepPart[] = [
   // @node: F17.12 The fight kit (crewPrep's Screen 5 slot): the skeletons with the General rig's fight moves, the spider.
   { id: 's5-skeleton', screen: 5, kind: 'task', url: 'task:s5-skeleton', label: 'Skeleton model', run: async (s) => { await (await import('./crewPrep')).loadSkeletonModel(s, 5); } },
   { id: 's5-moves', screen: 5, kind: 'task', url: 'task:s5-moves', label: 'Fight moves', run: async (s) => { await (await import('./crewPrep')).loadRig('general', s, 5); } },
+  { id: 's5-walk', screen: 5, kind: 'task', url: 'task:s5-walk', label: 'Run moves', run: async (s) => { await (await import('./crewPrep')).loadRig('movement', s, 5); } },
   { id: 's5-spider', screen: 5, kind: 'task', url: 'task:s5-spider', label: 'Spider and fur', run: async (s) => { await (await import('./crewPrep')).loadSpider(s, 5); } },
   { id: 's5-shaders', screen: 5, kind: 'task', url: 'task:s5-shaders', label: '3D shaders', run: async (s) => { await (await import('./crewPrep')).compileKit(s, 5); } },
 ];

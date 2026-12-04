@@ -53,8 +53,8 @@ export interface CrewKit {
  */
 export type KitScreen = 4 | 5;
 const slots: Record<KitScreen, CrewKit | null> = { 4: null, 5: null };
-/** Rig files each screen's skeleton kit is built from (Screen 5 needs only the General rig). */
-const RIGS_NEEDED: Record<KitScreen, number> = { 4: 2, 5: 1 };
+/** Rig files each screen's skeleton kit is built from (Phase 5: Screen 5 also needs the Movement rig, so a skeleton can run out to a spider). */
+const RIGS_NEEDED: Record<KitScreen, number> = { 4: 2, 5: 2 };
 
 // Leaving for another screen, or Back on a loading screen, frees a kit nobody took.
 onReleaseScreen(4, () => releaseCrewKit(4));
