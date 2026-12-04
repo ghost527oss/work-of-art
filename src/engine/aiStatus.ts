@@ -9,6 +9,8 @@ export const AIStatusSchema = z.discriminatedUnion('mode', [
     mode: z.literal('live'),
     ready: z.boolean(),
     providers: z.array(z.strictObject({ id: AIProviderIdSchema, configured: z.boolean() })).max(3),
+    /** Phase 5 C5: the models a light question would try, in order (names only; never a key). */
+    models: z.array(z.strictObject({ provider: AIProviderIdSchema, model: z.string().min(1).max(80) })).max(6).optional(),
   }),
 ]);
 
@@ -17,7 +19,7 @@ export type AIStatusState =
   | { kind: 'checking' }
   | { kind: 'unknown' }
   | { kind: 'mock' }
-  | { kind: 'live'; ready: boolean; providers: Array<{ id: z.infer<typeof AIProviderIdSchema>; configured: boolean }> };
+  | { kind: 'live'; ready: boolean; providers: Array<{ id: z.infer<typeof AIProviderIdSchema>; configured: boolean }>; models?: Array<{ provider: z.infer<typeof AIProviderIdSchema>; model: string }> };
 
 export interface FetchStatusOptions {
   fetchImpl?: typeof fetch;
@@ -38,7 +40,7 @@ export async function fetchAIStatus(options: FetchStatusOptions = {}): Promise<A
     if (text.length > 4096) return { kind: 'unknown' };
     const parsed = AIStatusSchema.safeParse(JSON.parse(text));
     if (!parsed.success) return { kind: 'unknown' };
-    return parsed.data.mode === 'mock' ? { kind: 'mock' } : { kind: 'live', ready: parsed.data.ready, providers: parsed.data.providers };
+    return parsed.data.mode === 'mock' ? { kind: 'mock' } : { kind: 'live', ready: parsed.data.ready, providers: parsed.data.providers, ...(parsed.data.models ? { models: parsed.data.models } : {}) };
   } catch {
     return { kind: 'unknown' };
   }

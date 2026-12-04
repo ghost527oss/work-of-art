@@ -64,8 +64,9 @@ describe('Studio shell (Screen 3)', () => {
     expect(html).toContain('<main class="s3-shell s3-panel-open">');
     expect(html).toContain('class="s3-lava"');
     expect(html).toContain('Sandbox Preview');
-    expect(html).toContain('Mock mode: responses are canned examples.');
-    expect(html).toMatch(/<div><section class="assistant"/); // the wrapper is not hidden when AI Chat is open
+    expect(html).toContain('class="ai-chat-status"'); // Phase 5: the chat's one status row replaces the mode banner
+    expect(html).not.toContain('Mock mode: responses are canned examples.');
+    expect(html).toMatch(/<div><section class="ai-chat"/); // the wrapper is not hidden when AI Chat is open
     for (const gone of ['Sample: static-site', '>Back to Start</button>', 'Reset session</button>', 'Saved in this browser', 'Inventory (']) expect(html).not.toContain(gone);
     expect(html).toContain('class="s3-ground"');
     expect(html).toContain('class="s3-layer"');
@@ -91,10 +92,10 @@ describe('Studio shell (Screen 3)', () => {
   it('keeps the AI panel in the page but hidden when another panel or none is open', () => {
     setLayout({ openPanel: 'log', collapsed: false, width: 'narrow' });
     let html = render();
-    expect(html).toMatch(/<div hidden=""><section class="assistant"/);
+    expect(html).toMatch(/<div hidden=""><section class="ai-chat"/);
     setLayout({ openPanel: null, collapsed: false, width: 'narrow' });
     html = render();
-    expect(html).toMatch(/<div hidden=""><section class="assistant"/);
+    expect(html).toMatch(/<div hidden=""><section class="ai-chat"/);
     expect(html).toMatch(/<aside[^>]* hidden=""/);
   });
 

@@ -12,7 +12,7 @@ import { boardSvg, canvasBytes, jpegPdf, svgToCanvas, type Board } from '../../e
 import { previewHandle, previewInfoStore } from '../../edit/previewHandle';
 import { contentSize, readMirror, readPageBackground, readRects } from '../../edit/previewEditDom';
 import { contrast, loopSelect, readableOn, type Pt } from '../../edit/shapeModel';
-import { bodyBackground, drawingMarkup, duplicateElement, frameMarkup, imageMarkup, insertBeforeBodyEnd, removeDrawing, removeElement, rewriteBodyStyle, shapeMarkup, textMarkup, type ShapeKind, type Stroke } from '../../edit/sourceWrite';
+import { bodyBackground, drawingMarkup, duplicateElement, frameMarkup, imageMarkup, insertBeforeBodyEnd, leafText, MAX_EDIT_TEXT, removeDrawing, removeElement, rewriteBodyStyle, setElementText, shapeMarkup, textMarkup, type ShapeKind, type Stroke } from '../../edit/sourceWrite';
 import * as S from '../../edit/styleModel';
 import type { StyleDeclaration } from '../../edit/styleModel';
 import { practiceContent } from '../../engine/practiceScript';
@@ -101,6 +101,11 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
   const [drag, setDrag] = useState<null | { kind: 'move' | 'box' | 'lasso' | 'draw' | 'shape' | 'pan' | 'resize' | 'rotate' | 'erase'; x0: number; y0: number; x1: number; y1: number; pts: Pt[]; pan0?: { x: number; y: number } }>(null);
   const [penPts, setPenPts] = useState<Pt[]>([]);
   const [textAt, setTextAt] = useState<Pt | null>(null);
+  // Phase 5 C1: the text of an element that is already on the page, edited where it stands.
+  const [editText, setEditText] = useState<null | { key: string; line: number; offset: number; rect: Rect; size: number; original: string; openedAt: number }>(null);
+  const editRef = useRef(editText);
+  editRef.current = editText;
+  const cancelTextRef = useRef<() => void>(() => undefined);
   const [pageQuery, setPageQuery] = useState('');
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
@@ -156,6 +161,7 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
     if (o) pad.setTool(o);
     setPenPts([]);
     setTextAt(null);
+    cancelTextRef.current();
   };
   const say = (t: string) => setNotice(t);
 
@@ -207,7 +213,7 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
   const remember = (c: string) => setRecent((r) => [c, ...r.filter((x) => x !== c)].slice(0, 10));
 
   // ---- Pointer on the board (coordinates in the page's viewport pixels) ----
-  const local = (e: RPointerEvent): Pt => {
+  const local = (e: { clientX: number; clientY: number; currentTarget: EventTarget }): Pt => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
   };
@@ -215,6 +221,35 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
     const inside = (board?.objects ?? []).filter((o) => p.x >= o.rect.left && p.x <= o.rect.left + o.rect.width && p.y >= o.rect.top && p.y <= o.rect.top + o.rect.height);
     return inside.sort((a, b) => a.rect.width * a.rect.height - b.rect.width * b.rect.height)[0];
   };
+
+  /**
+   * Phase 5 C1: opens the text of the element under `p` for editing, filled with what it says now. Only an element that
+   * holds nothing but text qualifies; the source is changed by `setElementText`, which touches that text and nothing else.
+   * Returns false when there is no such element (the Text tool then adds a new text block, as before).
+   */
+  const openTextEditor = (p: Pt): boolean => {
+    const o = hit(p);
+    if (!o || !o.leaf || !content) return false;
+    const e = info.elements.find((x) => x.key === o.key && x.path === page);
+    const leaf = e ? leafText(content, e.startOffset) : null;
+    if (!e || !leaf) return false;
+    setTextAt(null);
+    pad.select([o.key]);
+    setEditText({ key: o.key, line: e.line, offset: e.startOffset, rect: o.rect, size: Number.parseFloat(o.style['font-size'] ?? '') || 16, original: leaf.text, openedAt: performance.now() });
+    return true;
+  };
+  const commitText = (value: string) => {
+    const t = editRef.current;
+    if (!t) return; // already committed or cancelled (a blur follows Enter and Escape)
+    editRef.current = null;
+    setEditText(null);
+    const v = value.replace(/\s+/g, ' ').trim();
+    if (v === '') { say('Type some text. To remove the element, select it and use Delete.'); return; }
+    if (v === t.original) return;
+    writePage((txt) => setElementText(txt, t.offset, v), `Canvas: edit text at line ${t.line}`);
+  };
+  const cancelText = () => { editRef.current = null; setEditText(null); };
+  cancelTextRef.current = cancelText;
 
   const onDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (!board || !ready) return;
@@ -236,7 +271,7 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
     if (tool === 'eraser') { setDrag({ kind: 'erase', ...start }); return; }
     if (tool === 'shape' || tool === 'frame' || tool === 'image') { setDrag({ kind: 'shape', ...start }); return; }
     if (tool === 'pen') { setPenPts((q) => [...q, p]); return; }
-    if (tool === 'text') { setTextAt(p); return; }
+    if (tool === 'text') { if (!openTextEditor(p)) setTextAt(p); return; }
     if (tool === 'bucket') {
       const o = hit(p);
       const d = S.background(color);
@@ -564,9 +599,9 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
             onPointerMove={onMove}
             onPointerUp={handleUp}
             onPointerCancel={() => { setDrag(null); pad.cancelLive(['translate']); }}
-            onDoubleClick={() => { if (tool === 'pen') finishPen(); }}
+            onDoubleClick={(e) => { if (tool === 'pen') finishPen(); else if (tool === 'select') openTextEditor(local(e)); }}
             onWheel={(e) => { if (e.ctrlKey || e.metaKey) { setZoom(zoomStep(scale, e.deltaY < 0 ? 1 : -1)); } else setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY })); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && tool === 'pen') finishPen(); if (e.key === 'Escape') { setPenPts([]); setTextAt(null); } }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && tool === 'pen') finishPen(); if (e.key === 'Escape') { setPenPts([]); setTextAt(null); cancelText(); } }}
             tabIndex={0}
             role="application"
             aria-label="Canvas"
@@ -612,6 +647,27 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
               {drag && (drag.kind === 'box' || drag.kind === 'shape') && (() => { const b = boxOf({ x: drag.x0, y: drag.y0 }, { x: drag.x1, y: drag.y1 }); return <rect x={b.left * scale} y={b.top * scale} width={b.width * scale} height={b.height * scale} className="ink-box" />; })()}
               {penPts.length > 0 && <polyline points={penPts.map((p) => `${p.x * scale},${p.y * scale}`).join(' ')} className="ink-pen" />}
             </svg>
+            {editText && (
+              <input
+                className="s3-text-input is-edit"
+                style={{ left: editText.rect.left * scale, top: editText.rect.top * scale, width: Math.max(96, editText.rect.width * scale + 12), fontSize: Math.max(10, editText.size * scale) }}
+                // Focus once the click that opened it has finished: the browser moves focus to the board at the end of that click.
+                ref={(el) => { if (el && el.dataset.ready !== '1') { el.dataset.ready = '1'; window.setTimeout(() => { el.focus(); el.select(); }, 0); } }}
+                aria-label="Edit text"
+                defaultValue={editText.original}
+                maxLength={MAX_EDIT_TEXT}
+                onPointerDown={(e) => e.stopPropagation()}
+                onBlur={(e) => {
+                  // A blur in the first moments is that same click taking focus away: keep the editor open and take focus back.
+                  if (performance.now() - editText.openedAt < 300) { e.currentTarget.focus(); return; }
+                  commitText(e.currentTarget.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') { e.stopPropagation(); cancelText(); return; }
+                  if (e.key === 'Enter') { e.preventDefault(); commitText(e.currentTarget.value); }
+                }}
+              />
+            )}
             {textAt && (
               <input
                 className="s3-text-input"

@@ -33,6 +33,7 @@ import type { LayoutState } from '../store/layoutSlice';
 import type { WorkState } from '../store/workSlice';
 import type { RepoSnapshot } from '../types/contracts';
 import { AIAssistantPanel } from './AIAssistantPanel';
+import { AIChatDot } from './AIChatDot';
 import { AINotice } from './AINotice';
 import { EditPanel } from './EditPanel';
 import { HistoryPanel } from './HistoryPanel';
@@ -106,7 +107,14 @@ export function useScreenLock(): void {
   }, []);
 }
 
-/** The two icon tabs at the top of the right panel, as in the reference picture: grid = Project, brush = Edit. */
+/**
+ * The two icon tabs at the top of the right panel, as in the reference picture: grid = Project (files and details), brush = Edit.
+ * Phase 5 C3: they belong to the Edit tab only: shown while Edit or Project is open, never on AI Chat, Log, History or the rest.
+ */
+export function showsPanelTabs(open: PanelId | null): boolean {
+  return open === 'edit' || open === 'project';
+}
+
 function PanelTabs({ open }: { open: PanelId | null }) {
   return (
     <span className="s3-tabs" role="group" aria-label="Panel tabs">
@@ -269,7 +277,9 @@ function Screen3({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, ass
           open={open !== null}
           collapsed={layout.collapsed}
           width={layout.width}
-          tabs={<PanelTabs open={open} />}
+          tabs={showsPanelTabs(open) ? <PanelTabs open={open} /> : undefined}
+          titleExtra={open === 'ai' ? <AIChatDot assistant={assistant} /> : undefined}
+          fixedBody={open === 'ai'}
           onToggleCollapsed={() => layoutStore.update((s) => setCollapsed(s, !s.collapsed))}
           onToggleWidth={() => { setSplit(null); layoutStore.update(toggleWidth); }}
           onClose={() => {

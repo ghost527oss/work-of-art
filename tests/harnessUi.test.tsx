@@ -179,15 +179,15 @@ describe('wiring into the Studio (B9)', () => {
     const m = renderToStaticMarkup(createElement(StudioLayout, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant }));
     expect(m).not.toContain('stop-bar');
   });
-  it('AI Chat shows the hint, the replies list, and a waiting proposal card', () => {
+  it('AI Chat shows the replies in the conversation and a waiting proposal card (no help hint any more)', () => {
     const steps = buildPracticeScript(snapshot)!;
     let w = startRun(idleWork(), 'r1', steps, false);
     for (let i = 0; i < 4; i++) w = runOneStep(w, 'p1');
     w = addChat(w, 'help', 'LINE ONE', true);
     seed(w);
     const m = render();
-    expect(m).toContain('Type help for commands.');
-    expect(m).toContain('chat-replies');
+    expect(m).not.toContain('Type help for commands.');
+    expect(m).toContain('ai-chat-scroll');
     expect(m).toContain('LINE ONE');
     expect(m).toContain('proposal-card');
     expect(buttons(m)).toEqual(expect.arrayContaining(['Approve', 'Reject']));

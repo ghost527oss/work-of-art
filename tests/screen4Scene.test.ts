@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AnimationMixer, MeshBasicMaterial, type Mesh, type Object3D, type PointLight } from 'three';
+import type { BloomHandle } from '../src/three/bloomControl';
 import { bgMap } from '../src/components/screen4/bgMap';
 import { SCREEN4_3D } from '../src/config/screen4Limits';
 import type { CrewKit } from '../src/three/crewPrep';
@@ -18,6 +19,7 @@ import { restoreCrewAssets, stubCrewAssets } from './helpers/crewAssets';
 // ---- the fake lease ----
 type Listener = (e: { preventDefault(): void }) => void;
 const lease = vi.hoisted(() => ({ acquired: [] as string[], released: 0, revoke: null as null | (() => void), peek: false }));
+const fakeCounters = vi.hoisted(() => ({ resets: 0 }));
 const fake = vi.hoisted(() => {
   const listeners = new Map<string, Set<(e: { preventDefault(): void }) => void>>();
   const canvas = {
@@ -28,11 +30,11 @@ const fake = vi.hoisted(() => {
   };
   const renderer = {
     toneMapping: 0, toneMappingExposure: 1,
-    ratios: [] as number[], renders: 0,
-    info: { render: { calls: 0, triangles: 0 }, memory: { geometries: 3, textures: 2 } },
+    ratios: [] as number[], renders: 0, direct: 0,
+    info: { autoReset: true, reset() { fakeCounters.resets++; }, render: { calls: 0, triangles: 0 }, memory: { geometries: 3, textures: 2 } },
     setPixelRatio(r: number) { this.ratios.push(r); },
     setSize: () => undefined,
-    render() { this.renders++; },
+    render() { this.renders++; this.direct++; },
     compiled: [] as Array<{ lights: number; toneMapping: number }>,
     compileAsync(scene: { traverse(f: (o: { isLight?: boolean }) => void): void }) {
       let lights = 0;
@@ -79,13 +81,25 @@ async function freshKit(): Promise<CrewKit> {
   await p.loadPortal(s); await p.loadSkeletonModel(s); await p.loadRig('general', s); await p.loadRig('movement', s); await p.loadSpider(s);
   return p.takeCrewKit()!;
 }
+function fakeBloom() {
+  let gone = false;
+  const b = { renderer: fake.renderer as unknown, renders: 0, disposals: 0, calls: [] as Array<[number, number, number]>, fail: false, warm: () => undefined,
+    render(w: number, h: number, r: number) { if (b.fail) throw new Error('composer failed'); b.renders++; b.calls.push([w, h, r]); fake.renderer.renders++; },
+    dispose() { if (!gone) { gone = true; b.disposals++; } }, get disposed() { return gone; } };
+  return b as typeof b & BloomHandle;
+}
+
 const VIEW = { w: 1376, h: 768, map: bgMap(1376, 768) };
 const HOMES: Home[] = [560, 650, 740, 830].map((x) => ({ x, y: 742, onSill: false }));
 const NO_SPIDERS: Record<AreaId, number> = { frontend: 0, backend: 0, api_data: 0, security: 0 };
 
-async function start(o: { emergeVisit: boolean; spiders?: Record<AreaId, number>; homes?: Home[] }) {
+async function start(o: { emergeVisit: boolean; spiders?: Record<AreaId, number>; homes?: Home[]; staleBloom?: boolean; noBloom?: boolean; failBloom?: boolean }) {
   const { createCrewScene } = await import('../src/three/crewScene');
   const kit = await freshKit();
+  const bloom = fakeBloom();
+  if (o.staleBloom) (bloom as { renderer: unknown }).renderer = {}; // a renderer that is not the lease's
+  if (o.failBloom) bloom.fail = true;
+  kit.bloom = o.noBloom ? null : bloom;
   const host = { appendChild: vi.fn(), dataset: {} as Record<string, string> } as unknown as HTMLElement;
   const boxes: Array<Array<unknown>> = [[], [], [], []];
   const lost: string[] = [];
@@ -95,11 +109,11 @@ async function start(o: { emergeVisit: boolean; spiders?: Record<AreaId, number>
     spiders: () => o.spiders ?? NO_SPIDERS,
     onBox: (i, b) => boxes[i]!.push(b), onLost: (w) => lost.push(w),
   });
-  return { kit, host, handle, boxes, lost };
+  return { kit, bloom, host, handle, boxes, lost };
 }
 
 beforeAll(() => { stubCrewAssets(); vi.spyOn(performance, 'now').mockReturnValue(0); stubWindow(); });
-afterEach(() => { fake.renderer.ratios.length = 0; fake.renderer.renders = 0; lease.acquired.length = 0; lease.released = 0; doc.hidden = false; queued = null; });
+afterEach(() => { fake.renderer.ratios.length = 0; fake.renderer.renders = 0; fake.renderer.direct = 0; fakeCounters.resets = 0; fake.renderer.info.autoReset = true; lease.acquired.length = 0; lease.released = 0; doc.hidden = false; queued = null; });
 afterAll(() => restoreCrewAssets());
 
 describe('the lease and the pixel ratio', () => {
@@ -115,28 +129,66 @@ describe('the lease and the pixel ratio', () => {
 
 const lightOf = (kit: CrewKit, color: number) => { let found: PointLight | null = null; kit.scene.traverse((o) => { const l = o as PointLight; if (l.isPointLight && l.color.getHex() === color) found = l; }); return found as PointLight | null; };
 
-describe('no bloom (Phase 5 D3)', () => {
-  it('the emergence visit renders directly every frame at pixel ratio 1.25, and the host never says "bloom"', async () => {
-    const s = await start({ emergeVisit: true });
-    const ds = (s.host as unknown as { dataset: Record<string, string> }).dataset;
-    let drawn = 0;
-    for (let ts = 34; ts <= 9000; ts += 34) {
-      const r0 = fake.renderer.renders;
-      tick(ts);
-      if (fake.renderer.renders > r0) drawn++;
+describe('Unreal Bloom, on the whole time (Phase 5)', () => {
+  it('every drawn frame goes through the bloom at pixel ratio 1.25, on an emergence visit and on a return visit; nothing is drawn directly', async () => {
+    for (const emergeVisit of [true, false]) {
+      const s = await start({ emergeVisit });
+      const ds = (s.host as unknown as { dataset: Record<string, string> }).dataset;
+      expect(ds.bloom).toBe('off'); // until the first frame
+      for (let ts = 34; ts <= 9000; ts += 34) tick(ts);
+      expect(s.bloom.renders).toBeGreaterThan(200);
+      expect(fake.renderer.direct).toBe(0);
+      expect(ds.bloom).toBe('on');
+      expect(s.handle.info()).toMatchObject({ bloomOn: true });
+      expect(new Set(s.bloom.calls.map((c) => c[2]))).toEqual(new Set([1.25]));
+      expect(s.bloom.calls[0]!.slice(0, 2)).toEqual([VIEW.w, VIEW.h]);
+      expect(fake.renderer.ratios).toEqual([1.25]); // the renderer never drops its ratio for the bloom
+      expect(s.bloom.disposals).toBe(0); // not freed while the screen is up
+      s.handle.dispose();
+      expect(s.bloom.disposals).toBe(1);
       expect(ds.bloom).toBeUndefined();
+      fake.renderer.ratios.length = 0; fake.renderer.renders = 0; fake.renderer.direct = 0;
     }
-    expect(drawn).toBeGreaterThan(200);
-    expect(ds.landed).toBe('4');
-    expect(fake.renderer.ratios).toEqual([1.25]);
-    expect(Object.keys(s.handle.info())).not.toContain('bloomOn');
-    expect(s.handle.info()).toMatchObject({ landed: 4 });
+  });
+  it('counts every pass of a frame: the info counters are reset once a frame, and the renderer\'s own auto reset is back after dispose', async () => {
+    const s = await start({ emergeVisit: false });
+    expect(fake.renderer.info.autoReset).toBe(false);
+    tick(34); tick(68); tick(102);
+    expect(fakeCounters.resets).toBeGreaterThanOrEqual(2);
+    s.handle.dispose();
+    expect(fake.renderer.info.autoReset).toBe(true);
+  });
+  it('a composer that throws is freed once and the frames draw directly from then on', async () => {
+    const s = await start({ emergeVisit: false, failBloom: true });
+    const ds = (s.host as unknown as { dataset: Record<string, string> }).dataset;
+    for (let ts = 34; ts <= 1000; ts += 34) tick(ts);
+    expect(s.bloom.disposals).toBe(1);
+    expect(fake.renderer.direct).toBeGreaterThan(20);
+    expect(ds.bloom).toBe('off');
+    expect(s.handle.info()).toMatchObject({ bloomOn: false });
+    s.handle.dispose();
+    expect(s.bloom.disposals).toBe(1);
+  });
+  it('without a bloom (it could not be prepared) the frames draw directly', async () => {
+    const s = await start({ emergeVisit: false, noBloom: true });
+    for (let ts = 34; ts <= 500; ts += 34) tick(ts);
+    expect(fake.renderer.direct).toBeGreaterThan(10);
+    expect(s.handle.info()).toMatchObject({ bloomOn: false });
     s.handle.dispose();
   });
-  it('the kit has no bloom field and the scene module does not mention the bloom pass', () => {
+  it('a bloom prepared on a renderer that was since replaced is dropped at once, and the frames draw directly', async () => {
+    const s = await start({ emergeVisit: true, staleBloom: true });
+    expect(s.bloom.disposals).toBe(1);
+    for (let ts = 34; ts <= 3000; ts += 34) tick(ts);
+    expect(s.bloom.renders).toBe(0);
+    expect(fake.renderer.direct).toBeGreaterThan(80);
+    s.handle.dispose();
+  });
+  it('the scene module and the kit use the one bloom handle with the viewer\'s values', () => {
+    expect(SCREEN4_3D.bloom).toEqual({ strength: 0.58, radius: 0.42, threshold: 0.72 });
     const read = (p: string) => readFileSync(resolve(__dirname, '..', p), 'utf8');
-    expect(read('src/three/crewScene.ts')).not.toMatch(/bloomWanted|createBloom|UnrealBloom/);
-    expect(read('src/three/crewPrep.ts')).not.toMatch(/createBloom|BloomHandle/);
+    expect(read('src/three/crewPrep.ts')).toContain('createBloom(renderer, k.scene, k.camera)');
+    expect(read('src/three/bloomControl.ts')).toContain('new UnrealBloomPass(new Vector2(32, 32), B.strength, B.radius, B.threshold)');
   });
 });
 
@@ -219,13 +271,15 @@ describe('time edge cases', () => {
     expect(firstShown).toBeLessThan(1000 + 3 * 34);
     s.handle.dispose();
   });
-  it('dispose clears data-landed', async () => {
+  it('dispose clears data-bloom and data-landed', async () => {
     const s = await start({ emergeVisit: true });
     for (let ts = 34; ts <= 1500; ts += 34) tick(ts);
     const ds = (s.host as unknown as { dataset: Record<string, string> }).dataset;
     expect(ds.landed).toBeDefined();
+    expect(ds.bloom).toBe('on');
     for (const f of fake.listeners.get('webglcontextlost') ?? []) (f as Listener)({ preventDefault: () => undefined });
     s.handle.dispose();
+    expect(ds.bloom).toBeUndefined();
     expect(ds.landed).toBeUndefined();
   });
 });
@@ -236,6 +290,8 @@ describe('the "3D shaders" step (crewPrep.compileKit)', () => {
     const { CREW_TONE_MAPPING } = await import('../src/three/crewLights');
     const s = new AbortController().signal;
     await p.loadPortal(s); await p.loadSkeletonModel(s); await p.loadRig('general', s); await p.loadRig('movement', s); await p.loadSpider(s);
+    const create = await import('../src/three/bloomControl');
+    const made = vi.spyOn(create, 'createBloom').mockImplementation(() => fakeBloom());
     lease.peek = true;
     fake.renderer.toneMapping = 0;
     fake.renderer.compiled.length = 0;
@@ -244,6 +300,9 @@ describe('the "3D shaders" step (crewPrep.compileKit)', () => {
     expect(fake.renderer.toneMapping).toBe(0);
     const k = p.takeCrewKit()!;
     expect(k.scene.children).toHaveLength(0);
+    expect(made).toHaveBeenCalledTimes(1);
+    expect(k.bloom).not.toBeNull();
+    made.mockRestore();
     p.disposeCrewKit(k);
   });
 });
@@ -348,6 +407,7 @@ describe('losing the GPU and disposing', () => {
     expect(mqListeners.size).toBe(0);
     expect(fake.listeners.get('webglcontextlost')?.size).toBe(0);
     expect([portalFree.mock.calls.length, skelFree.mock.calls.length, spiderFree.mock.calls.length]).toEqual([1, 1, 1]);
+    expect(s.bloom.disposals).toBe(1);
     expect(lease.released).toBe(1);
     expect(s.kit.scene.children).toHaveLength(0);
     expect(info.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[screen4] scene_memory before'))).toHaveLength(1);

@@ -5,7 +5,8 @@
 // normal commit path (practice copy, History, Undo), and shapes and fonts are made by fixed rules (no AI).
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { previewHandle, previewInfoStore } from '../../edit/previewHandle';
-import { readRects } from '../../edit/previewEditDom';
+import { parseTranslate } from '../../edit/canvasMath';
+import { readMirror, readRects } from '../../edit/previewEditDom';
 import { outlineDecls, SHAPE_PRESETS, shapeDecls, type ShapePreset } from '../../edit/shapeModel';
 import { fontFamily, GENERIC_FAMILIES, type StyleDeclaration } from '../../edit/styleModel';
 import type { EditActions } from '../../hooks/useEditPad';
@@ -103,6 +104,18 @@ function selectedBox(keys: readonly string[], elements: readonly ElementEntry[])
   try { return readRects(doc, [id])[0] ?? null; } catch { return null; }
 }
 
+/** Phase 5 C2: where the one selected element sits now (its `translate`) and how its width is measured, so the lasso outline lands exactly on the loop. */
+function selectedLook(keys: readonly string[], elements: readonly ElementEntry[]): { origin: { x: number; y: number }; borderBox: boolean } | undefined {
+  if (keys.length !== 1) return undefined;
+  const id = elements.find((e) => e.key === keys[0])?.id;
+  const doc = previewHandle.frame?.contentDocument;
+  if (id === undefined || !doc) return undefined;
+  try {
+    const m = readMirror(doc, id);
+    return m ? { origin: parseTranslate(m.translate), borderBox: m.style('box-sizing') === 'border-box' } : undefined;
+  } catch { return undefined; }
+}
+
 export function ShapeMenu({ selection, onCommit }: { selection: readonly string[]; onCommit(d: StyleDeclaration[]): void }) {
   const loop = useSyncExternalStore(editMenu.subscribe, () => editMenu.getState().loop, () => editMenu.getState().loop);
   const [error, setError] = useState('');
@@ -117,7 +130,7 @@ export function ShapeMenu({ selection, onCommit }: { selection: readonly string[
       <p>
         <button type="button" disabled={!usable} onClick={() => {
           if (!loop) return;
-          const r = outlineDecls(loop.points, loop.box);
+          const r = outlineDecls(loop.points, loop.box, undefined, selectedLook(selection, elements));
           if (r.ok) { setError(''); onCommit(r.decls); } else setError(r.error);
         }}>Use my lasso outline</button>
       </p>

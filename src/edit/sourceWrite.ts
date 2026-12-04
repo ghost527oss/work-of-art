@@ -35,6 +35,67 @@ export function outerRange(content: string, startOffset: number): { start: numbe
   return null;
 }
 
+// ---- Phase 5 C1: edit the text of an element that is already there, in place ----
+
+/** Elements whose inside is not page text (code, styles, forms' own text, the head); never edited as text. */
+const NO_TEXT_EDIT = new Set(['script', 'style', 'textarea', 'title', 'svg', 'head', 'html', 'body', 'select', 'option']);
+
+/** The reverse of `escapeText`, and the numeric entities a person might have typed in the source. */
+export function decodeText(t: string): string {
+  return t
+    .replace(/&#(\d{1,6});/g, (m, n: string) => { const c = Number(n); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; })
+    .replace(/&#x([0-9a-f]{1,6});/gi, (m, h: string) => { const c = parseInt(h, 16); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; })
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, '\u00a0').replace(/&amp;/g, '&');
+}
+
+/**
+ * The text inside the element that starts at `startOffset`, when that text is all it holds (no child tags): where it
+ * sits in the source and what it says (entities decoded, runs of spaces and line breaks as the page shows them).
+ * Null for an element with children, a void or code element, or one that cannot be matched.
+ */
+export function leafText(content: string, startOffset: number): { start: number; end: number; text: string } | null {
+  const tokens = tokenizeHtml(content);
+  const i = tokenAt(tokens, startOffset);
+  if (i < 0) return null;
+  const open = tokens[i]!;
+  const name = (open.name ?? '').toLowerCase();
+  if (open.selfClosing || VOID.has(name) || NO_TEXT_EDIT.has(name)) return null;
+  let raw = '';
+  let j = i + 1;
+  for (; j < tokens.length && tokens[j]!.type === 'text'; j++) raw += tokens[j]!.text ?? '';
+  const close = tokens[j];
+  if (!close || close.type !== 'end' || (close.name ?? '').toLowerCase() !== name) return null;
+  return { start: open.end, end: close.start, text: decodeText(raw).replace(/\s+/g, ' ').trim() };
+}
+
+/**
+ * Escapes text for writing between tags with the least change: `<` and `>` always; `&` only where it would start a
+ * character reference (`&amp;`, `&#65;`, `&copy;`), so "Tom & Jerry" and "R&D" stay as typed. Quotes need no escape in
+ * text. The Sandbox shows source text as it is written, and a real browser reads the same text, so both agree.
+ */
+export function escapeTextContent(t: string): string {
+  return t.replace(/&(?=#|[A-Za-z][A-Za-z0-9]*;|(?:amp|lt|gt|quot|nbsp|copy|reg)\b)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** The longest text an in-place edit may write. */
+export const MAX_EDIT_TEXT = 2000;
+
+/**
+ * Replaces ONLY the text of the element at `startOffset`: its tag, attributes, siblings and the white space around the
+ * text stay as they were. The new text is escaped (see `escapeTextContent`). Null when the element holds more than text, the text is empty, or
+ * nothing would change (so a plain Enter never rewrites the file).
+ */
+export function setElementText(content: string, startOffset: number, newText: string): string | null {
+  const leaf = leafText(content, startOffset);
+  if (!leaf) return null;
+  const clean = newText.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_EDIT_TEXT);
+  if (clean === '' || clean === leaf.text) return null;
+  const inner = content.slice(leaf.start, leaf.end);
+  const lead = /^\s*/.exec(inner)![0];
+  const trail = /\s*$/.exec(inner)![0];
+  return `${content.slice(0, leaf.start)}${lead}${escapeTextContent(clean)}${trail}${content.slice(leaf.end)}`;
+}
+
 /** Puts `markup` just before </body> (or at the end when there is none). */
 export function insertBeforeBodyEnd(content: string, markup: string): string {
   const tokens = tokenizeHtml(content);

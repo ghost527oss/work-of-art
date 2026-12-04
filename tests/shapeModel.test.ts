@@ -116,3 +116,78 @@ describe('free-form lasso selection', () => {
     expect(loopSelect(rects, loop.slice(0, 2))).toEqual([]);
   });
 });
+
+// @node: F16.7 Phase 5 C2: the lasso outline is exactly what was drawn: its size, its points and its place.
+describe('outlineDecls follows the loop (Phase 5 C2)', () => {
+  const val = (decls: Array<{ prop: string; value: string }>, p: string) => decls.find((d) => d.prop === p)?.value;
+  const polygonOf = (decls: Array<{ prop: string; value: string }>): Array<[number, number]> => {
+    const url = decodeURIComponent(val(decls, 'background-image')!);
+    const pts = /points='([^']+)'/.exec(url)![1]!.split(' ').map((p) => p.split(',').map(Number) as [number, number]);
+    return pts;
+  };
+  // a button at (664..736, 441..465) with a triangle drawn round it, bigger and up-left of the button
+  const button = { left: 664, top: 441, width: 72, height: 24 };
+  const triangle = [{ x: 700, y: 418 }, { x: 770, y: 488 }, { x: 640, y: 488 }, { x: 700, y: 418 }];
+
+  it('is the size of the loop, not of the button: width and height are the loop box', () => {
+    const r = outlineDecls(triangle, button);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(val(r.decls, 'width')).toBe('130px');
+    expect(val(r.decls, 'height')).toBe('70px');
+  });
+  it('a content-box element has its padding taken off, so its whole box is the loop box', () => {
+    const r = outlineDecls(triangle, button, undefined, { borderBox: false });
+    if (!r.ok) throw new Error('not ok');
+    expect(val(r.decls, 'width')).toBe('110px'); // 130 - 2 x 10
+    expect(val(r.decls, 'height')).toBe('58px'); // 70 - 2 x 6
+  });
+  it('moves the element so the shape sits where the loop was drawn (its translate, from where it is now)', () => {
+    const r = outlineDecls(triangle, button, undefined, { origin: { x: 0, y: 0 } });
+    if (!r.ok) throw new Error('not ok');
+    expect(val(r.decls, 'translate')).toBe('-24px -23px'); // loop left 640 - button left 664; loop top 418 - button top 441
+    const moved = outlineDecls(triangle, { ...button, left: 664 + 12, top: 441 + 5 }, undefined, { origin: { x: 12, y: 5 } });
+    if (!moved.ok) throw new Error('not ok');
+    expect(val(moved.decls, 'translate')).toBe('-24px -23px'); // the same place whatever it was moved to before
+    const still = outlineDecls(triangle, button);
+    if (!still.ok) throw new Error('not ok');
+    expect(val(still.decls, 'translate')).toBeUndefined(); // no origin given: the element is not moved
+  });
+  it('the points are the loop\'s own, as percent of the loop box, not a preset', () => {
+    const r = outlineDecls(triangle, button);
+    if (!r.ok) throw new Error('not ok');
+    const pts = polygonOf(r.decls);
+    expect(pts).toHaveLength(3);
+    // apex at (700,418) is 46.2% across the 130 px box and the top; the base corners are the bottom corners
+    const near = (a: number, b: number) => Math.abs(a - b) < 3;
+    expect(pts.some(([x, y]) => near(x, 1.5 + 0.97 * 46.2) && near(y, 1.5))).toBe(true);
+    expect(pts.some(([x, y]) => near(x, 98.5) && near(y, 98.5))).toBe(true);
+    expect(pts.some(([x, y]) => near(x, 1.5) && near(y, 98.5))).toBe(true);
+  });
+  it('a hand-drawn heart keeps its notch and is not turned into a circle, star or any preset', () => {
+    const heart: Array<{ x: number; y: number }> = [];
+    for (let t = 0; t <= Math.PI * 2; t += 0.1) heart.push({ x: 200 + 16 * Math.sin(t) ** 3 * 4, y: 200 - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 4 });
+    const r = outlineDecls(heart, { left: 180, top: 180, width: 40, height: 30 });
+    if (!r.ok) throw new Error('not ok');
+    const pts = polygonOf(r.decls);
+    expect(pts.length).toBeGreaterThan(8);
+    expect(pts.length).toBeLessThanOrEqual(40);
+    const top = pts.filter(([, y]) => y < 14);
+    expect(top.length).toBeGreaterThanOrEqual(2); // the two lobes
+    const xs = top.map(([x]) => x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(30); // set apart: the notch between them is kept
+    for (const preset of Object.values(PRESET_POINTS)) expect(pts.length === preset!.length && pts.every(([x, y], i) => Math.abs(x - preset![i]![0]) < 4 && Math.abs(y - preset![i]![1]) < 4)).toBe(false);
+  });
+  it('the shape and the loop agree when drawn back: every drawn point is inside the shape and the shape is inside the loop box', () => {
+    const r = outlineDecls(triangle, button, undefined, { origin: { x: 0, y: 0 }, borderBox: true });
+    if (!r.ok) throw new Error('not ok');
+    const w = Number.parseInt(val(r.decls, 'width')!, 10);
+    const h = Number.parseInt(val(r.decls, 'height')!, 10);
+    const [tx, ty] = val(r.decls, 'translate')!.split(' ').map((v) => Number.parseInt(v, 10)) as [number, number];
+    const left = button.left + tx;
+    const top = button.top + ty;
+    expect([left, top, w, h]).toEqual([640, 418, 130, 70]);
+    const drawn = polygonOf(r.decls).map(([x, y]) => ({ x: left + ((x - 1.5) / 97) * w, y: top + ((y - 1.5) / 97) * h }));
+    for (const p of drawn) { expect(p.x).toBeGreaterThanOrEqual(639); expect(p.x).toBeLessThanOrEqual(771); expect(p.y).toBeGreaterThanOrEqual(417); expect(p.y).toBeLessThanOrEqual(489); }
+  });
+});

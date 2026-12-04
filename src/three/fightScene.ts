@@ -126,6 +126,8 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
   let raf = 0;
   onRevoke(() => { if (!disposed) { stop(); opts.onLost('the 3D view was taken by another screen'); } });
   const { renderer, canvas } = lease;
+  // The Screen 4 bloom is never used here.
+  if (kit.bloom) { if (!kit.bloom.disposed) kit.bloom.dispose(); kit.bloom = null; }
   canvas.setAttribute('aria-hidden', 'true');
   renderer.toneMapping = CREW_TONE_MAPPING;
   renderer.toneMappingExposure = CREW_EXPOSURE;
