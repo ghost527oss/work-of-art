@@ -3,6 +3,7 @@
 // PermissionDialog component functions directly (as tests/sessionUi.test.tsx already does for
 // ResetSessionView) and walking the returned element tree for handlers, since under Node (no DOM, no
 // localStorage) useEffect never runs and a native <dialog> never actually opens.
+import { readFileSync } from 'node:fs';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -88,21 +89,57 @@ describe('createPermissionGateController', () => {
   });
 });
 
+describe('dismissing the gate (Escape)', () => {
+  function fakeStorage() {
+    const data = new Map<string, string>();
+    return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v), removeItem: (k: string) => data.delete(k) };
+  }
+  it('dismiss closes the dialog, drops the held action, saves nothing, and the next guard opens it again', () => {
+    const storage = fakeStorage();
+    const c = createPermissionGateController({ storage, now: () => 1 });
+    let ran = 0;
+    const views: PermissionGateView[] = [];
+    c.guard(() => { ran++; }, (v) => views.push(v));
+    c.dismiss((v) => views.push(v));
+    expect(views).toEqual([{ open: true, granted: false }, { open: false, granted: false }]);
+    expect(storage.getItem(PERMISSIONS_KEY)).toBeNull();
+    c.guard(() => { ran++; }, (v) => views.push(v));
+    expect(views.at(-1)).toEqual({ open: true, granted: false }); // not frozen
+    c.allow(() => undefined);
+    expect(ran).toBe(1); // only the second, current action ran
+  });
+  it('dismiss with nothing open is a no-op (the close event that follows Allow or Not now changes nothing)', () => {
+    const c = createPermissionGateController({ storage: fakeStorage(), now: () => 1 });
+    const views: PermissionGateView[] = [];
+    c.dismiss((v) => views.push(v));
+    c.guard(() => undefined, () => undefined);
+    c.allow(() => undefined);
+    c.dismiss((v) => views.push(v));
+    expect(views).toEqual([]);
+  });
+  it('the dialog wires both the cancel (Escape) and close events to onDismiss, and StartScreen passes the gate\'s dismiss', () => {
+    const dialog = readFileSync('src/components/screen1/PermissionDialog.tsx', 'utf8');
+    expect(dialog).toContain('onCancel={(e) => { e.preventDefault(); onDismiss(); }}');
+    expect(dialog).toContain('onClose={() => onDismiss()}');
+    expect(readFileSync('src/components/StartScreen.tsx', 'utf8')).toContain('onDismiss={permission.actions.dismiss}');
+  });
+});
+
 describe('PermissionDialog', () => {
   it('names both permissions in plain text: server preview and file-read / Deep Audit', () => {
-    const h = html(createElement(PermissionDialog, { open: true, onAllow: noop, onRefuse: noop }));
+    const h = html(createElement(PermissionDialog, { open: true, onAllow: noop, onRefuse: noop, onDismiss: noop }));
     expect(h).toContain('Server preview');
     expect(h).toContain('Deep Audit');
     expect(h).toContain('redacted');
   });
   it('mentions Settings and Revoke, and that Not now cancels loading', () => {
-    const h = html(createElement(PermissionDialog, { open: true, onAllow: noop, onRefuse: noop }));
+    const h = html(createElement(PermissionDialog, { open: true, onAllow: noop, onRefuse: noop, onDismiss: noop }));
     expect(h).toContain('Settings');
     expect(h).toContain('Revoke');
     expect(h).toContain('cancels loading');
   });
   it('has exactly two buttons: Allow and continue, Not now', () => {
-    const h = html(createElement(PermissionDialog, { open: true, onAllow: noop, onRefuse: noop }));
+    const h = html(createElement(PermissionDialog, { open: true, onAllow: noop, onRefuse: noop, onDismiss: noop }));
     const buttons = [...h.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]);
     expect(buttons).toEqual(['Allow and continue', 'Not now']);
   });

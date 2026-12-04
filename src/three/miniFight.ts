@@ -13,7 +13,7 @@ export const MINI = {
   spawnMinS: 2.2,
   spawnMaxS: 3.4,
   /** Where they come out: in front of the boss's face, spread a little sideways. */
-  mouthZ: -1.1,
+  mouthZ: -1.4,
   mouthSpreadX: 0.9,
   /** Seconds a new spider takes to grow out of the mouth. */
   growS: 0.55,

@@ -5,6 +5,7 @@
 import { SKILLBOOK } from '../skillbook';
 import { AREAS, type AreaId } from '../store/shellView';
 import type { StudioState } from '../store/useStudioStore';
+import { shownLayoutFindings } from '../store/previewSlice';
 import { isActive } from '../store/workSlice';
 import { labelsKeyOf } from './scanProject';
 import type { Finding, ScanResult, Severity } from './scanFindingTypes';
@@ -20,7 +21,7 @@ export function allFindings(scan: readonly Finding[], measured: readonly Finding
 
 /** The offline findings only (scan and measured). Exports, the Journal, and the Log read this, never AI-found bugs. */
 export function offlineFindings(state: StudioState): Finding[] {
-  return allFindings(state.scan.result?.findings ?? [], state.preview.layout.status === 'done' ? state.preview.layout.findings : []);
+  return allFindings(state.scan.result?.findings ?? [], shownLayoutFindings(state.preview.layout));
 }
 
 /** Offline findings first (same order as before), then AI-found bugs in the order they were kept. AI-found bugs are memory only. */

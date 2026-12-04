@@ -7,6 +7,7 @@ import type { Level } from '../skillbook/playbookSchema';
 import { openPanelById, type LayoutState } from '../store/layoutSlice';
 import { browserStorage, type KeyValueStorage } from '../store/layoutStorage';
 import { createJournalStore, loadLevel, saveLevel, type JournalState } from '../store/journalPrefs';
+import { shownLayoutFindings } from '../store/previewSlice';
 import { studioStore, useStudioStore, type StudioState, type Store } from '../store/useStudioStore';
 import { practiceContent } from '../engine/practiceScript';
 import { browserDownloader } from '../export/download';
@@ -75,14 +76,13 @@ export function journalInputOf(s: StudioState): JournalInput {
     analysisStatus: s.understanding.status === 'done' ? 'done' : s.understanding.status === 'failed' ? 'failed' : s.understanding.status === 'idle' ? 'idle' : 'running',
     corrections: s.understanding.corrections,
     scan: s.scan.result,
-    measured: s.preview.layout.status === 'done' ? s.preview.layout.findings : EMPTY,
+    measured: shownLayoutFindings(s.preview.layout),
     mode: s.preview.mode,
     modeReason: s.preview.reason,
     entryPath: s.preview.entryPath,
     scanStale: isScanStale(s),
   };
 }
-const EMPTY: never[] = [];
 
 /** The Journal model for the current state and level, rebuilt only when an input changes. */
 export function useJournalModel(level: Level): JournalModel {

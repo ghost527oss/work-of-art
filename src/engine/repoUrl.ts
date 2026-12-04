@@ -74,7 +74,7 @@ function build(owner: string, rawRepo: string, ref?: string): ParseResult {
  */
 export function parseRepoInput(input: string): ParseResult {
   const text = input.trim();
-  if (text.length === 0) return fail('Enter a repository URL.  ' + FORMAT_HELP);
+  if (text.length === 0) return fail();
   if (text.length > MAX_INPUT_LENGTH) return fail('That input is too long. ' + FORMAT_HELP);
   if (/\s/.test(text) || CONTROL_CHARS.test(text)) return fail();
 

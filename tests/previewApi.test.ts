@@ -18,6 +18,19 @@ describe('POST /api/preview: checks, in order', () => {
     expect(res.status).toBe(405);
     expect(res.headers.get('allow')).toBe('POST');
   });
+  it('405 with Allow: GET, POST for any other method on the endpoint', async () => {
+    for (const method of ['DELETE', 'PUT', 'PATCH']) {
+      const res = await handlePreviewEndpoint(new Request('http://localhost/api/preview', { method }), {});
+      expect(res.status, method).toBe(405);
+      expect(res.headers.get('allow')).toBe('GET, POST');
+    }
+  });
+  it('the file-text limit is in UTF-8 bytes, not characters (a multi-byte file over the byte limit is 413)', async () => {
+    const chars = Math.floor(PREVIEW_MAX_TOTAL_FILE_BYTES / 2) + 10; // 2 bytes each in UTF-8, so just over the limit
+    const res = await handlePreviewRequest(post({ ...okBody, files: { 'index.html': '\u00e9'.repeat(chars) } }), {});
+    expect(res.status).toBe(413);
+    expect((await res.json()).error.code).toBe('oversized');
+  });
   it('400 for a wrong content type', async () => {
     const res = await handlePreviewRequest(post(okBody, { 'content-type': 'text/plain' }), {});
     expect(res.status).toBe(400);

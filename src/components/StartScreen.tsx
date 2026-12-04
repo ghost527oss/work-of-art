@@ -7,6 +7,7 @@
 // native <dialog> elements that stay in the DOM when closed.
 import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { SAMPLES } from '../data/sampleRepos';
+import { parseRepoInput } from '../engine/repoUrl';
 import { useStudioStore } from '../store/useStudioStore';
 import type { SavedRow, SessionRecord } from '../store/sessionRecord';
 import { ResumeBanner } from './ResumeBanner';
@@ -70,6 +71,10 @@ export function StartScreen({ onSubmit, onSample, session }: StartScreenProps) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    // Check the address first: an empty or malformed one is answered right here, never behind the permission dialog.
+    const parsed = parseRepoInput(text);
+    if (!parsed.ok) { setError(parsed.message); return; }
+    setError('');
     permission.actions.guard(() => setError(onSubmit(text) ?? ''));
   }
 
@@ -136,7 +141,7 @@ export function StartScreen({ onSubmit, onSample, session }: StartScreenProps) {
         </div>
       </dialog>
 
-      <PermissionDialog open={permission.open} onAllow={permission.actions.allow} onRefuse={permission.actions.refuse} />
+      <PermissionDialog open={permission.open} onAllow={permission.actions.allow} onRefuse={permission.actions.refuse} onDismiss={permission.actions.dismiss} />
     </main>
   );
 }

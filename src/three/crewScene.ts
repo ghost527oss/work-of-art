@@ -14,13 +14,14 @@
 // Each window has its own spider slots, so one window clearing never moves the spiders on the others.
 // Budget: at most 30 frames a second, pixel ratio at most 1.25 (the bloom follows it), nothing drawn while the tab is
 // hidden, everything freed on dispose. A lost GPU context ends the scene and the screen falls back to skull buttons.
-import { Group, LoopOnce, LoopRepeat, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type AnimationAction } from 'three';
+import { Box3, Group, LoopOnce, LoopRepeat, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type AnimationAction } from 'three';
 import { SCREEN4_3D, SCREEN4_FRAMES, SCREEN4_WINDOWS } from '../config/screen4Limits';
 import type { AreaId } from '../store/shellView';
 import { sillOf } from '../components/screen4/windowModel';
 import { disposeCrewKit, type CrewKit } from './crewPrep';
 import type { SkeletonCopy } from './crewKit';
-import { cameraDistance, FOV_DEG, pictureToWorld, skeletonBox, worldToPicture, type View } from './crewSceneLayout';
+import { cameraDistance, FOV_DEG, pictureToWorld, project, skeletonBox, worldToPicture, type View } from './crewSceneLayout';
+import { GROUND_FEET_Y } from '../components/screen4/crewSlots';
 import { CREW_EXPOSURE, CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
 import { consoleBudgetLog, createBudgetCheck } from './budgetCheck';
 import { createFlameField } from './flameField';
@@ -194,6 +195,18 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
       portalHolder.rotation.set(P.pitch, P.yaw, 0, 'XYZ');
       portalHolder.scale.setScalar(k);
       portalHolder.updateMatrixWorld(true);
+      // Phase 5 fix pass: ground it. The holder's origin is not the model's lowest point (the rock and lava slab hangs below
+      // it), so the measured base was 42 units under the origin and ran off the bottom of the screen. Measure the scaled
+      // model and lift it until its lowest point, at its nearest depth, shows on the same screen line as the waiting
+      // skeletons' feet (the ground band's line, GROUND_FEET_Y), so its base and their feet share one ground.
+      const box = new Box3().setFromObject(portalHolder);
+      if (!box.isEmpty()) {
+        const feetWorld = pictureToWorld(view, P.cx, GROUND_FEET_Y, 40);
+        const footOnScreen = project(view, 0, feetWorld.y, 40).y;
+        const nearK = project(view, 0, 0, box.max.z).k;
+        portalHolder.position.y += (view.h / 2 - footOnScreen) / nearK - box.min.y;
+        portalHolder.updateMatrixWorld(true);
+      }
       portalK = k;
       const LL = S3.portal.lights;
       if (lights.stairWarm) { lights.stairWarm.position.copy(portalHolder.localToWorld(new Vector3(...LL.stairWarm.at))); lights.stairWarm.distance = LL.stairWarm.distance * k; }

@@ -89,7 +89,7 @@ describe('3B-1 static checks', () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual(['acorn', 'react', 'react-dom', 'three', 'zod']);
   });
   it('picture bytes (the media list) are read only by the loader, coverage code, the Sandbox panel, and the preview builder', () => {
-    const allowed = new Set(['src/types/contracts.ts', 'src/engine/mediaLoader.ts', 'src/engine/ingestPipeline.ts', 'src/engine/fileSelector.ts', 'src/components/SandboxPanel.tsx', 'src/components/CoveragePanel.tsx', 'src/preview/previewDocument.ts', 'src/engine/imageSniff.ts', 'src/config/budgets.ts']);
+    const allowed = new Set(['src/types/contracts.ts', 'src/engine/mediaLoader.ts', 'src/engine/ingestPipeline.ts', 'src/engine/fileSelector.ts', 'src/components/SandboxPanel.tsx', 'src/components/CoveragePanel.tsx', 'src/preview/previewDocument.ts', 'src/preview/useServerPreview.ts', 'src/engine/imageSniff.ts', 'src/config/budgets.ts']);
     for (const p of SRC.filter((f) => /\.(?:ts|tsx)$/.test(f))) {
       const code = stripComments(read(p));
       if (/\.media(?![-\w])|\bmedia\??:\s*[(\w]|RepoMedia|\bbase64\b/.test(code)) expect(allowed.has(p), `${p} touches picture data`).toBe(true);

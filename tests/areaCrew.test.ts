@@ -1,9 +1,9 @@
 // @node: F17.10
 // Automation only on lit windows, with Stop and Complete per window (Q8, option a), driven through a REAL crew run
-// controller: placing a skeleton starts a Review run for the lit windows; a window lit during a run waits and starts
-// when it ends; Stop on one of two windows leaves the other running (its items are skipped, its waiting proposal is
-// rejected); Stop on the last window stops the run (automation stays on); a stop from elsewhere turns automation off
-// until the next placement; a finished window does not start again by itself; Complete shows "Complete, N left".
+// controller. Phase 5 fix pass: nothing starts by itself. Placing a skeleton lights a window and opens an idle crew; a run
+// starts only from an explicit Start (the Start/Stop icon), limited to the lit windows. A window lit during a run waits and
+// joins on the next Start; Stop on one of two windows leaves the other running (its items are skipped, its waiting proposal is
+// rejected); Stop on the last window stops the run; a finished window is not started again; Complete shows "Complete, N left".
 import { describe, expect, it } from 'vitest';
 import { AREA_CREW_REASONS, attachAreaCrew, itemWindowsIn, type AreaCrewActions } from '../src/hooks/useAreaCrew';
 import { createCrewRunController, type CrewRunController } from '../src/hooks/useCrewRun';
@@ -119,11 +119,19 @@ async function approveAll(w: World): Promise<void> {
   }
 }
 
-describe('placing starts a run limited to the lit windows', () => {
+/** The explicit Start (what the Start/Stop icon does): one Review run limited to the lit windows. */
+async function startRun(w: World): Promise<void> {
+  await w.actions.start({ mode: 'review' });
+  await w.settle();
+}
+
+describe('placing lights a window; an explicit Start runs it, limited to the lit windows', () => {
   it('one skeleton on Frontend: a Review run for Frontend only', async () => {
     const w = await world();
     w.place(1, 'frontend');
     await w.settle();
+    expect(w.st().crewRun).toBeNull(); // placing starts nothing
+    await startRun(w);
     expect(w.st().crewRun).toMatchObject({ mode: 'review' });
     expect(w.ac.getState()).toMatchObject({ runAreas: ['frontend'], runId: w.st().crewRun!.runId });
     await w.until(() => (w.st().crewRun?.items.length ?? 0) > 0);
@@ -135,6 +143,7 @@ describe('placing starts a run limited to the lit windows', () => {
     const w = await world();
     w.place(1, 'frontend');
     await w.settle();
+    await startRun(w);
     await w.until(() => (w.st().crewRun?.items.length ?? 0) > 0);
     const first = w.st().crewRun!.runId;
     w.place(2, 'backend');
@@ -143,7 +152,12 @@ describe('placing starts a run limited to the lit windows', () => {
     expect(windowStates(w.ac.getState(), w.st().crewRun, itemWindowsIn(w.st())).backend).toBe('pending');
     await approveAll(w);
     await w.settle();
-    // a second run started for Backend (here it has nothing left: the Frontend run already fixed the shared item)
+    // the first run is over and nothing starts by itself: Backend stays lit and wanted until the next Start
+    expect(w.st().crewRun!.runId).toBe(first);
+    expect(w.ac.getState()).toMatchObject({ runAreas: null, pending: [] });
+    expect(w.st().log.filter((e) => e.action === 'crew_run_started').length).toBe(1);
+    await startRun(w);
+    // a second run for Backend (here it has nothing left: the Frontend run already fixed the shared item)
     expect(w.st().crewRun!.runId).not.toBe(first);
     await approveAll(w);
     await w.settle();
@@ -154,7 +168,7 @@ describe('placing starts a run limited to the lit windows', () => {
     expect(w.st().log.filter((e) => e.action === 'crew_run_started').length).toBe(runs); // no loop of runs
     w.ctl.dispose(); w.detach();
   });
-  it('nothing starts before the scan is done; it starts once the scan is', async () => {
+  it('nothing starts by itself, before or after the scan is done', async () => {
     const w = await world();
     const done = w.st().scan;
     w.studio.update((s) => ({ ...s, scan: { ...s.scan, status: 'running' } }));
@@ -163,6 +177,9 @@ describe('placing starts a run limited to the lit windows', () => {
     expect(w.st().crewRun).toBeNull();
     w.studio.update((s) => ({ ...s, scan: done }));
     await w.settle();
+    w.clock.fireAll(); await w.settle();
+    expect(w.st().crewRun).toBeNull(); // the scan finishing is not a Start either
+    await startRun(w);
     expect(w.st().crewRun?.status).not.toBeUndefined();
     w.ctl.dispose(); w.detach();
   });
@@ -174,6 +191,8 @@ describe('Stop on one window (Q8 option a)', () => {
     w.place(1, 'frontend');
     w.place(2, 'backend');
     await w.settle();
+    expect(w.st().crewRun).toBeNull();
+    await startRun(w);
     expect(w.ac.getState().runAreas).toEqual(['frontend', 'backend']);
     expect(w.ac.getState().pending).toEqual([]);
     w.ctl.dispose(); w.detach();
@@ -183,6 +202,7 @@ describe('Stop on one window (Q8 option a)', () => {
     // light both windows in one step, so the first run covers both
     w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'frontend').state, 2, 'backend').state);
     await w.settle();
+    await startRun(w);
     expect(w.ac.getState().runAreas).toEqual(['frontend', 'backend']);
     await w.until(() => (w.st().crewRun?.items.length ?? 0) > 0);
     const win = itemWindowsIn(w.st());
@@ -206,6 +226,7 @@ describe('Stop on one window (Q8 option a)', () => {
     // Backend and Security: in this fixture each queued item counts in exactly one of the two.
     w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'backend').state, 2, 'security').state);
     await w.settle();
+    await startRun(w);
     await w.until(() => w.st().work.proposal !== null);
     const win = itemWindowsIn(w.st());
     const cur = w.st().crewRun!.items[w.st().crewRun!.index]!;
@@ -229,14 +250,17 @@ describe('Stop on one window (Q8 option a)', () => {
     const w = await world();
     w.place(1, 'frontend');
     await w.settle();
+    await startRun(w);
     w.actions.stopWindow('frontend');
     await w.ended();
     await w.settle();
     expect(w.st().crewRun!.status).toBe('stopped');
     expect(w.ac.getState()).toMatchObject({ stopped: ['frontend'], runAreas: null, autoStart: true });
-    // Backend lit afterwards starts at once
+    // Backend lit afterwards waits for the next Start
     w.place(2, 'backend');
     await w.settle();
+    expect(w.ac.getState().runAreas).toBeNull();
+    await startRun(w);
     expect(w.ac.getState().runAreas).toEqual(['backend']);
     w.ctl.dispose(); w.detach();
   });
@@ -244,6 +268,7 @@ describe('Stop on one window (Q8 option a)', () => {
     const w = await world();
     w.place(1, 'frontend');
     await w.settle();
+    await startRun(w);
     w.studio.update((s) => runCommand(s, { name: 'stop' }, { now: w.clock.now(), mode: 'automation', newId: () => 'x' }).state);
     await w.ended();
     await w.settle();
@@ -253,6 +278,8 @@ describe('Stop on one window (Q8 option a)', () => {
     expect(w.st().log.filter((e) => e.action === 'crew_run_started').length).toBe(runs);
     w.place(2, 'frontend');
     await w.settle();
+    expect(w.st().log.filter((e) => e.action === 'crew_run_started').length).toBe(runs); // placing starts nothing
+    await startRun(w);
     expect(w.st().log.filter((e) => e.action === 'crew_run_started').length).toBe(runs + 1);
     w.ctl.dispose(); w.detach();
   });
@@ -260,6 +287,7 @@ describe('Stop on one window (Q8 option a)', () => {
     const w = await world();
     w.place(1, 'frontend');
     await w.settle();
+    await startRun(w);
     const runAreas = () => (over(w) ? [] : liveRunAreas(w.ac.getState()));
     expect(sendBack(w.assignS.getState(), 1, runAreas()).reason).toBe('Stop the run first');
     w.actions.stopWindow('frontend');
@@ -274,6 +302,7 @@ describe('Complete on one window', () => {
     const w = await world();
     w.place(1, 'frontend');
     await w.settle();
+    await startRun(w);
     const left = areaBugCounts(mergedFindings(w.st()), filesOf(w.st())).frontend;
     w.actions.completeWindow('frontend');
     await w.ended();
@@ -305,6 +334,7 @@ describe('review fixes', () => {
     const w = await world();
     w.place(1, 'frontend');
     await w.settle();
+    await startRun(w);
     const tracked = { ...w.ac.getState() };
     expect(tracked.runId).not.toBeNull();
     const res = await w.actions.start({ mode: 'review' });
@@ -331,6 +361,8 @@ describe('review fixes', () => {
       if (only0.length === 1) result = w.actions.stopWindow(only0[0]!);
     });
     w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'backend').state, 2, 'security').state);
+    await w.settle();
+    void w.actions.start({ mode: 'review' });
     await w.until(() => cur !== null);
     off();
     expect(result).toBe('window');
@@ -347,6 +379,7 @@ describe('review fixes', () => {
     const w = await world();
     w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'frontend').state, 2, 'backend').state);
     await w.settle();
+    await startRun(w);
     w.actions.stopWindow('frontend');
     expect(liveRunAreas(w.ac.getState())).toEqual(['backend']);
     w.back(1);
@@ -359,6 +392,7 @@ describe('review fixes', () => {
     const w = await world();
     w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'frontend').state, 2, 'backend').state);
     await w.settle();
+    await startRun(w);
     w.ctl.stop({ keepBookmark: true });
     await w.ended();
     await w.settle();
@@ -372,6 +406,7 @@ describe('review fixes', () => {
     const w = await world(manyLinkPages(1));
     w.place(1, 'frontend');
     await w.settle();
+    await startRun(w);
     await approveAll(w);
     await w.settle();
     expect(w.ac.getState().done).toEqual(['frontend']);
@@ -389,7 +424,7 @@ describe('review fixes', () => {
     expect(w.ac.getState()).toMatchObject({ stopped: [], runAreas: ['frontend'] });
     w.ctl.dispose(); w.detach();
   });
-  it('no automatic start while the Edit panel is open; it starts when the panel closes', async () => {
+  it('nothing starts by itself while the Edit panel is open, and closing it is not a Start', async () => {
     let editing = true;
     let notify: () => void = () => undefined;
     const w = await world(MULTI, { editing: () => editing, watch: (fn) => { notify = fn; return () => { notify = () => undefined; }; } });
@@ -399,10 +434,10 @@ describe('review fixes', () => {
     editing = false;
     notify();
     await w.settle();
-    expect(w.st().crewRun).not.toBeNull();
+    expect(w.st().crewRun).toBeNull();
     w.ctl.dispose(); w.detach();
   });
-  it('detach cancels a start that was about to happen', async () => {
+  it('after detach, placing a skeleton leaves nothing running', async () => {
     const w = await world();
     w.place(1, 'frontend');
     w.detach();
@@ -415,6 +450,7 @@ describe('review fixes', () => {
     expect(w.actions.stopWindow('api_data')).toBe('none');
     w.assignS.setState(assign(assign(INITIAL_ASSIGN, 1, 'frontend').state, 2, 'backend').state);
     await w.settle();
+    await startRun(w);
     expect(w.actions.stopWindow('frontend')).toBe('window');
     expect(w.actions.stopWindow('frontend')).toBe('none');
     expect(w.actions.stopWindow('backend')).toBe('run');

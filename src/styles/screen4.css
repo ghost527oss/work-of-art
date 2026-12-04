@@ -874,18 +874,31 @@
 .s5-mini-preview {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 16 / 10;
+  height: 150px;
+  max-height: 150px;
   border: 1px solid var(--s3-line);
   border-radius: 12px;
   background: #0a0a0b;
 }
 
-.s5-mini-preview-frame {
+/* Phase 5 fix pass: the page is laid out in a 1280 x 800 virtual desktop window and scaled down to the panel's width
+   (the scale is set inline by Screen5MiniPreview); the 150 px box shows the top of it, with no scrollbars. */
+.s5-mini-scale {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 800px;
+  transform-origin: 0 0;
+}
+
+.s5-mini-preview-frame {
+  display: block;
+  width: 1280px;
+  height: 800px;
   border: 0;
+  overflow: hidden;
+  background: #ffffff;
   pointer-events: none;
 }
 
@@ -919,8 +932,37 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+/* One row of seven flat charcoal circles with a thin gold outline. The generic side-panel button rule (the red pill)
+   would otherwise paint these too, so it is undone here. */
+.s5-dock-row .s3-btn {
+  flex: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  filter: none;
+}
+
+.s5-dock-row .s3-btn .s3-btn-face {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--s3-btn-edge);
+  background: #151516;
+  box-shadow: none;
+}
+
+.s5-dock-row .s3-btn:hover .s3-btn-face,
+.s5-dock-row .s3-btn.is-on .s3-btn-face,
+.s5-dock-row .s3-btn[aria-pressed='true'] .s3-btn-face {
+  border-color: var(--s3-gold-hi);
+  background: #1b1b1d;
+  box-shadow: 0 0 0 1px rgba(255, 214, 130, 0.35);
 }
 
 .s5-dock-status {
@@ -948,6 +990,45 @@
 .s5-dash-drawer {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 184, 92, 0.45) transparent;
+}
+
+/* Phase 5 fix pass: the dashboard fills the side panel and never grows past it. The preview, the dock and the status line
+   keep their size, and the drawer takes the rest and scrolls inside itself. For the AI Chat that means the message history
+   (at least 140 px) scrolls above a message bar pinned to the bottom, which can no longer be pushed below the screen. */
+.s5-side-body:has(> .s5-dash) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.s5-side-body > .s5-dash {
+  flex: 1;
+  min-height: 0;
+}
+
+.s5-dash-drawer > .ai-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.s5-dash-drawer > .ai-chat .ai-chat-scroll {
+  flex: 1;
+  min-height: 140px;
+  overflow-y: auto;
+}
+
+.s5-dash-drawer > .ai-chat .ai-chat-status,
+.s5-dash-drawer > .ai-chat .ai-chat-bar {
+  flex: none;
 }
 
 /* The Screen 3 panel palette for the plain controls inside the side panel, the pop-ups and the menu. */

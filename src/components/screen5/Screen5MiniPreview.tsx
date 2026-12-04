@@ -24,6 +24,7 @@ import { buildStaticPreview, type PreviewBuild } from '../../preview/previewDocu
 import { gatherMeasurements, waitForAssets } from '../../preview/previewDom';
 import { detectPreviewMode } from '../../preview/previewMode';
 import { previewCardFor } from '../../preview/previewCard';
+import { isLoadedPreviewUrl } from '../../preview/previewFlags';
 import { useServerPreview } from '../../preview/useServerPreview';
 import { clearCrewHooks, createCrewHooks, onSandboxGone, previewContentKey, previewHandle } from '../../edit/previewHandle';
 import { studioStore, useStudioStore } from '../../store/useStudioStore';
@@ -34,6 +35,11 @@ function randomHex(): string {
   else for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256);
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/** The virtual desktop window the page is laid out in, then scaled down to fit the panel's width (shown as its top 150 px). */
+export const MINI_VIEWPORT = { w: 1280, h: 800 } as const;
+/** The longest a new page waits for the server's copy before it shows its own `srcDoc` build (ms). */
+const SERVER_WAIT_MS = 2500;
 
 export interface Screen5MiniPreviewProps {
   preview: PreviewActions;
@@ -85,7 +91,7 @@ export function Screen5MiniPreview({ preview, currentFile }: Screen5MiniPreviewP
     for (const p of loaded) { const c = effective(p); if (c !== undefined) out[p] = c; }
     return out;
   }, [loaded, effective]);
-  const serverPreview = useServerPreview({ build: build && build.ok ? build : null, entryPath, synthesize, scripts: false, nonce, previewStyles: [], files: fileMap });
+  const serverPreview = useServerPreview({ build: build && build.ok ? build : null, entryPath, synthesize, ...(build && build.ok ? { expectElements: build.elements } : {}), scripts: false, nonce, previewStyles: [], files: fileMap, contentKey });
 
   // Re-render once whenever the Preview pop-up's SandboxPanel goes away, so the ownership check below is read fresh.
   useEffect(() => onSandboxGone(() => bump((n) => n + 1)), []);
@@ -102,11 +108,11 @@ export function Screen5MiniPreview({ preview, currentFile }: Screen5MiniPreviewP
     let waited = false;
     return {
       setWidth: (px) => { f.style.width = `${px}px`; },
-      restore: () => undefined, // the mini preview keeps its own fixed box size; nothing to restore after a check
+      restore: () => { f.style.width = `${MINI_VIEWPORT.w}px`; }, // back to the full virtual desktop width after the three measuring widths
       measure: () => {
         const d = f.contentDocument;
         if (!d || !f.contentWindow || d.readyState !== 'complete' || !d.documentElement) return null;
-        if (d.URL !== 'about:srcdoc' && !d.URL.includes('/api/preview?doc=')) return null;
+        if (!isLoadedPreviewUrl(d.URL)) return null;
         return gatherMeasurements(d, f.contentWindow);
       },
       ready: async () => { const d = f.contentDocument; if (!d) return undefined; const first = !waited; waited = true; return first ? waitForAssets(d) : waitForAssets(d, 0, 0); },
@@ -131,6 +137,33 @@ export function Screen5MiniPreview({ preview, currentFile }: Screen5MiniPreviewP
 
   const card = previewCardFor(studioStore.getState());
   const frameKey = `${entryPath ?? ''}-${synthesize ? 's' : ''}-${contentKey}-${nonce}`;
+
+  // Scale: the 1280 px wide virtual window is shrunk to the panel's width (a callback ref, so a later switch from the facts
+  // card to a page still gets observed).
+  const [boxEl, setBoxEl] = useState<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(0.35);
+  useEffect(() => {
+    if (!boxEl || typeof ResizeObserver === 'undefined') return undefined;
+    const fit = () => setScale(Math.max(0.1, boxEl.clientWidth / MINI_VIEWPORT.w));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(boxEl);
+    return () => ro.disconnect();
+  }, [boxEl]);
+
+  // The frame is created once the server has answered for THIS page (a few milliseconds) or SERVER_WAIT_MS has passed, so
+  // it never switches from `srcDoc` to `src=` after it is showing (that would reload it under a measurement).
+  const serverPending = typeof window !== 'undefined' && !!entryPath && !!build && build.ok && !serverPreview.settled;
+  const [gaveUp, setGaveUp] = useState('');
+  useEffect(() => {
+    if (!serverPending) return undefined;
+    const t = window.setTimeout(() => setGaveUp(frameKey), SERVER_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [serverPending, frameKey]);
+  const frameReadyToCreate = !serverPending || gaveUp === frameKey;
+  const choice = useRef<{ key: string; url: string | null } | null>(null);
+  if (frameReadyToCreate && choice.current?.key !== frameKey) choice.current = { key: frameKey, url: serverPreview.url };
+  const chosenUrl = choice.current?.key === frameKey ? choice.current.url : null;
 
   // Piece 3: a pure backend or library project (no page, no components at all) never says "no page was
   // found" — it shows the crew's active file instead, a plain path-and-line line, never a snippet or AI text.
@@ -159,8 +192,10 @@ export function Screen5MiniPreview({ preview, currentFile }: Screen5MiniPreviewP
       );
     }
     return (
-      <div className="s5-mini-preview" aria-label="Mini preview of the loaded app">
-        <iframe key={frameKey} className="s5-mini-preview-frame" sandbox="" src={serverPreview.url} title="" tabIndex={-1} aria-hidden="true" />
+      <div className="s5-mini-preview" aria-label="Mini preview of the loaded app" ref={setBoxEl}>
+        <div className="s5-mini-scale" style={{ transform: `scale(${scale})` }}>
+          <iframe key={frameKey} className="s5-mini-preview-frame" sandbox="allow-same-origin" scrolling="no" src={serverPreview.url} title="" tabIndex={-1} aria-hidden="true" />
+        </div>
       </div>
     );
   }
@@ -174,19 +209,26 @@ export function Screen5MiniPreview({ preview, currentFile }: Screen5MiniPreviewP
   }
   const okBuild = build;
 
+  // `allow-same-origin` (and nothing else) so the crew can read the frame's own document to measure it; the page's
+  // scripts are off (no `allow-scripts`, and the policy header/meta forbids them), so same-origin gives it no reach.
   return (
-    <div className="s5-mini-preview" aria-label="Mini preview of the loaded app">
-      <iframe
-        key={frameKey}
-        ref={frame}
-        className="s5-mini-preview-frame"
-        sandbox=""
-        {...(serverPreview.url ? { src: serverPreview.url } : { srcDoc: okBuild.html })}
-        title=""
-        tabIndex={-1}
-        aria-hidden="true"
-        onLoad={() => { if (canMeasure) bump((n) => n + 1); }}
-      />
+    <div className="s5-mini-preview" aria-label="Mini preview of the loaded app" ref={setBoxEl}>
+      <div className="s5-mini-scale" style={{ transform: `scale(${scale})` }}>
+        {frameReadyToCreate && (
+          <iframe
+            key={frameKey}
+            ref={frame}
+            className="s5-mini-preview-frame"
+            sandbox="allow-same-origin"
+            scrolling="no"
+            {...(chosenUrl ? { src: chosenUrl } : { srcDoc: okBuild.html })}
+            title=""
+            tabIndex={-1}
+            aria-hidden="true"
+            onLoad={() => { if (canMeasure) bump((n) => n + 1); }}
+          />
+        )}
+      </div>
     </div>
   );
 }

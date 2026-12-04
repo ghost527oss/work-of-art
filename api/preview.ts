@@ -21,13 +21,15 @@
 // (400) -> schema (400) -> build (200 with `ok:false` when the sanitizer itself refuses — that is never a
 // server error, since the project's own file text can legitimately have nothing to show).
 // Logs only the error code and class name, never a file path or file text.
+import { Buffer } from 'node:buffer';
 import { readBodyCapped } from '../src/engine/httpBody';
 import { buildStaticPreview, type PreviewBuild } from '../src/preview/previewDocument';
 import { cspFor } from '../src/preview/previewFlags';
 import { buildWorkbench, listComponents } from '../src/preview/workbenchDocument';
-import { PREVIEW_MAX_TOTAL_FILE_BYTES, PreviewRequestSchema, type ApiError, type ApiErrorCode } from '../src/types/contracts';
+import { MEDIA_HARD_MAX_TOTAL_BYTES, PREVIEW_MAX_TOTAL_FILE_BYTES, PreviewRequestSchema, type ApiError, type ApiErrorCode } from '../src/types/contracts';
 
-export const MAX_BODY_BYTES = PREVIEW_MAX_TOTAL_FILE_BYTES + 64 * 1024; // file text plus the request's own shape
+/** File text, plus the pictures as base64 (4/3 of their bytes, with a little room per picture), plus the request's own shape. */
+export const MAX_BODY_BYTES = PREVIEW_MAX_TOTAL_FILE_BYTES + Math.ceil((MEDIA_HARD_MAX_TOTAL_BYTES * 4) / 3) + 16 * 1024 + 64 * 1024;
 export const TOKEN_TTL_MS = 2 * 60_000;
 export const MAX_TOKENS = 50;
 
@@ -105,11 +107,19 @@ export async function handlePreviewRequest(request: Request, _env: Env): Promise
   if (!parsed.success) {
     return jsonError(400, 'invalid_request', 'The request must be { entryPath, files, scripts, nonce, previewStyles? } with no other fields.');
   }
-  const { entryPath, files, scripts, nonce, previewStyles, componentKey } = parsed.data;
-  const totalBytes = Object.values(files).reduce((n, v) => n + v.length, 0);
+  const { entryPath, files, scripts, nonce, previewStyles, componentKey, media } = parsed.data;
+  // UTF-8 bytes, not UTF-16 units: the limit and its 413 message are both in bytes.
+  const totalBytes = Object.values(files).reduce((n, v) => n + Buffer.byteLength(v, 'utf8'), 0);
   if (totalBytes > PREVIEW_MAX_TOTAL_FILE_BYTES) {
     return jsonError(413, 'oversized', `The loaded file text must be at most ${PREVIEW_MAX_TOTAL_FILE_BYTES} bytes in total.`);
   }
+
+  const mediaBytes = (media ?? []).reduce((n, m) => n + m.bytes, 0);
+  if (mediaBytes > MEDIA_HARD_MAX_TOTAL_BYTES) {
+    return jsonError(413, 'oversized', `The pictures must be at most ${MEDIA_HARD_MAX_TOTAL_BYTES} bytes in total.`);
+  }
+  const mediaByPath = new Map((media ?? []).map((m) => [m.path, m] as const));
+  const mediaOf = mediaByPath.size > 0 ? (p: string) => mediaByPath.get(p) : undefined;
 
   const effective = (p: string) => files[p];
   const paths = Object.keys(files);
@@ -117,7 +127,7 @@ export async function handlePreviewRequest(request: Request, _env: Env): Promise
   try {
     if (entryPath) {
       // A plain static HTML page: the same sanitizer the client already builds with, unchanged.
-      build = buildStaticPreview({ entryPath, effective, loaded: new Set(paths), scripts, nonce, origin: SERVER_ORIGIN, previewStyles });
+      build = buildStaticPreview({ entryPath, effective, loaded: new Set(paths), scripts, nonce, origin: SERVER_ORIGIN, previewStyles, ...(mediaOf ? { media: mediaOf } : {}) });
     } else {
       // No static entry page: synthesize one from JSX/TSX/Vue/Svelte components (the same workbench the
       // client's "Component Workbench" mode already shows), so a React/Vite-style SPA still gets a real
@@ -175,9 +185,11 @@ export async function handlePreviewDocRequest(request: Request, _env: Env, deps:
   });
 }
 
-/** One entry point, dispatching on method: GET with `?doc=` serves the document, POST builds one. */
+/** One entry point, dispatching on method: GET with `?doc=` serves the document, POST builds one, anything else is 405 (Allow: GET, POST). */
 export async function handlePreviewEndpoint(request: Request, env: Env, deps: { now?(): number } = {}): Promise<Response> {
-  return request.method === 'GET' ? handlePreviewDocRequest(request, env, deps) : handlePreviewRequest(request, env);
+  if (request.method === 'GET') return handlePreviewDocRequest(request, env, deps);
+  if (request.method === 'POST') return handlePreviewRequest(request, env);
+  return jsonError(405, 'invalid_request', 'Use GET or POST.', { allow: 'GET, POST' });
 }
 
 export default {

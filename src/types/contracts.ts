@@ -255,6 +255,8 @@ export const PreviewRequestSchema = z.strictObject({
   previewStyles: z.array(z.object({ elementKey: z.string().min(1).max(250), property: z.string().min(1).max(60), value: z.string().min(1).max(500) })).max(500).optional(),
   /** The component key (`path#Name`) to render when synthesizing from components; default picks `App`, else the first exported, else the first found. */
   componentKey: z.string().min(1).max(500).optional(),
+  /** Phase 5 fix pass: the small pictures the project has loaded (the same list the Sandbox embeds), so the served page shows them too. The server re-checks every picture's bytes. */
+  media: z.array(RepoMediaSchema).max(MEDIA_HARD_MAX_COUNT).optional(),
 });
 export type PreviewRequest = z.infer<typeof PreviewRequestSchema>;
 

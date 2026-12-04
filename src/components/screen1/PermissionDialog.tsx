@@ -9,9 +9,11 @@ export interface PermissionDialogProps {
   open: boolean;
   onAllow(): void;
   onRefuse(): void;
+  /** Escape (or any close the browser makes itself): the gate must close too, or the next submit would find it "open". */
+  onDismiss(): void;
 }
 
-export function PermissionDialog({ open, onAllow, onRefuse }: PermissionDialogProps) {
+export function PermissionDialog({ open, onAllow, onRefuse, onDismiss }: PermissionDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -22,7 +24,13 @@ export function PermissionDialog({ open, onAllow, onRefuse }: PermissionDialogPr
   }, [open]);
 
   return (
-    <dialog ref={dialog} className="s1-pop s1-pop--permission" aria-labelledby="permission-pop-title">
+    <dialog
+      ref={dialog}
+      className="s1-pop s1-pop--permission"
+      aria-labelledby="permission-pop-title"
+      onCancel={(e) => { e.preventDefault(); onDismiss(); }}
+      onClose={() => onDismiss()}
+    >
       <div className="s1-pop__body">
         <h2 id="permission-pop-title" className="s1-pop__title">Before your first repository</h2>
         <p>Two things PatchBay does with your code, both only in this practice copy, never your real files:</p>

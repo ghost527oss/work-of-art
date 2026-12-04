@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { areaCrewActions, areaCrewStore, itemWindowsIn, useAreaCrewState } from '../../hooks/useAreaCrew';
 import { assignStore } from '../../hooks/useCrewAssign';
 import { studioStore, type StudioState } from '../../store/useStudioStore';
-import { fightPhase, keptIn, type FightPhase } from '../../three/fightDirector';
+import { FIGHT_MIN_S, fightPhase, keptIn, type FightPhase } from '../../three/fightDirector';
 import type { FightSceneHandle, FightSceneOptions } from '../../three/fightScene';
 import { startCrewSceneEffect } from '../screen4/crewSceneEffect';
 import { windowData } from '../screen4/windowData';
@@ -168,6 +168,7 @@ function useFightScene(
         view: () => ({ w: h.clientWidth, h: h.clientHeight }),
         skeletons: () => onWindow(assignStore.getState(), area).length,
         tinies: demoFrom !== null ? 8 : (windowData(studioStore.getState()).spiders[area] ?? 0),
+        bugsNow: () => (demoFrom !== null ? 8 : (windowData(studioStore.getState()).spiders[area] ?? 0)),
         phase: () => (demoFrom !== null ? 'fighting' : fightPhase(phaseInput())),
         kept: () => (demoFrom !== null ? demoKept() : keptIn(phaseInput())),
         paused: () => paused.current === true,
@@ -270,10 +271,26 @@ export default function Screen5({ area, live }: Screen5Props) {
   const phaseNow = fightPhase({ crew: state.crewRun, area, windowsOf });
   // The area cleared while you watched: the same victory as Complete, with or without 3D (and while the Preview is open).
   const lastPhase = useRef<FightPhase | null>(null);
+  // Phase 5 fix pass: the scene keeps a fight on screen for FIGHT_MIN_S (see createFightHold), so the victory waits for the
+  // rest of that time instead of cutting the spiders off the moment a very quick run reports the area cleared.
+  const fightFrom = useRef<number | null>(null);
+  const victoryTimer = useRef<number | null>(null);
+  const hasBugs = (windowData(state).spiders[area] ?? 0) > 0;
   useEffect(() => {
-    if (clearedWhileWatched(lastPhase.current, phaseNow)) flow.current?.start();
+    const now = performance.now();
+    if (phaseNow === 'idle') {
+      fightFrom.current = null;
+      if (victoryTimer.current !== null) { window.clearTimeout(victoryTimer.current); victoryTimer.current = null; }
+    } else if (fightFrom.current === null && phaseNow !== 'cleared') fightFrom.current = now;
+    if (clearedWhileWatched(lastPhase.current, phaseNow)) {
+      const wait = hasBugs && fightFrom.current !== null ? Math.max(0, FIGHT_MIN_S * 1000 - (now - fightFrom.current)) : 0;
+      if (victoryTimer.current !== null) window.clearTimeout(victoryTimer.current);
+      if (wait <= 0) { victoryTimer.current = null; flow.current?.start(); }
+      else victoryTimer.current = window.setTimeout(() => { victoryTimer.current = null; flow.current?.start(); }, wait);
+    }
     lastPhase.current = phaseNow;
-  }, [phaseNow]);
+  }, [phaseNow]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (victoryTimer.current !== null) window.clearTimeout(victoryTimer.current); }, []);
 
   return (
     <main className="s5-root" aria-label={`${label} debugging`}>

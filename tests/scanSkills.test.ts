@@ -56,7 +56,7 @@ describe('scan skills', () => {
     for (const f of readdirSync('src/engine').filter((x) => /^scan|^crewScript/.test(x))) {
       const src = readFileSync(`src/engine/${f}`, 'utf8');
       expect(src, f).not.toMatch(/from 'react|fetch\(\s*['"`]|XMLHttpRequest|mockAssistant|aiAssistant/);
-      for (const m of src.matchAll(/^import (?!type)[^\n]*from '\.\.\/store\/([^']+)'/gm)) expect(['shellView', 'workSlice', 'useStudioStore']).toContain(m[1]);
+      for (const m of src.matchAll(/^import (?!type)[^\n]*from '\.\.\/store\/([^']+)'/gm)) expect(['shellView', 'workSlice', 'previewSlice', 'useStudioStore']).toContain(m[1]);
     }
   });
 });

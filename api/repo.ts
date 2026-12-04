@@ -2,12 +2,13 @@
 // POST /api/repo: streams repository ingestion events as NDJSON.
 //
 // Only the request shape is accepted: { owner, repo, ref?, scope? }. The client never
-// supplies a URL. Method, size, JSON, and schema problems return plain JSON 405/400.
+// supplies a URL. Method, JSON, and schema problems return plain JSON 405/400; an oversized body is 413.
 // Once the request is accepted the response is a 200 stream, so every later failure is
 // an `error` event inside the stream with a structured code. The GitHub token is read
 // from the server environment and is never returned, logged, or accepted from the client.
 import { BUDGETS, type Budgets } from '../src/config/budgets';
 import { IngestError, isAbortError, type FetchLike } from '../src/engine/githubSource';
+import { readBodyCapped } from '../src/engine/httpBody';
 import { runIngestion, validateRequest } from '../src/engine/ingestPipeline';
 import { encodeEvent } from '../src/engine/ndjson';
 import { RepoRequestSchema, type ApiError, type ApiErrorCode, type IngestEvent, type RepoRequest } from '../src/types/contracts';
@@ -23,39 +24,11 @@ export interface HandlerDeps {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 function jsonError(status: number, code: ApiErrorCode, message: string, extra: Record<string, string> = {}): Response {
   const body: { error: ApiError } = { error: { code, message } };
   return new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...extra } });
-}
-
-/** Reads at most `limit` bytes of the body. Returns null if the body is larger. */
-async function readBodyCapped(request: Request, limit: number): Promise<string | null> {
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > limit) return null;
-  if (!request.body) return '';
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > limit) return null;
-      chunks.push(value);
-    }
-  } finally {
-    void reader.cancel().catch(() => undefined);
-  }
-  const all = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    all.set(c, offset);
-    offset += c.length;
-  }
-  return new TextDecoder('utf-8').decode(all);
 }
 
 export async function handleRepoRequest(request: Request, env: Env, deps: HandlerDeps = {}): Promise<Response> {
@@ -67,7 +40,7 @@ export async function handleRepoRequest(request: Request, env: Env, deps: Handle
   }
 
   const text = await readBodyCapped(request, MAX_BODY_BYTES);
-  if (text === null) return jsonError(400, 'invalid_request', `The request body must be at most ${MAX_BODY_BYTES} bytes.`);
+  if (text === null) return jsonError(413, 'oversized', `The request body must be at most ${MAX_BODY_BYTES} bytes.`);
 
   let json: unknown;
   try {

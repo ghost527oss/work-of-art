@@ -16,7 +16,7 @@ import { disposeCrewKit, type CrewKit } from './crewPrep';
 import type { SkeletonCopy } from './crewKit';
 import { CREW_EXPOSURE, CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
 import { consoleBudgetLog, createBudgetCheck } from './budgetCheck';
-import { spiderScale, startFight, stepFight, type FightEvent, type FightPhase } from './fightDirector';
+import { createFightHold, FIGHT_MIN_S, spiderScale, startFight, stepFight, type FightEvent, type FightPhase } from './fightDirector';
 import { alive, killAll, killOldest, miniClip, sortiePose, startMinis, stepMinis } from './miniFight';
 import { acquireRenderer, type RendererLease } from './sharedRenderer';
 import type { SpiderCopy } from './spiderKit';
@@ -26,10 +26,14 @@ const FRAME_MS = 1000 / SCREEN4_3D.maxFps;
 
 /** The arena in world units (a skeleton is 1 tall). */
 export const ARENA = {
-  /** Phase 5 E1: the boss is about four times the old enemy (2.2 -> 8.8). Its body length is the model's longest side. */
-  bossScale: 8.8,
-  /** Where the boss's centre stands: far behind the middle of the floor and a little to the front, so its face is a quarter of the way down. */
-  bossZ: -4.4,
+  /**
+   * Phase 5 E1 made the boss four times the old enemy (2.2 -> 8.8); the fix pass brings it to 5.8 so its eyes, head and front legs
+   * sit inside the top of the view (at 8.8 the head ran off the top edge and the legs past both sides of the 5.5-wide view).
+   * Its body length is the model's longest side.
+   */
+  bossScale: 5.8,
+  /** Where the boss's centre stands: behind the middle of the floor, its face a little behind the centre and well above the skeletons. */
+  bossZ: -3.6,
   bossY: 0,
   arcRadius: 2.55,
   /** Degrees, left to right, for 1, 2, 3 and 4 skeletons. */
@@ -47,6 +51,8 @@ export interface FightSceneOptions {
   skeletons(): number;
   /** The bugs this area has when the scene starts (its spider count, at most 8): the most mini spiders the boss spawns. */
   tinies: number;
+  /** Live count of this area's bugs (the same figure as `tinies`, read every frame): bugs the measuring finds after the scene started still get spiders. */
+  bugsNow?(): number;
   phase(): FightPhase;
   kept(): number;
   /** True while the Preview pop-up is open: nothing is drawn. */
@@ -259,6 +265,10 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
   let reduced = opts.reduced;
   const budget = import.meta.env.DEV ? createBudgetCheck('screen5', consoleBudgetLog) : null;
 
+  // Phase 5 fix pass: once the crew has been seen fighting, the scene keeps showing the fight for FIGHT_MIN_S (see createFightHold).
+  const bugsNow = () => Math.max(tinyCount, Math.max(0, Math.min(ARENA.maxTinies, Math.trunc(opts.bugsNow?.() ?? 0))));
+  const holdFight = createFightHold(FIGHT_MIN_S, () => bugsNow() > 0);
+
   function frame(ts: number) {
     raf = requestAnimationFrame(frame);
     if (document.hidden || opts.paused()) { last = 0; return; }
@@ -274,8 +284,9 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
 
     // Who stands where: at the place on the arc, or out on a sortie against a mini spider.
     const n = Math.max(0, Math.min(4, opts.skeletons()));
-    const fighting = opts.phase() === 'fighting' && director.victoryAt === null;
-    stepMinis(minis, { dt, fighting, skeletons: n, cap: Math.max(0, tinyCount - director.kept), reduced, home: (i) => arcPlace(i, n) });
+    const phaseNow = holdFight(opts.phase(), clock);
+    const fighting = phaseNow === 'fighting' && director.victoryAt === null;
+    stepMinis(minis, { dt, fighting, skeletons: n, cap: Math.max(0, bugsNow() - director.kept), reduced, home: (i) => arcPlace(i, n) });
     for (let i = 0; i < Math.max(n, skeletons.length); i++) {
       if (i >= n) { skeletons[i]!.holder.visible = false; continue; }
       const a = skeletonFor(i);
@@ -299,7 +310,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
 
     // The director.
     events.length = 0;
-    stepFight(director, { dt, phase: opts.phase(), kept: opts.kept(), skeletons: n, reduced, victory: victoryAsked }, events);
+    stepFight(director, { dt, phase: phaseNow, kept: opts.kept(), skeletons: n, reduced, victory: victoryAsked }, events);
     victoryAsked = false;
     for (const e of events) apply(e, clock);
     if (host.dataset.fight !== director.phase) host.dataset.fight = director.phase;

@@ -18,7 +18,7 @@ import type { PreviewActions, LayoutRunner } from '../hooks/usePreview';
 import { buildWorkbench } from '../preview/workbenchDocument';
 import { buildStaticPreview, type PreviewBuild } from '../preview/previewDocument';
 import { gatherMeasurements, waitForAssets } from '../preview/previewDom';
-import { cspFor, IFRAME_ATTRS, sandboxFlags } from '../preview/previewFlags';
+import { cspFor, IFRAME_ATTRS, isLoadedPreviewUrl, sandboxFlags } from '../preview/previewFlags';
 import { detectPreviewMode, modeChoices, type PreviewMode } from '../preview/previewMode';
 import { useServerPreview } from '../preview/useServerPreview';
 import { useStudioStore } from '../store/useStudioStore';
@@ -38,11 +38,8 @@ import { CompareControls, earlierApplied, linkScroll, useScreen3Ui, VersionTag }
 import { studioStore } from '../store/useStudioStore';
 const studioStoreLayout = () => studioStore.getState().preview.layout;
 
-/** True once the frame shows a loaded document, whether it came from `srcDoc` (`about:srcdoc`) or the server's
-    `src=` route (`/api/preview?doc=...`, same origin). An empty first paint before either has loaded is neither. */
-function isLoadedPreviewUrl(url: string): boolean {
-  return url === 'about:srcdoc' || url.includes('/api/preview?doc=');
-}
+/** The longest a new Sandbox page waits for the server's copy before it shows its own `srcDoc` build (ms). */
+const SERVER_WAIT_MS = 2500;
 
 function randomHex(): string {
   const bytes = new Uint8Array(8);
@@ -111,9 +108,9 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
 
   // Phase 5 B4: the same file text `build` was computed from, as a plain map the server endpoint can read
   // with no network and no disk access of its own (sent only when the mode is static: workbench pages are
-  // generated markup, not a loaded page, and the server route only knows `buildStaticPreview`'s static shape).
+  // generated markup, not a loaded page; the workbench sends the same map so the server can synthesize the same page).
   const fileMap = useMemo(() => {
-    if (pv.mode !== 'static') return {};
+    if (pv.mode !== 'static' && pv.mode !== 'workbench') return {};
     const out: Record<string, string> = {};
     for (const p of loaded) { const c = effective(p); if (c !== undefined) out[p] = c; }
     return out;
@@ -130,17 +127,29 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
     }
   }, [snapshot, pv.mode, pv.entryPath, pv.scripts, pv.component, effective, loaded, nonce, origin, analysis, previewStyles, mediaOf, mediaNote]);
 
-  // Phase 5 B4: ask the server to build and serve the same document from a same-origin `src=` URL instead of
-  // `srcDoc`. Only attempted for the static mode's main build (never Compare's "before" pane, and never while
-  // scripts are on with a frame already bridged, to avoid re-requesting a running page). `srcDoc` stays the
-  // immediate fallback: `url` starts `null` and only ever replaces `srcDoc` once the server call succeeds.
+  // Phase 5 B4 + fix pass: ask the server to build and serve the same document from a same-origin `src=` URL, so the
+  // real Content-Security-Policy header applies. Look-only static pages and component (workbench) pages are asked for;
+  // a Run-scripts page stays on `srcDoc` (its inspector is bound to this page's own origin), and so does Compare's
+  // "before" pane. The answer is tied to the exact input (see `useServerPreview`), and `srcDoc` remains the
+  // fallback whenever the server does not answer, answers with a page whose elements differ, or is slow.
+  const okBuild = build && build.ok ? build : null;
+  const serverStatic = !!okBuild && pv.mode === 'static' && !pv.scripts;
+  const serverWorkbench = !!okBuild && pv.mode === 'workbench' && !pv.scripts;
+  // Only in a browser: a server-side render (and the unit tests' static markup) has no page to ask the server from.
+  const serverWanted = (serverStatic || serverWorkbench) && typeof window !== 'undefined';
   const serverPreview = useServerPreview({
-    build: build && build.ok && pv.mode === 'static' ? build : null,
-    entryPath: pv.mode === 'static' ? pv.entryPath : undefined,
-    scripts: pv.scripts,
+    build: serverStatic ? okBuild : null,
+    entryPath: serverStatic ? pv.entryPath : undefined,
+    synthesize: serverWorkbench,
+    ...(serverWorkbench && pv.component ? { componentKey: pv.component } : {}),
+    ...(serverWanted && okBuild ? { expectElements: okBuild.elements } : {}),
+    scripts: false,
     nonce,
     previewStyles,
     files: fileMap,
+    ...(snapshot?.media ? { media: snapshot.media } : {}),
+    contentKey,
+    epoch: reloadN,
   });
 
   // F16.6: the earlier version, built only while Compare is on (look-only, no Preview Only styles).
@@ -232,7 +241,11 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
   };
   useEffect(() => {
     // While a recipe is being checked, the rebuilt page is measured at all three widths so before and after can be compared.
-    if (canMeasure && autoRan.current !== contentKey && pv.layout.status === 'idle') { autoRan.current = contentKey; check(pv.recipe?.status === 'measuring' ? [375, 768, 1024] : [pv.width === 0 ? 1024 : pv.width]); }
+    // `autoRan` is set only when a check really started: the frame can appear a moment after the page is built (the new page
+    // waits for the server's copy), and an attempt before it exists must be tried again on the next render, not given up.
+    if (canMeasure && autoRan.current !== contentKey && pv.layout.status === 'idle') {
+      if (check(pv.recipe?.status === 'measuring' ? [375, 768, 1024] : [pv.width === 0 ? 1024 : pv.width])) autoRan.current = contentKey;
+    }
   });
 
   const noMeasureText = pv.scripts ? 'Not available while scripts run.' : pv.mode !== 'static' ? 'Only static pages can be measured.' : pv.status !== 'ready' ? 'Wait for the preview to load.' : null;
@@ -259,27 +272,33 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
   const buffered = stage && !pv.scripts;
   const builtHtml = build && build.ok ? build.html : undefined;
   const frameKey = `${pv.mode}-${contentKey}-${pv.component ?? ''}-${nonce}-${reloadN}`;
-  // Phase 5 B4: a slot is created with `url` already decided (the server URL if one is ready, else undefined
-  // so it falls back to `srcDoc`) and never changed after creation: swapping `src=` on a frame already shown
-  // would reload it, which is exactly what double buffering exists to avoid. `serverPreview.url` only ever
-  // holds a URL that matches the CURRENT mode, entry, scripts, nonce, and file text (the hook resets it to
-  // `null` the moment any of those change), so it is always safe to read at slot-creation time.
-  const [slots, setSlots] = useState<{ active: 'a' | 'b'; a?: { html: string; key: string; url?: string }; b?: { html: string; key: string; url?: string } }>(() => ({ active: 'a', ...(builtHtml !== undefined ? { a: { html: builtHtml, key: frameKey, url: serverPreview.url ?? undefined } } : {}) }));
+  // Phase 5 fix pass: a slot is created with `url` already decided and never changed after creation (swapping `src=`
+  // on a frame already shown would reload it, which is exactly what double buffering exists to avoid). So a new
+  // slot waits for the server's answer for ITS build (a few milliseconds, and the hidden frame is not shown until it
+  // has loaded), or for SERVER_WAIT_MS at most, and only then picks `src=` (answered) or `srcDoc` (no answer).
+  const serverPending = serverWanted && !serverPreview.settled;
+  const [gaveUp, setGaveUp] = useState('');
   useEffect(() => {
-    if (!buffered || builtHtml === undefined) return;
+    if (!serverPending) return undefined;
+    const t = window.setTimeout(() => setGaveUp(frameKey), SERVER_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [serverPending, frameKey]);
+  const serverReady = !serverPending || gaveUp === frameKey;
+  const [slots, setSlots] = useState<{ active: 'a' | 'b'; a?: { html: string; key: string; url?: string }; b?: { html: string; key: string; url?: string } }>(() => ({ active: 'a', ...(builtHtml !== undefined && !serverWanted ? { a: { html: builtHtml, key: frameKey } } : {}) }));
+  useEffect(() => {
+    if (!buffered || builtHtml === undefined || !serverReady) return;
+    const url = serverWanted ? serverPreview.url ?? undefined : undefined;
     setSlots((sl) => {
       const cur = sl[sl.active];
-      if (!cur) return { ...sl, [sl.active]: { html: builtHtml, key: frameKey, url: serverPreview.url ?? undefined } };
+      if (!cur) return { ...sl, [sl.active]: { html: builtHtml, key: frameKey, ...(url ? { url } : {}) } };
       if (cur.key === frameKey) return sl;
       const other = sl.active === 'a' ? 'b' : 'a';
       if (sl[other]?.key === frameKey) return sl;
-      return { ...sl, [other]: { html: builtHtml, key: frameKey, url: serverPreview.url ?? undefined } };
+      return { ...sl, [other]: { html: builtHtml, key: frameKey, ...(url ? { url } : {}) } };
     });
-    // `serverPreview.url` is deliberately not a dependency: once this effect creates a slot for `frameKey`,
-    // that slot's `url` is locked in even if the server call for the same key resolves a moment later (the
-    // slot would already be showing the `srcDoc` build by then; swapping `src=` under it would reload it).
+    // `serverPreview.url` is read only when this effect creates a slot; the slot then keeps it for its whole life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buffered, builtHtml, frameKey]);
+  }, [buffered, builtHtml, frameKey, serverReady]);
 
   if (!snapshot) return null;
   const noMeasure = pv.scripts ? 'Not available while scripts run.' : pv.mode !== 'static' ? 'Only static pages can be measured.' : pv.status !== 'ready' ? 'Wait for the preview to load.' : null;
@@ -377,7 +396,7 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
       </div>
     ) : null;
     return (
-      <section className={`sandbox s3-stage s3-device-${device}${side ? ' s3-compare-side' : ''}`} aria-label="Sandbox">
+      <section className={`sandbox s3-stage s3-device-${device}${side ? ' s3-compare-side' : ''}${frameBox ? ' s3-has-bar' : ''}`} aria-label="Sandbox">
         {earlier}
         <div className="s3-compare-pane" hidden={switching && showBefore}>
           {(side || switching) && <VersionTag which="after" />}

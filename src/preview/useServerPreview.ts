@@ -8,8 +8,9 @@
 // Split the same way `usePreview.ts` splits `createPreviewController` from the hook: `createServerPreviewController`
 // is plain TypeScript (no React, no DOM), so it is testable without jsdom; `useServerPreview` is the thin React
 // wrapper that owns the effect and the component-local state.
-import { useEffect, useRef, useState } from 'react';
-import type { PreviewBuild, PreviewStyle } from './previewDocument';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { RepoMedia } from '../types/contracts';
+import type { ElementEntry, PreviewBuild, PreviewStyle } from './previewDocument';
 
 export interface ServerPreviewInput {
   /** The client's own `srcDoc` build, when it has a static entry page. Absent together with `entryPath` when
@@ -25,6 +26,15 @@ export interface ServerPreviewInput {
   previewStyles: readonly PreviewStyle[];
   /** The file text `buildStaticPreview` would read: `effective(path)` for every loaded path. Rebuilt by the caller with the same inputs it already passes to `buildStaticPreview`. */
   files: Record<string, string>;
+  /** The loaded pictures, so the served page shows what the client's own build shows (the server re-checks their bytes). */
+  media?: ReadonlyArray<RepoMedia>;
+  /** What the caller's own build annotated. When the server's page lists different elements the server page is not used
+      (a mismatch would send an element click to the wrong node), and the caller falls back to its own `srcDoc`. */
+  expectElements?: ReadonlyArray<Pick<ElementEntry, 'tag'>>;
+  /** Names the project text this build came from (snapshot and applied changes), so a changed file asks again. */
+  contentKey?: string;
+  /** Bumped by a Reload: a fresh page (the earlier one's short-lived address may have run out). */
+  epoch?: number;
 }
 
 export interface ServerPreviewResult {
@@ -42,7 +52,14 @@ const NONE: ServerPreviewResult = { url: null, settled: false };
 
 /** The key that identifies one server build: changing it starts a fresh request. */
 export function serverPreviewKey(input: ServerPreviewInput): string {
-  return [input.entryPath ?? '', input.build?.html ?? '', input.synthesize ? 's' : '', input.componentKey ?? '', input.scripts, input.nonce, input.previewStyles.length].join('|');
+  return [input.entryPath ?? '', input.build?.html ?? '', input.synthesize ? 's' : '', input.componentKey ?? '', input.scripts, input.nonce, input.previewStyles.length, input.contentKey ?? '', input.epoch ?? 0, input.media?.length ?? 0].join('|');
+}
+
+/** Pure: the server's page lists the same elements (same tags in the same order) as the caller's own build. No expectation means no check. */
+export function sameElements(expected: ReadonlyArray<{ tag: string }> | undefined, got: ReadonlyArray<{ tag: string }> | undefined): boolean {
+  if (!expected) return true;
+  if (!got || got.length !== expected.length) return false;
+  return expected.every((e, i) => e.tag === got[i]!.tag);
 }
 
 /** Pure: whether this input asks for anything at all (a built static page, or a components synthesis request). */
@@ -59,6 +76,10 @@ export function createServerPreviewController(deps: ServerPreviewDeps) {
   function cancel(): void {
     aborter?.abort();
     aborter = null;
+    // Forget the key too: React's StrictMode (and any unmount-then-mount) disposes the hook and runs the same effect again with
+    // the same input. If the key were kept, that second request would be skipped as "already asked" and the aborted first one
+    // would never answer.
+    currentKey = '';
   }
 
   async function request(input: ServerPreviewInput, onChange: (result: ServerPreviewResult) => void): Promise<void> {
@@ -73,6 +94,7 @@ export function createServerPreviewController(deps: ServerPreviewDeps) {
       const reqBody: Record<string, unknown> = { files: input.files, scripts: input.scripts, nonce: input.nonce, previewStyles: input.previewStyles };
       if (input.entryPath) reqBody.entryPath = input.entryPath;
       if (input.componentKey) reqBody.componentKey = input.componentKey;
+      if (input.media && input.media.length > 0) reqBody.media = input.media.map((m) => ({ path: m.path, mime: m.mime, base64: m.base64, bytes: m.bytes }));
       const res = await deps.fetchImpl('/api/preview', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -81,9 +103,10 @@ export function createServerPreviewController(deps: ServerPreviewDeps) {
       });
       if (controller.signal.aborted || currentKey !== key) return;
       if (!res.ok) { onChange({ url: null, settled: true }); return; }
-      const body = (await res.json()) as { ok: true; token: string } | { ok: false; reason: string };
+      const body = (await res.json()) as { ok: true; token: string; elements?: Array<{ tag: string }> } | { ok: false; reason: string };
       if (controller.signal.aborted || currentKey !== key) return;
-      onChange(!body.ok ? { url: null, settled: true } : { url: `/api/preview?doc=${body.token}`, settled: true });
+      if (!body.ok || !sameElements(input.expectElements, body.elements)) { onChange({ url: null, settled: true }); return; }
+      onChange({ url: `/api/preview?doc=${body.token}`, settled: true });
     } catch {
       if (!controller.signal.aborted && currentKey === key) onChange({ url: null, settled: true });
     }
@@ -93,19 +116,23 @@ export function createServerPreviewController(deps: ServerPreviewDeps) {
 }
 
 export function useServerPreview(input: ServerPreviewInput): ServerPreviewResult {
-  const [state, setState] = useState<ServerPreviewResult>(NONE);
+  // The answer is stored with the key of the input it answers. A render whose input has since changed (and whose new
+  // request has not answered yet) therefore reads "not ready", never the earlier page's address.
+  const [state, setState] = useState<{ key: string; result: ServerPreviewResult }>({ key: '', result: NONE });
   const controllerRef = useRef<ReturnType<typeof createServerPreviewController> | null>(null);
   if (!controllerRef.current) controllerRef.current = createServerPreviewController({ fetchImpl: (url, init) => fetch(url, init) });
+  const key = useMemo(() => serverPreviewKey(input),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [input.build?.html, input.entryPath, input.synthesize, input.componentKey, input.scripts, input.nonce, input.previewStyles, input.contentKey, input.epoch, input.media]);
 
   useEffect(() => {
-    if (!wantsRequest(input)) { setState(NONE); return undefined; }
-    setState((s) => (s.url === null && !s.settled ? s : NONE));
-    void controllerRef.current!.request(input, setState);
+    if (!wantsRequest(input)) { setState((s) => (s.key === '' ? s : { key: '', result: NONE })); return undefined; }
+    void controllerRef.current!.request(input, (result) => setState({ key, result }));
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input.build?.html, input.entryPath, input.synthesize, input.componentKey, input.scripts, input.nonce, input.previewStyles]);
+  }, [key]);
 
   useEffect(() => () => controllerRef.current?.dispose(), []);
 
-  return state;
+  return wantsRequest(input) && state.key === key ? state.result : NONE;
 }

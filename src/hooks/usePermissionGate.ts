@@ -13,6 +13,8 @@ export interface PermissionGateActions {
   guard(run: () => void): void;
   allow(): void;
   refuse(): void;
+  /** Escape or a bare close: closes the dialog and drops the held action, saving nothing (it asks again next time). */
+  dismiss(): void;
   /** Settings: clears the saved choice, so the next load asks again. */
   revoke(): void;
 }
@@ -63,6 +65,12 @@ export function createPermissionGateController(deps: PermissionGateDeps) {
       held = null;
       onChange(view());
     },
+    dismiss(onChange: (v: PermissionGateView) => void): void {
+      if (!open && held === null) return;
+      open = false;
+      held = null;
+      onChange(view());
+    },
     revoke(onChange: (v: PermissionGateView) => void): void {
       revokePermission(deps.storage);
       state = loadPermission(deps.storage);
@@ -84,6 +92,7 @@ export function usePermissionGate(): PermissionGate {
       guard: (run) => controllerRef.current!.guard(run, setView),
       allow: () => controllerRef.current!.allow(setView),
       refuse: () => controllerRef.current!.refuse(setView),
+      dismiss: () => controllerRef.current!.dismiss(setView),
       revoke: () => controllerRef.current!.revoke(setView),
     },
   };

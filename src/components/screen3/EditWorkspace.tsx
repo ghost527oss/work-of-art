@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Pointe
 import { alignOffsets, autoLayoutDecls, blurDecls, constraintDecls, cropDecls, distributeOffsets, fitScale, flipDecls, layerDecls, mirrorStyle, moveDecls, opacityDecls, parseRotate, parseScale, parseTranslate, relativePath, rotateDecls, sizeDecls, toHex, zoomStep, type AlignMode, type AutoLayout, type Constraint, type Rect } from '../../edit/canvasMath';
 import { boardSvg, canvasBytes, jpegPdf, svgToCanvas, type Board } from '../../edit/exportBoard';
 import { previewHandle, previewInfoStore } from '../../edit/previewHandle';
+import { isLoadedPreviewUrl } from '../../preview/previewFlags';
 import { contentSize, readMirror, readPageBackground, readRects } from '../../edit/previewEditDom';
 import { contrast, loopSelect, readableOn, type Pt } from '../../edit/shapeModel';
 import { bodyBackground, drawingMarkup, duplicateElement, frameMarkup, imageMarkup, insertBeforeBodyEnd, leafText, MAX_EDIT_TEXT, removeDrawing, removeElement, rewriteBodyStyle, setElementText, shapeMarkup, textMarkup, type ShapeKind, type Stroke } from '../../edit/sourceWrite';
@@ -51,7 +52,7 @@ function readBoard(elements: ReturnType<typeof previewInfoStore.getState>['eleme
   const f = previewHandle.frame;
   const doc = f?.contentDocument;
   const win = doc?.defaultView;
-  if (!doc || !win || doc.URL !== 'about:srcdoc' || !doc.body) return null;
+  if (!doc || !win || !isLoadedPreviewUrl(doc.URL) || !doc.body) return null;
   const withKey = elements.filter((e) => e.key).slice(0, MAX_OBJECTS);
   const byId = new Map(withKey.map((e) => [e.id, e] as const));
   const rects = readRects(doc, withKey.map((e) => e.id));
@@ -222,13 +223,29 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
     return inside.sort((a, b) => a.rect.width * a.rect.height - b.rect.width * b.rect.height)[0];
   };
 
+  /** Phase 5 fix pass: the text-only element inside `parent` to edit when `parent` itself holds no direct text. */
+  const textChildOf = (parent: Obj, p: Pt): Obj | null => {
+    if (!board || !content) return null;
+    const pe = info.elements.find((x) => x.key === parent.key && x.path === page);
+    const within = (c: Obj) => c.rect.left >= parent.rect.left - 1 && c.rect.top >= parent.rect.top - 1 && c.rect.left + c.rect.width <= parent.rect.left + parent.rect.width + 1 && c.rect.top + c.rect.height <= parent.rect.top + parent.rect.height + 1;
+    const kids = board.objects.filter((c) => {
+      if (c.key === parent.key || !c.leaf || !within(c)) return false;
+      const ce = info.elements.find((x) => x.key === c.key && x.path === page);
+      return !!ce && (!pe || ce.startOffset > pe.startOffset) && !!leafText(content, ce.startOffset);
+    });
+    if (kids.length === 0) return null;
+    const at = kids.find((c) => p.x >= c.rect.left && p.x <= c.rect.left + c.rect.width && p.y >= c.rect.top && p.y <= c.rect.top + c.rect.height);
+    return at ?? kids.reduce((a, b) => (b.rect.top < a.rect.top || (b.rect.top === a.rect.top && b.rect.left < a.rect.left) ? b : a));
+  };
   /**
    * Phase 5 C1: opens the text of the element under `p` for editing, filled with what it says now. Only an element that
    * holds nothing but text qualifies; the source is changed by `setElementText`, which touches that text and nothing else.
    * Returns false when there is no such element (the Text tool then adds a new text block, as before).
    */
   const openTextEditor = (p: Pt): boolean => {
-    const o = hit(p);
+    const hitObj = hit(p);
+    // A box that wraps text (a header around a heading) has none of its own: edit the text-only element inside it.
+    const o = hitObj && !hitObj.leaf ? textChildOf(hitObj, p) : hitObj;
     if (!o || !o.leaf || !content) return false;
     const e = info.elements.find((x) => x.key === o.key && x.path === page);
     const leaf = e ? leafText(content, e.startOffset) : null;
@@ -250,6 +267,27 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
   };
   const cancelText = () => { editRef.current = null; setEditText(null); };
   cancelTextRef.current = cancelText;
+
+  // Leaving a tool without picking another: Escape (when no menu or text box is taking it) returns to Select and move, and a
+  // press outside the canvas, the ribbon, the Sandbox overlay, a menu and a pop-up also ends Lasso.
+  const leaveTool = useRef<() => void>(() => undefined);
+  leaveTool.current = () => setTool('select');
+  const menuOpen = useRef(false);
+  menuOpen.current = menu !== null;
+  useEffect(() => {
+    if (tool === 'select') return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !menuOpen.current) leaveTool.current(); };
+    const onPress = (e: PointerEvent) => {
+      if (tool !== 'lasso') return;
+      const el = e.target;
+      if (!(el instanceof Element)) return;
+      if (el.closest('.s3-canvas, .s3-ribbon, .edit-overlay, .s3-menu, .s3-popup')) return;
+      leaveTool.current();
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress, true);
+    return () => { window.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onPress, true); };
+  }, [tool]);
 
   const onDown = (e: RPointerEvent<HTMLDivElement>) => {
     if (!board || !ready) return;
@@ -426,6 +464,9 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
   const pictures = useMemo(() => (snapshot?.inventory.entries ?? []).filter((e) => e.entryType === 'file' && PICTURE.test(e.path)).map((e) => e.path).slice(0, 200), [snapshot]);
   const act = (t: ToolDef, anchor: HTMLElement) => {
     setNotice('');
+    // A canvas mode without a menu (Lasso, Box, Hand, Pencil, ...) is a switch: pressing the active one turns it off and
+    // returns to Select and move.
+    if (t.mode && !t.menu && tool === t.id && t.id !== 'select') { setTool('select'); return; }
     if (t.mode) setTool(t.id);
     if (t.menu) { setMenu((m) => (m?.id === t.id ? null : { id: t.id, anchor })); return; }
     switch (t.id) {
@@ -599,7 +640,7 @@ export default function EditWorkspace({ pad, preview, harness }: EditWorkspacePr
             onPointerMove={onMove}
             onPointerUp={handleUp}
             onPointerCancel={() => { setDrag(null); pad.cancelLive(['translate']); }}
-            onDoubleClick={(e) => { if (tool === 'pen') finishPen(); else if (tool === 'select') openTextEditor(local(e)); }}
+            onDoubleClick={(e) => { if (tool === 'pen') finishPen(); else if (tool === 'select' && !openTextEditor(local(e))) say('There is no text to edit here. Double-click the text itself.'); }}
             onWheel={(e) => { if (e.ctrlKey || e.metaKey) { setZoom(zoomStep(scale, e.deltaY < 0 ? 1 : -1)); } else setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY })); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && tool === 'pen') finishPen(); if (e.key === 'Escape') { setPenPts([]); setTextAt(null); cancelText(); } }}
             tabIndex={0}
