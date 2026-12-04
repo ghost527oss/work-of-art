@@ -179,19 +179,23 @@ describe('crewPrep: the Screen 5 kit slot (Loading B)', () => {
     ]);
     expect(partsFor(5).every((p) => p.kind === 'task')).toBe(true);
   });
-  it('fills its own slot (one rig is enough), never Screen 4\'s; no portal', async () => {
+  it('fills its own slot (one rig is enough), never Screen 4\'s; no portal, no bloom', async () => {
     const p = await import('../src/three/crewPrep');
     const s = new AbortController().signal;
     await p.loadSkeletonModel(s, 5); await p.loadRig('general', s, 5); await p.loadSpider(s, 5);
     lease.peek = true;
+    const bloom = await import('../src/three/bloomControl');
+    const made = vi.spyOn(bloom, 'createBloom');
     const compiled = fake.renderer.compiled;
     try { await p.compileKit(s, 5); } finally { lease.peek = false; }
     expect(fake.renderer.compiled).toBe(compiled + 1);
+    expect(made).not.toHaveBeenCalled();
+    made.mockRestore();
     expect(p.takeCrewKit(4)).toBeNull();
     const k = p.takeCrewKit(5)!;
     expect(k.skeletons).not.toBeNull();
     expect(k.spiders).not.toBeNull();
-    expect(k.portal).toBeNull();
+    expect([k.portal, k.bloom]).toEqual([null, null]);
     expect(k.scene.children).toHaveLength(0);
     expect(p.takeCrewKit(5)).toBeNull();
     // The copies have every move the fight plays.
@@ -223,6 +227,18 @@ describe('the fight scene: lease, pixel ratio, frame budget', () => {
     expect(s.ds.fight).toBe('fighting');
     s.handle.dispose();
     expect(lease.released).toBe(1);
+  });
+  it('frees a Screen 4 bloom left in the kit at once (Screen 5 never blooms)', async () => {
+    const { createFightScene } = await import('../src/three/fightScene');
+    const kit = await fightKit();
+    let freed = 0;
+    kit.bloom = { disposed: false, dispose() { freed++; (this as { disposed: boolean }).disposed = true; } } as unknown as CrewKit['bloom'];
+    const h = createFightScene({ appendChild: () => undefined, dataset: {} } as unknown as HTMLElement, kit, {
+      reduced: false, view: () => ({ w: 800, h: 600 }), skeletons: () => 1, tinies: 0, phase: () => 'idle', kept: () => 0, paused: () => false, onVictoryDone: () => undefined, onLost: () => undefined,
+    });
+    expect(freed).toBe(1);
+    h.dispose();
+    expect(freed).toBe(1);
   });
   it('draws at most 30 frames a second on a 60 Hz clock', async () => {
     const s = await start();

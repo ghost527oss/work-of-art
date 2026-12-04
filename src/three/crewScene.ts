@@ -2,7 +2,7 @@
 // The Screen 4 3D scene, drawn on the app's one shared WebGL canvas over the picture (the canvas takes no pointer
 // events; the skeletons' DOM buttons sit on top). It shows:
 //   - the volcanic portal at the bottom-left, under the preview box, its violet vortex turning (the portal viewer's
-//     shader; no bloom anywhere), standing on a solid black floor;
+//     shader) with Unreal Bloom on the whole time, standing on a solid black floor;
 //   - four skeletons: on the visit from Screen 3 they come out of the portal one after another (the stair and lava glow
 //     spikes from 0.8 to 1.2 for a split second as each comes out); they wait at the bottom centre roaming a little and
 //     looking around, and stand on the sill of the window they are placed on;
@@ -12,7 +12,7 @@
 // jump down one after another (skeletonDirector.ts); as each lands, its share of that sill's spiders play `die`, their
 // flames burn out over 0.3 s, and they shrink away. The screen sends each skeleton back as it lands (onVictoryLanded).
 // Each window has its own spider slots, so one window clearing never moves the spiders on the others.
-// Budget: at most 30 frames a second, pixel ratio at most 1.25, nothing drawn while the tab is
+// Budget: at most 30 frames a second, pixel ratio at most 1.25 (the bloom follows it), nothing drawn while the tab is
 // hidden, everything freed on dispose. A lost GPU context ends the scene and the screen falls back to skull buttons.
 import { Group, LoopOnce, LoopRepeat, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type AnimationAction } from 'three';
 import { SCREEN4_3D, SCREEN4_FRAMES, SCREEN4_WINDOWS } from '../config/screen4Limits';
@@ -54,7 +54,7 @@ export interface CrewSceneOptions {
 export interface CrewSceneHandle {
   canvas: HTMLCanvasElement;
   /** The renderer's numbers right now (draw calls, triangles, memory), for the budget check. */
-  info(): { calls: number; triangles: number; geometries: number; textures: number; landed: number; victories: number; sillSpiders: Record<AreaId, number> };
+  info(): { calls: number; triangles: number; geometries: number; textures: number; bloomOn: boolean; landed: number; victories: number; sillSpiders: Record<AreaId, number> };
   /** @node: F17.13 Play the victory on one window for these skeletons (indices 0 to 3, in jump order), each landing on `landX`. */
   victory(area: AreaId, skeletons: readonly number[], landX?: readonly number[]): void;
   dispose(): void;
@@ -98,6 +98,8 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
   let raf = 0;
   onRevoke(() => { if (!disposed) { stop(); opts.onLost('the 3D view was taken by another screen'); } });
   const { renderer, canvas } = lease;
+  // A bloom prepared on a renderer that was since replaced (a lost context) would draw nothing: drop it.
+  if (kit.bloom && kit.bloom.renderer !== renderer) kit.bloom.dispose();
   canvas.setAttribute('aria-hidden', 'true');
   renderer.toneMapping = CREW_TONE_MAPPING;
   renderer.toneMappingExposure = CREW_EXPOSURE;
@@ -333,6 +335,12 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
   let last = 0;
   let acc = 0;
   let shownLanded = -1;
+  // Bloom is on the whole time; the layer says so on its own element (written only when it changes).
+  let bloomOn = false;
+  host.dataset.bloom = 'off';
+  // The composer draws several passes: count them all, so the budget check sees the whole frame.
+  const infoReset = (renderer.info as { autoReset?: boolean }).autoReset;
+  (renderer.info as { autoReset?: boolean }).autoReset = false;
   // Phase 5 D3: when each skeleton came out of the portal (ms), for the split-second lava glow; and the glow last set.
   const spikes: number[] = [];
   const prevPhase: string[] = ['', '', '', ''];
@@ -430,7 +438,14 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
     }
 
     if (landed !== shownLanded) { shownLanded = landed; host.dataset.landed = String(landed); }
-    renderer.render(scene, camera);
+    renderer.info.reset?.();
+    const bloom = kit.bloom && !kit.bloom.disposed ? kit.bloom : null;
+    let drewBloom = false;
+    if (bloom) {
+      try { bloom.render(view.w, view.h, dpr); drewBloom = true; } catch { bloom.dispose(); }
+    }
+    if (!drewBloom) renderer.render(scene, camera);
+    if (drewBloom !== bloomOn) { bloomOn = drewBloom; host.dataset.bloom = bloomOn ? 'on' : 'off'; }
     budget?.frame(renderer.info.render.calls, renderer.info.render.triangles, ms);
   }
 
@@ -445,6 +460,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
   function stop() {
     cancelAnimationFrame(raf);
     raf = 0;
+    (renderer.info as { autoReset?: boolean }).autoReset = infoReset ?? true;
   }
   raf = requestAnimationFrame(frame);
 
@@ -453,7 +469,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
     info() {
       const r = renderer.info;
       const sillSpiders = { frontend: aliveOn('frontend'), backend: aliveOn('backend'), api_data: aliveOn('api_data'), security: aliveOn('security') };
-      return { calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries, textures: r.memory.textures, landed, victories: held.size, sillSpiders };
+      return { calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries, textures: r.memory.textures, bloomOn, landed, victories: held.size, sillSpiders };
     },
     victory(area, skeletons, landX = []) {
       if (disposed) return;
@@ -479,6 +495,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
       for (let i = 0; i < 4; i++) opts.onBox(i, null);
       flames.dispose();
       lights.dispose();
+      delete host.dataset.bloom;
       floor.geometry.dispose();
       floorMat.dispose();
       delete host.dataset.landed;

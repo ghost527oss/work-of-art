@@ -94,7 +94,7 @@ export const WINDOW_FRAME_PICTURE = {
 
 /**
  * @node: F17.7 The 3D scene of Screen 4: the portal's look and place, the skeletons, the spiders and
- * their flames, and the 4 GB budgets. Picture px are pixels of screen4-bg.webp.
+ * their flames, the always-on bloom, and the 4 GB budgets. Picture px are pixels of screen4-bg.webp.
  */
 export const SCREEN4_3D = {
   maxFps: 30,
@@ -125,12 +125,14 @@ export const SCREEN4_3D = {
       platformLava: { color: 0xff6a14, base: 4.6, at: [0, 2.05, -0.45], distance: 6.2, decay: 1.6 },
     },
     /** Where it stands: picture px of its centre line and foot, its width, and its turn (radians). */
-    cx: 228,
-    footY: 716,
-    width: 330,
+    cx: 240,
+    footY: 708,
+    width: 380,
     yaw: 0.78,
     pitch: 0.12,
   },
+  /** Phase 5: Unreal Bloom, always on (the portal viewer's values). */
+  bloom: { strength: 0.58, radius: 0.42, threshold: 0.72 },
   /** Phase 5 D2: a solid black floor under the portal and the skeletons: its top edge (picture px) and its depth (picture px, far behind everything). */
   ground: { topY: 704, z: -400 },
   emerge: { startMs: 1000, gapMs: 800, doorS: 0.45, stepS: 0.35, stairsS: 0.9, jumpArcPx: 46 },

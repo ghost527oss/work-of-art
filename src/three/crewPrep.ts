@@ -2,7 +2,7 @@
 // The Screen 4 and Screen 5 3D kits, filled step by step by the loading screens' parts and then handed to the screen.
 // Screen 4 (Loading A):
 //   Portal -> Skeleton model -> Skeleton moves (General rig) -> Walk and jump moves (Movement rig) -> Spider and fur
-//   -> 3D shaders (every material compiled ahead with the shared renderer, nothing drawn).
+//   -> 3D shaders (every material and the bloom pass compiled ahead with the shared renderer, nothing drawn).
 // Each part does real work and is "done" only when its thing is in memory. A part that fails is skipped by the
 // preloader with its reason, and the screen uses its fallback. Only ONE kit exists: Screen 4 takes it (and then owns
 // and disposes it); a kit nobody took is freed by releaseCrewKit (Back on the loading screen, or another screen).
@@ -11,6 +11,7 @@ import { Group, PerspectiveCamera, Scene, TextureLoader, LoadingManager, SRGBCol
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { SCREEN4_ASSETS } from '../config/screen4Limits';
+import { createBloom, type BloomHandle } from './bloomControl';
 import { buildSkeletonKit, type SkeletonKit } from './crewKit';
 import { CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
 import { createFlameField } from './flameField';
@@ -38,14 +39,16 @@ export interface CrewKit {
   rigs: Array<{ scene: Object3D; animations: AnimationClip[] }>;
   skeletons: SkeletonKit | null;
   spiders: SpiderKit | null;
-  /** The scene and camera the screen draws into (the shaders were compiled with them). */
+  /** Screen 4's always-on Unreal Bloom (null on Screen 5, or if it could not be made: the screen then draws directly). */
+  bloom: BloomHandle | null;
+  /** The scene and camera the bloom was prepared with (the screen draws into them). */
   scene: Scene;
   camera: PerspectiveCamera;
 }
 
 /**
- * @node: F17.12 One kit slot per 3D screen: Screen 4 (portal, skeletons with walk and jump moves, spiders) and
- * Screen 5 (skeletons with the fight moves of the General rig, the spider; no portal). Loading A fills the
+ * @node: F17.12 One kit slot per 3D screen: Screen 4 (portal, skeletons with walk and jump moves, spiders, bloom) and
+ * Screen 5 (skeletons with the fight moves of the General rig, the spider; no portal, no bloom). Loading A fills the
  * first, Loading B the second; the screen takes its kit, and a kit nobody took is freed when its screen is released.
  */
 export type KitScreen = 4 | 5;
@@ -58,7 +61,7 @@ onReleaseScreen(4, () => releaseCrewKit(4));
 onReleaseScreen(5, () => releaseCrewKit(5));
 
 function kit(screen: KitScreen): CrewKit {
-  slots[screen] ??= { portal: null, skeletonModel: null, rigs: [], skeletons: null, spiders: null, scene: new Scene(), camera: new PerspectiveCamera(30, 16 / 9, 1, 20000) };
+  slots[screen] ??= { portal: null, skeletonModel: null, rigs: [], skeletons: null, spiders: null, bloom: null, scene: new Scene(), camera: new PerspectiveCamera(30, 16 / 9, 1, 20000) };
   return slots[screen]!;
 }
 
@@ -119,7 +122,7 @@ export async function loadSpider(signal: AbortSignal, screen: KitScreen = 4): Pr
 }
 
 /**
- * Every material of the kit, compiled with the shared renderer under Screen 4's lights and tone
+ * Every material of the kit and the bloom pass, compiled with the shared renderer under Screen 4's lights and tone
  * mapping (so the programs match what Screen 4 draws). Nothing is drawn on screen.
  */
 export async function compileKit(signal: AbortSignal, screen: KitScreen = 4): Promise<void> {
@@ -136,7 +139,7 @@ export async function compileKit(signal: AbortSignal, screen: KitScreen = 4): Pr
   parts.push(flames.mesh);
   const lights = makeCrewLights({ lava: screen === 4 });
   parts.push(...lights.all);
-  // The parts stand in the kit's own scene (the one the screen draws) only while compiling.
+  // The parts stand in the kit's own scene (the one the screen and the bloom draw) only while compiling.
   const holder = new Group();
   for (const p of parts) holder.add(p);
   k.scene.add(holder);
@@ -148,6 +151,11 @@ export async function compileKit(signal: AbortSignal, screen: KitScreen = 4): Pr
     try { ready = renderer.compileAsync(k.scene, k.camera); } finally { renderer.toneMapping = toneMapping; }
     await ready;
     if (signal.aborted) return;
+    // The bloom shaders (Screen 4 only): one 64 x 64 frame into the composer's own target (never on screen).
+    if (screen === 4 && !k.bloom) {
+      k.bloom = createBloom(renderer, k.scene, k.camera);
+      k.bloom.warm();
+    }
   } finally {
     k.scene.remove(holder);
     holder.clear(); // the parts go back to the kit untouched; the extra copies are freed with the kit
@@ -174,6 +182,7 @@ export function disposeCrewKit(k: CrewKit): void {
   k.portal?.dispose();
   k.skeletons?.dispose();
   k.spiders?.dispose();
+  k.bloom?.dispose();
   for (const r of k.rigs) r.scene.clear();
   k.scene.clear();
 }
