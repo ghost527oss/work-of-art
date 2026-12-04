@@ -12,8 +12,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { PreviewBuild, PreviewStyle } from './previewDocument';
 
 export interface ServerPreviewInput {
+  /** The client's own `srcDoc` build, when it has a static entry page. Absent together with `entryPath` when
+      the caller wants the server to synthesize a document from components instead (Phase 5 B4 follow-up). */
   build: (PreviewBuild & { ok: true }) | null;
   entryPath: string | undefined;
+  /** True when `build`/`entryPath` are absent on purpose and the caller wants `/api/preview` to synthesize a
+      document from JSX/TSX/Vue/Svelte components (never requested just because there is no page at all). */
+  synthesize?: boolean;
+  componentKey?: string;
   scripts: boolean;
   nonce: string;
   previewStyles: readonly PreviewStyle[];
@@ -36,7 +42,12 @@ const NONE: ServerPreviewResult = { url: null, settled: false };
 
 /** The key that identifies one server build: changing it starts a fresh request. */
 export function serverPreviewKey(input: ServerPreviewInput): string {
-  return [input.entryPath ?? '', input.build?.html ?? '', input.scripts, input.nonce, input.previewStyles.length].join('|');
+  return [input.entryPath ?? '', input.build?.html ?? '', input.synthesize ? 's' : '', input.componentKey ?? '', input.scripts, input.nonce, input.previewStyles.length].join('|');
+}
+
+/** Pure: whether this input asks for anything at all (a built static page, or a components synthesis request). */
+function wantsRequest(input: ServerPreviewInput): boolean {
+  return (!!input.build && !!input.entryPath) || input.synthesize === true;
 }
 
 /** Pure of React and the DOM: one in-flight request at a time, keyed so a stale response can never win. Returns a
@@ -51,7 +62,7 @@ export function createServerPreviewController(deps: ServerPreviewDeps) {
   }
 
   async function request(input: ServerPreviewInput, onChange: (result: ServerPreviewResult) => void): Promise<void> {
-    if (!input.build || !input.entryPath) { cancel(); currentKey = ''; onChange(NONE); return; }
+    if (!wantsRequest(input)) { cancel(); currentKey = ''; onChange(NONE); return; }
     const key = serverPreviewKey(input);
     if (key === currentKey) return;
     cancel();
@@ -59,10 +70,13 @@ export function createServerPreviewController(deps: ServerPreviewDeps) {
     const controller = new AbortController();
     aborter = controller;
     try {
+      const reqBody: Record<string, unknown> = { files: input.files, scripts: input.scripts, nonce: input.nonce, previewStyles: input.previewStyles };
+      if (input.entryPath) reqBody.entryPath = input.entryPath;
+      if (input.componentKey) reqBody.componentKey = input.componentKey;
       const res = await deps.fetchImpl('/api/preview', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ entryPath: input.entryPath, files: input.files, scripts: input.scripts, nonce: input.nonce, previewStyles: input.previewStyles }),
+        body: JSON.stringify(reqBody),
         signal: controller.signal,
       });
       if (controller.signal.aborted || currentKey !== key) return;
@@ -84,12 +98,12 @@ export function useServerPreview(input: ServerPreviewInput): ServerPreviewResult
   if (!controllerRef.current) controllerRef.current = createServerPreviewController({ fetchImpl: (url, init) => fetch(url, init) });
 
   useEffect(() => {
-    if (!input.build || !input.entryPath) { setState(NONE); return undefined; }
+    if (!wantsRequest(input)) { setState(NONE); return undefined; }
     setState((s) => (s.url === null && !s.settled ? s : NONE));
     void controllerRef.current!.request(input, setState);
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [input.build?.html, input.entryPath, input.scripts, input.nonce, input.previewStyles]);
+  }, [input.build?.html, input.entryPath, input.synthesize, input.componentKey, input.scripts, input.nonce, input.previewStyles]);
 
   useEffect(() => () => controllerRef.current?.dispose(), []);
 

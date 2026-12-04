@@ -22,8 +22,9 @@
 // server error, since the project's own file text can legitimately have nothing to show).
 // Logs only the error code and class name, never a file path or file text.
 import { readBodyCapped } from '../src/engine/httpBody';
-import { buildStaticPreview } from '../src/preview/previewDocument';
+import { buildStaticPreview, type PreviewBuild } from '../src/preview/previewDocument';
 import { cspFor } from '../src/preview/previewFlags';
+import { buildWorkbench, listComponents } from '../src/preview/workbenchDocument';
 import { PREVIEW_MAX_TOTAL_FILE_BYTES, PreviewRequestSchema, type ApiError, type ApiErrorCode } from '../src/types/contracts';
 
 export const MAX_BODY_BYTES = PREVIEW_MAX_TOTAL_FILE_BYTES + 64 * 1024; // file text plus the request's own shape
@@ -104,23 +105,32 @@ export async function handlePreviewRequest(request: Request, _env: Env): Promise
   if (!parsed.success) {
     return jsonError(400, 'invalid_request', 'The request must be { entryPath, files, scripts, nonce, previewStyles? } with no other fields.');
   }
-  const { entryPath, files, scripts, nonce, previewStyles } = parsed.data;
+  const { entryPath, files, scripts, nonce, previewStyles, componentKey } = parsed.data;
   const totalBytes = Object.values(files).reduce((n, v) => n + v.length, 0);
   if (totalBytes > PREVIEW_MAX_TOTAL_FILE_BYTES) {
     return jsonError(413, 'oversized', `The loaded file text must be at most ${PREVIEW_MAX_TOTAL_FILE_BYTES} bytes in total.`);
   }
 
-  let build: ReturnType<typeof buildStaticPreview>;
+  const effective = (p: string) => files[p];
+  const paths = Object.keys(files);
+  let build: PreviewBuild;
   try {
-    build = buildStaticPreview({
-      entryPath,
-      effective: (p) => files[p],
-      loaded: new Set(Object.keys(files)),
-      scripts,
-      nonce,
-      origin: SERVER_ORIGIN,
-      previewStyles,
-    });
+    if (entryPath) {
+      // A plain static HTML page: the same sanitizer the client already builds with, unchanged.
+      build = buildStaticPreview({ entryPath, effective, loaded: new Set(paths), scripts, nonce, origin: SERVER_ORIGIN, previewStyles });
+    } else {
+      // No static entry page: synthesize one from JSX/TSX/Vue/Svelte components (the same workbench the
+      // client's "Component Workbench" mode already shows), so a React/Vite-style SPA still gets a real
+      // preview document instead of "no page was found". `analysis` is left out on purpose: the server
+      // path never receives the full import-edge graph; `cssFor` falls back to every loaded project CSS
+      // file instead (see workbenchDocument.ts).
+      const list = listComponents({ paths, effective });
+      if (list.length === 0) {
+        return new Response(JSON.stringify({ ok: false, reason: 'No component could be read.' }), { status: 200, headers: JSON_HEADERS });
+      }
+      const workbench = buildWorkbench({ paths, effective, componentKey, nonce, origin: SERVER_ORIGIN, previewStyles });
+      build = workbench;
+    }
   } catch (error) {
     // The sanitizer is pure and should never throw; a throw here is a bug, not a bad request. Logged by class
     // name only (the message could echo file text back).

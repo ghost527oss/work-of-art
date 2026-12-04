@@ -30,6 +30,19 @@ describe('mode detection', () => {
     expect(findEntryPage(['a/b/index.html', 'a/index.html', 'z.html'])).toBe('a/index.html');
     expect(findEntryPage(['z.html', 'b.html'])).toBe('b.html');
     expect(findEntryPage(['a.py'])).toBeUndefined();
+  });
+  it('the wider discovery order (Phase 5 B4 follow-up): client/ and frontend/ index pages, then templates/*.html and src/*.html', () => {
+    expect(findEntryPage(['client/index.html', 'z.html'])).toBe('client/index.html');
+    expect(findEntryPage(['frontend/index.html', 'z.html'])).toBe('frontend/index.html');
+    // index.html still wins over client/ and frontend/ when more than one exists.
+    expect(findEntryPage(['frontend/index.html', 'index.html'])).toBe('index.html');
+    expect(findEntryPage(['client/index.html', 'frontend/index.html'])).toBe('client/index.html');
+    expect(findEntryPage(['templates/page.html', 'z.html'])).toBe('templates/page.html');
+    expect(findEntryPage(['src/app.html', 'z.html'])).toBe('src/app.html');
+    // a nested templates/ or src/ page one level too deep is not the preferred pick (falls through to any *.html).
+    expect(findEntryPage(['templates/pages/page.html', 'a.html'])).toBe('a.html');
+    // the shallowest */index.html still outranks templates/*.html and src/*.html.
+    expect(findEntryPage(['a/index.html', 'templates/page.html'])).toBe('a/index.html');
     expect(modeChoices({ mode: 'source', reason: '', hasComponents: false })).toEqual(['source']);
     expect(modeChoices({ mode: 'static', reason: '', entryPath: 'i.html', hasComponents: true })).toEqual(['static', 'workbench', 'source']);
   });

@@ -14,6 +14,8 @@ import { applyCorrections } from '../../engine/understandingView';
 import type { HarnessActions } from '../../hooks/useHarness';
 import type { PreviewActions } from '../../hooks/usePreview';
 import type { ScanActions } from '../../hooks/useScan';
+import { practiceContent } from '../../engine/practiceScript';
+import { detectPreviewMode } from '../../preview/previewMode';
 import { AREAS, type AreaId } from '../../store/shellView';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { CrewRunLive } from '../CrewRunPanel';
@@ -27,16 +29,26 @@ import { AIAssistantPanel } from '../AIAssistantPanel';
 import type { AssistantActions } from '../../hooks/useAssistant';
 import { offerLine, RESUME_CONSENT_HINT } from '../../store/runResume';
 import type { RepoSnapshot, SessionLogEntry } from '../../types/contracts';
-import { CREW_NOTES } from '../../store/crewRunState';
+import { CREW_NOTES, currentItem } from '../../store/crewRunState';
 import { autoCrewActive, autoCrewStatusLine, autoCrewVisual } from './autoCrewLabel';
 import { Screen5MiniPreview } from './Screen5MiniPreview';
 import { IconButton } from '../screen3/IconButton';
 
-/** Row S3 (Phase 5 B4): "No previewable HTML page was found, so visual fixes were skipped." never fits the
-    Security window (it has no page of its own to measure; the note is about the project's whole page set, not
-    a Security-specific limitation), so it is dropped from Security's Run Summary only. Every other measure
-    note (ok, scripts off, timeout, a real failure) still shows there, unchanged. */
+/** Row S3 (Phase 5 B4, and its follow-up piece 3): "No previewable HTML page was found, so visual fixes were
+    skipped." is dropped from the Run Summary whenever it would be misleading:
+      - always for the Security window (Security has no page of its own to measure; the note is about the
+        project's whole page set, not a Security-specific limitation);
+      - for every area, once the project is a genuinely pure backend or library (no page, no components at
+        all): the crew already skips visual fixes silently there, so the summary should not call that out as
+        if a page was expected and missing.
+    Every other measure note (ok, scripts off, timeout, a real failure) still shows, unchanged. */
 const NO_PAGE_SKIPPED_NOTE = CREW_NOTES.measureNoPage;
+
+/** Pure: should the "no page found" measure note be hidden for this area and project shape? Exported so the
+    rule itself (not just the rendered drawer) can be tested directly. */
+export function hidesNoPageNote(area: AreaId, isPureBackendProject: boolean, measureNote: string): boolean {
+  return (area === 'security' || isPureBackendProject) && measureNote === NO_PAGE_SKIPPED_NOTE;
+}
 
 export type DashboardView = 'chat' | 'journal' | 'summary' | 'findings' | 'links' | 'narration' | null;
 
@@ -110,13 +122,23 @@ export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapsho
   const run = crew?.run.crewRun ?? null;
   const statusLine = autoCrewStatusLine(run);
   const resume = crew?.resume;
+  const activeItem = run ? currentItem(run) : undefined;
+  const currentFile = activeItem ? { path: activeItem.path, line: activeItem.line } : null;
+  // Piece 3: a pure backend/library project has no page and no components at all, so the crew's
+  // "no previewable page" note would be misleading there (it reads as a defect, not the expected shape).
+  const isPureBackend = useMemo(() => {
+    if (!state.snapshot) return false;
+    const effective = (p: string) => practiceContent(state.snapshot!, state.work.applied, p);
+    const d = detectPreviewMode(state.snapshot, effective);
+    return !d.entryPath && !d.hasComponents;
+  }, [state.snapshot, state.work.applied]);
 
   const toggle = (id: Exclude<DashboardView, null>) => setView((v) => (v === id ? null : id));
 
   return (
     <div className="s5-dash">
       <div className="s5-dash-preview">
-        {preview ? <Screen5MiniPreview preview={preview} /> : <div className="s5-mini-preview" aria-label="Mini preview of the loaded app" />}
+        {preview ? <Screen5MiniPreview preview={preview} currentFile={currentFile} /> : <div className="s5-mini-preview" aria-label="Mini preview of the loaded app" />}
       </div>
 
       <div className="s5-dash-divider" aria-hidden="true" />
@@ -160,7 +182,7 @@ export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapsho
         {view === 'chat' && (!assistant || !snapshot) && <p>The AI Chat is not connected.</p>}
         {view === 'journal' && <LogPanel entries={log} />}
         {view === 'summary' && (run?.summary ? (
-          <CrewRunSummary crew={area === 'security' && run.measure.note === NO_PAGE_SKIPPED_NOTE ? { ...run, measure: { ...run.measure, note: '' } } : run} />
+          <CrewRunSummary crew={hidesNoPageNote(area, isPureBackend, run.measure.note) ? { ...run, measure: { ...run.measure, note: '' } } : run} />
         ) : <p>No run summary yet. Start the crew to build one.</p>)}
         {view === 'findings' && (
           <>

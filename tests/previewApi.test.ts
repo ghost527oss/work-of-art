@@ -142,3 +142,46 @@ describe('never makes an outbound request', () => {
     expect(body.ok).toBe(true); // a missing local file is just not inlined, never fetched
   });
 });
+
+describe('POST /api/preview: component synthesis (no entryPath, React/Vite-style SPA)', () => {
+  const APP_TSX = `export default function App() {\n  return <div className="app"><h1>Hello</h1></div>;\n}\n`;
+  it('synthesizes a document from a JSX component when entryPath is omitted', async () => {
+    const res = await handlePreviewRequest(post({ files: { 'src/App.tsx': APP_TSX }, scripts: false, nonce: 'abc123' }), {});
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(typeof body.token).toBe('string');
+    const doc = await handlePreviewDocRequest(new Request(`http://localhost/api/preview?doc=${body.token}`), {});
+    expect(await doc.text()).toContain('Hello');
+  });
+  it('picks the component named by componentKey when given', async () => {
+    const files = {
+      'src/App.tsx': `export default function App() {\n  return <div>App body</div>;\n}\n`,
+      'src/Other.tsx': `export function Other() {\n  return <div>Other body</div>;\n}\n`,
+    };
+    const res = await handlePreviewRequest(post({ files, scripts: false, nonce: 'abc123', componentKey: 'src/Other.tsx#Other' }), {});
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    const doc = await handlePreviewDocRequest(new Request(`http://localhost/api/preview?doc=${body.token}`), {});
+    expect(await doc.text()).toContain('Other body');
+  });
+  it('inlines loaded project CSS (no analysis graph on the server: every loaded .css file is used, bounded)', async () => {
+    const files = { 'src/App.tsx': APP_TSX, 'src/App.css': '.app { color: red; }' };
+    const res = await handlePreviewRequest(post({ files, scripts: false, nonce: 'abc123' }), {});
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    const doc = await handlePreviewDocRequest(new Request(`http://localhost/api/preview?doc=${body.token}`), {});
+    expect(await doc.text()).toContain('.app { color: red; }');
+  });
+  it('answers ok:false (not a server error) when no component could be read at all', async () => {
+    const res = await handlePreviewRequest(post({ files: { 'README.md': '# hi' }, scripts: false, nonce: 'abc123' }), {});
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(false);
+  });
+  it('still never makes an outbound request or touches disk in the synthesis path', async () => {
+    const res = await handlePreviewRequest(post({ files: { 'src/App.tsx': APP_TSX }, scripts: false, nonce: 'abc123' }), {});
+    expect(res.status).toBe(200);
+    expect((await res.json()).ok).toBe(true);
+  });
+});

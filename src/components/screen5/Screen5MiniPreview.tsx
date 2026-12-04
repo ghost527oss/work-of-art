@@ -37,6 +37,10 @@ function randomHex(): string {
 
 export interface Screen5MiniPreviewProps {
   preview: PreviewActions;
+  /** The crew's current item (path and line only — never a snippet or AI text), so a pure backend/no-UI
+      project shows a plain "working on this file" line instead of a facts card about a page that never
+      existed. Phase 5 B4 follow-up (piece 3: pure backend repos). */
+  currentFile?: { path: string; line: number } | null;
 }
 
 /** Pure: the still facts line shown when there is no page to render (unchanged behaviour, lifted from the old mini preview). */
@@ -46,7 +50,7 @@ function cardFactsLine(card: ReturnType<typeof previewCardFor>): string {
   return `${card.title} — ${card.files} ${card.files === 1 ? 'file' : 'files'}. ${card.why}`.trim();
 }
 
-export function Screen5MiniPreview({ preview }: Screen5MiniPreviewProps) {
+export function Screen5MiniPreview({ preview, currentFile }: Screen5MiniPreviewProps) {
   const snapshot = useStudioStore((s) => s.snapshot);
   const applied = useStudioStore((s) => s.work.applied);
   const pv = useStudioStore((s) => s.preview);
@@ -58,6 +62,11 @@ export function Screen5MiniPreview({ preview }: Screen5MiniPreviewProps) {
   const detection = useMemo(() => (snapshot ? detectPreviewMode(snapshot, effective) : null), [snapshot, effective]);
   const loaded = useMemo(() => new Set((snapshot?.files ?? []).filter((f) => typeof f.content === 'string').map((f) => f.path)), [snapshot]);
   const entryPath = detection?.mode === 'static' ? detection.entryPath : undefined;
+  // No static page, but components were found (React/Vue/Svelte, even without a recognized package.json
+  // framework dependency): ask the server to synthesize a document instead of showing "no page found".
+  const synthesize = !entryPath && detection !== null && detection.hasComponents;
+  // Genuinely nothing to preview: no page, no components. A pure backend or library project (piece 3).
+  const pureBackend = !entryPath && !synthesize;
   const nonce = useMemo(() => randomHex(), [snapshot?.id]);
   const origin = typeof window !== 'undefined' && /^https?:\/\//.test(window.location.origin) ? window.location.origin : 'http://localhost';
   const contentKey = useMemo(() => previewContentKey(snapshot?.id, applied.map((a) => a.id), entryPath), [snapshot?.id, applied, entryPath]);
@@ -76,12 +85,14 @@ export function Screen5MiniPreview({ preview }: Screen5MiniPreviewProps) {
     for (const p of loaded) { const c = effective(p); if (c !== undefined) out[p] = c; }
     return out;
   }, [loaded, effective]);
-  const serverPreview = useServerPreview({ build: build && build.ok ? build : null, entryPath, scripts: false, nonce, previewStyles: [], files: fileMap });
+  const serverPreview = useServerPreview({ build: build && build.ok ? build : null, entryPath, synthesize, scripts: false, nonce, previewStyles: [], files: fileMap });
 
   // Re-render once whenever the Preview pop-up's SandboxPanel goes away, so the ownership check below is read fresh.
   useEffect(() => onSandboxGone(() => bump((n) => n + 1)), []);
 
-  // May this component publish the crew's measuring hooks right now? Only while no SandboxPanel already does.
+  // May this component publish the crew's measuring hooks right now? Only while no SandboxPanel already does,
+  // and only for a static page (the synthesized-from-components document is shown, but is approximate and
+  // never annotated for measurement — the same rule the client's own Component Workbench already follows).
   const canOwn = previewHandle.canMeasureNow === null;
   const canMeasure = canOwn && !!entryPath && pv.layout.status !== 'running' && !!build && build.ok;
 
@@ -119,7 +130,40 @@ export function Screen5MiniPreview({ preview }: Screen5MiniPreviewProps) {
   }, [canOwn, entryPath, build && build.ok ? build.html : null, contentKey]);
 
   const card = previewCardFor(studioStore.getState());
-  const frameKey = `${entryPath ?? ''}-${contentKey}-${nonce}`;
+  const frameKey = `${entryPath ?? ''}-${synthesize ? 's' : ''}-${contentKey}-${nonce}`;
+
+  // Piece 3: a pure backend or library project (no page, no components at all) never says "no page was
+  // found" — it shows the crew's active file instead, a plain path-and-line line, never a snippet or AI text.
+  if (pureBackend) {
+    return (
+      <div className="s5-mini-preview" aria-label="Mini preview of the loaded app">
+        {currentFile ? (
+          <p className="s5-mini-preview-facts note">
+            <strong>Working on:</strong> {currentFile.path}{currentFile.line > 0 ? `, line ${currentFile.line}` : ''}
+          </p>
+        ) : (
+          <p className="s5-mini-preview-facts note">{snapshot ? 'No page or component UI was found. This looks like a backend or a library.' : 'No project is loaded yet.'}</p>
+        )}
+      </div>
+    );
+  }
+
+  // Server synthesis path (no client-side `build`): once the server call settles with no usable URL, there is
+  // nothing to show but the facts card (the same message a build failure already used).
+  if (synthesize) {
+    if (!serverPreview.url) {
+      return (
+        <div className="s5-mini-preview" aria-label="Mini preview of the loaded app">
+          <p className="s5-mini-preview-facts note">{serverPreview.settled ? 'The preview could not be built from the project\'s components.' : cardFactsLine(card)}</p>
+        </div>
+      );
+    }
+    return (
+      <div className="s5-mini-preview" aria-label="Mini preview of the loaded app">
+        <iframe key={frameKey} className="s5-mini-preview-frame" sandbox="" src={serverPreview.url} title="" tabIndex={-1} aria-hidden="true" />
+      </div>
+    );
+  }
 
   if (!entryPath || !build || !build.ok) {
     return (

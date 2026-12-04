@@ -78,6 +78,36 @@ describe('createServerPreviewController', () => {
   });
 });
 
+describe('createServerPreviewController: synthesize mode (Phase 5 B4 follow-up, no static entry page)', () => {
+  it('requests even with no build/entryPath when synthesize is true', async () => {
+    let seenBody: unknown;
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => { seenBody = JSON.parse(init.body as string); return new Response(JSON.stringify({ ok: true, token: 'd'.repeat(32) }), { status: 200 }); });
+    const c = createServerPreviewController({ fetchImpl });
+    const input: ServerPreviewInput = { build: null, entryPath: undefined, synthesize: true, scripts: false, nonce: 'abc123', previewStyles: [], files: { 'App.tsx': 'x' } };
+    const { onChange, seen } = recorder();
+    await c.request(input, onChange);
+    expect(seen).toEqual([{ url: `/api/preview?doc=${'d'.repeat(32)}`, settled: true }]);
+    expect(seenBody).toEqual({ files: { 'App.tsx': 'x' }, scripts: false, nonce: 'abc123', previewStyles: [] });
+    expect((seenBody as Record<string, unknown>).entryPath).toBeUndefined();
+  });
+  it('sends componentKey when given', async () => {
+    let seenBody: unknown;
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => { seenBody = JSON.parse(init.body as string); return new Response(JSON.stringify({ ok: true, token: 'e'.repeat(32) }), { status: 200 }); });
+    const c = createServerPreviewController({ fetchImpl });
+    const input: ServerPreviewInput = { build: null, entryPath: undefined, synthesize: true, componentKey: 'App.tsx#App', scripts: false, nonce: 'abc123', previewStyles: [], files: {} };
+    await c.request(input, () => undefined);
+    expect((seenBody as Record<string, unknown>).componentKey).toBe('App.tsx#App');
+  });
+  it('does nothing without build/entryPath and without synthesize', async () => {
+    const fetchImpl = vi.fn(async () => new Response('{}'));
+    const c = createServerPreviewController({ fetchImpl });
+    const { onChange, seen } = recorder();
+    await c.request({ build: null, entryPath: undefined, scripts: false, nonce: 'x', previewStyles: [], files: {} }, onChange);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(seen).toEqual([{ url: null, settled: false }]);
+  });
+});
+
 describe('serverPreviewKey', () => {
   it('changes with the build HTML, the entry path, scripts, the nonce, or the number of preview styles', () => {
     const k0 = serverPreviewKey(baseInput);

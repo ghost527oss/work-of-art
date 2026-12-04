@@ -246,12 +246,15 @@ export const PREVIEW_MAX_FILES = 400;
  * Strict: unknown fields are rejected.
  */
 export const PreviewRequestSchema = z.strictObject({
-  entryPath: z.string().min(1).max(250),
-  /** `path -> practice-copy text`, for every loaded text file (the `loaded` set `buildStaticPreview` reads). */
+  /** Absent when the client has no static HTML entry page: the server then tries to synthesize one from JSX/TSX/Vue/Svelte components (Phase 5 B4 follow-up). */
+  entryPath: z.string().min(1).max(250).optional(),
+  /** `path -> practice-copy text`, for every loaded text file (the `loaded` set `buildStaticPreview` reads, and the component/CSS files the synthesis path scans). */
   files: z.record(z.string().min(1).max(250), z.string()).refine((f) => Object.keys(f).length <= PREVIEW_MAX_FILES, 'Too many files.'),
   scripts: z.boolean(),
   nonce: z.string().min(1).max(64).regex(/^[0-9a-f]+$/, 'nonce must be lowercase hex'),
   previewStyles: z.array(z.object({ elementKey: z.string().min(1).max(250), property: z.string().min(1).max(60), value: z.string().min(1).max(500) })).max(500).optional(),
+  /** The component key (`path#Name`) to render when synthesizing from components; default picks `App`, else the first exported, else the first found. */
+  componentKey: z.string().min(1).max(500).optional(),
 });
 export type PreviewRequest = z.infer<typeof PreviewRequestSchema>;
 
