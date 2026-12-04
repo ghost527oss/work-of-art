@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Volcanic Portal Altar — Emphasized Staircase 3D Model</title>
+<style>
+  :root {
+    --bg: #1e1e20;
+    --panel: rgba(20, 20, 23, 0.86);
+    --border: rgba(255, 115, 35, 0.24);
+    --text: #eceae6;
+    --muted: #a09a93;
+    --accent: #ff6a1a;
+    --accent-bright: #ffb347;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #3a3a3d 0%, #262629 65%, #19191c 100%);
+    color: var(--text);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #viewport {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #viewport:active { cursor: grabbing; }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+  }
+
+  .hud-header {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .hud-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  }
+  .hud-sub {
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  .panel {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 20;
+    width: 268px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .panel.collapsed {
+    transform: translateX(calc(100% + 20px));
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .panel-toggle {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 25;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    backdrop-filter: blur(10px);
+  }
+  .panel-toggle:hover { border-color: var(--accent); color: var(--accent-bright); }
+
+  .section {
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .section:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+  .section-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .btn-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  button.ctrl-btn {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 7px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  button.ctrl-btn:hover {
+    background: rgba(255, 106, 26, 0.16);
+    border-color: rgba(255, 106, 26, 0.55);
+  }
+  button.ctrl-btn.active {
+    background: rgba(255, 106, 26, 0.28);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .slider-row {
+    margin-bottom: 9px;
+  }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+  .slider-head span:last-child {
+    color: var(--accent-bright);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    appearance: none;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #fff3e6;
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-top: 8px;
+  }
+  .switch {
+    position: relative;
+    width: 34px;
+    height: 18px;
+    display: inline-block;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 18px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.2s;
+  }
+  .switch input:checked + .switch-track { background: var(--accent); }
+  .switch input:checked + .switch-track::after { transform: translateX(16px); }
+
+  .export-btn {
+    background: linear-gradient(180deg, rgba(255, 106, 26, 0.28), rgba(210, 62, 10, 0.28)) !important;
+    border-color: rgba(255, 132, 56, 0.5) !important;
+  }
+  .export-btn:hover {
+    background: linear-gradient(180deg, rgba(255, 118, 36, 0.45), rgba(220, 72, 14, 0.45)) !important;
+  }
+
+  .status-toast {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(18, 18, 21, 0.92);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 30;
+  }
+  .status-toast.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    .panel { width: calc(100vw - 32px); max-height: 55vh; top: auto; bottom: 16px; right: 16px; }
+    .panel.collapsed { transform: translateY(calc(100% + 24px)); }
+  }
+</style>
+</head>
+<body>
+
+<div id="viewport"></div>
+
+<div class="hud-header">
+  <div class="hud-title">Volcanic Portal Altar</div>
+  <div class="hud-sub">Emphasized Basalt Staircase &amp; Archway Vortex</div>
+</div>
+
+<button class="panel-toggle" id="panelToggle" title="Toggle Controls" aria-label="Toggle Controls">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <line x1="4" y1="7" x2="20" y2="7"></line>
+    <line x1="4" y1="12" x2="20" y2="12"></line>
+    <line x1="4" y1="17" x2="20" y2="17"></line>
+    <circle cx="9" cy="7" r="2" fill="currentColor"></circle>
+    <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+    <circle cx="11" cy="17" r="2" fill="currentColor"></circle>
+  </svg>
+</button>
+
+<aside class="panel" id="controlPanel">
+  <div class="section" style="padding-right: 32px;">
+    <div class="section-label">Camera Views</div>
+    <div class="btn-grid">
+      <button class="ctrl-btn active" data-cam="stairs">Stairs 3/4</button>
+      <button class="ctrl-btn" data-cam="front">Front</button>
+      <button class="ctrl-btn" data-cam="top">Top</button>
+      <button class="ctrl-btn" data-cam="left">Left</button>
+      <button class="ctrl-btn" data-cam="right">Right</button>
+      <button class="ctrl-btn" data-cam="back">Rear</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Portal Palette</div>
+    <div class="btn-grid-2">
+      <button class="ctrl-btn active" data-palette="molten">Molten Rift</button>
+      <button class="ctrl-btn" data-palette="arcane">Arcane Violet</button>
+      <button class="ctrl-btn" data-palette="abyss">Abyssal Cyan</button>
+      <button class="ctrl-btn" data-palette="cursed">Cursed Ember</button>
+    </div>
+    <div class="toggle-row">
+      <span>Show Portal Vortex</span>
+      <label class="switch">
+        <input type="checkbox" id="togglePortal" checked />
+        <span class="switch-track"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Shader &amp; Glow</div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Portal Speed</span><span id="valSpeed">1.0x</span></div>
+      <input type="range" id="portalSpeed" min="0.1" max="3.0" step="0.1" value="1.0" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Portal Intensity</span><span id="valIntensity">1.25</span></div>
+      <input type="range" id="portalIntensity" min="0.4" max="2.2" step="0.05" value="1.25" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Stair &amp; Lava Glow</span><span id="valLava">1.20</span></div>
+      <input type="range" id="lavaGlow" min="0.5" max="2.0" step="0.05" value="1.20" />
+    </div>
+    <div class="toggle-row">
+      <span>Unreal Bloom</span>
+      <label class="switch">
+        <input type="checkbox" id="toggleBloom" checked />
+        <span class="switch-track"></span>
+      </label>
+    </div>
+    <div class="toggle-row">
+      <span>Auto Turntable</span>
+      <label class="switch">
+        <input type="checkbox" id="toggleRotate" />
+        <span class="switch-track"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Export 3D Asset</div>
+    <div class="btn-grid-2">
+      <button class="ctrl-btn export-btn" id="exportGlb">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        .GLB
+      </button>
+      <button class="ctrl-btn export-btn" id="exportObj">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        .OBJ
+      </button>
+    </div>
+  </div>
+</aside>
+
+<div class="status-toast" id="statusToast"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { OBJExporter } from 'three/addons/exporters/OBJExporter.js';
+
+// ---------------------------------------------------------------------------
+// Deterministic PRNG & Value Noise (for reproducible sculpted basalt geometry)
+// ---------------------------------------------------------------------------
+function mulberry32(seed) {
+  return function() {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(4217);
+
+function hash3(x, y, z) {
+  let n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+function smoothNoise3(x, y, z) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const uz = fz * fz * (3 - 2 * fz);
+  const n000 = hash3(ix, iy, iz),     n100 = hash3(ix + 1, iy, iz);
+  const n010 = hash3(ix, iy + 1, iz), n110 = hash3(ix + 1, iy + 1, iz);
+  const n001 = hash3(ix, iy, iz + 1), n101 = hash3(ix + 1, iy, iz + 1);
+  const n011 = hash3(ix, iy + 1, iz + 1), n111 = hash3(ix + 1, iy + 1, iz + 1);
+  const nx00 = n000 + (n100 - n000) * ux;
+  const nx10 = n010 + (n110 - n010) * ux;
+  const nx01 = n001 + (n101 - n001) * ux;
+  const nx11 = n011 + (n111 - n011) * ux;
+  const nxy0 = nx00 + (nx10 - nx00) * uy;
+  const nxy1 = nx01 + (nx11 - nx01) * uy;
+  return nxy0 + (nxy1 - nxy0) * uz;
+}
+function fbm3(x, y, z) {
+  return smoothNoise3(x, y, z) * 0.58 +
+         smoothNoise3(x * 2.13, y * 2.13, z * 2.13) * 0.28 +
+         smoothNoise3(x * 4.31, y * 4.31, z * 4.31) * 0.14;
+}
+
+// ---------------------------------------------------------------------------
+// Procedural Tactile PBR Textures (Basalt Stone, Molten Risers, Magma Floor)
+// ---------------------------------------------------------------------------
+function createBasaltTextures() {
+  const size = 512;
+  const diffCanvas = document.createElement('canvas');
+  const bumpCanvas = document.createElement('canvas');
+  const roughCanvas = document.createElement('canvas');
+  diffCanvas.width = bumpCanvas.width = roughCanvas.width = size;
+  diffCanvas.height = bumpCanvas.height = roughCanvas.height = size;
+
+  const dCtx = diffCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  const rCtx = roughCanvas.getContext('2d');
+
+  const dImg = dCtx.createImageData(size, size);
+  const bImg = bCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = (y * size + x) * 4;
+      const u = x / size * 9.0;
+      const v = y / size * 9.0;
+      const n1 = fbm3(u, v, 1.3);
+      const n2 = fbm3(u * 3.2, v * 3.2, 4.7);
+      const pit = Math.pow(Math.max(0, smoothNoise3(u * 6.5, v * 6.5, 9.1) - 0.56) * 2.3, 1.6);
+      const grain = hash3(x * 0.7, y * 0.7, 2.0) * 0.12;
+
+      const shade = Math.max(0.06, Math.min(0.32, 0.11 + n1 * 0.12 + n2 * 0.06 - pit * 0.11 + grain * 0.22));
+      const c = Math.floor(shade * 255);
+      dImg.data[idx]     = Math.min(255, c + 6);
+      dImg.data[idx + 1] = Math.min(255, c + 3);
+      dImg.data[idx + 2] = Math.min(255, c + 2);
+      dImg.data[idx + 3] = 255;
+
+      const bumpVal = Math.floor(Math.max(0, Math.min(1, 0.52 + (n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.35 - pit * 0.55 + grain * 0.2)) * 255);
+      bImg.data[idx] = bImg.data[idx + 1] = bImg.data[idx + 2] = bumpVal;
+      bImg.data[idx + 3] = 255;
+
+      const roughVal = Math.floor(Math.max(0.45, Math.min(0.96, 0.74 - (n2 - 0.5) * 0.28 + pit * 0.24)) * 255);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = roughVal;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+
+  dCtx.putImageData(dImg, 0, 0);
+  bCtx.putImageData(bImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+
+  // Subtle carved chisel scratches
+  bCtx.strokeStyle = 'rgba(20, 20, 20, 0.38)';
+  dCtx.strokeStyle = 'rgba(10, 10, 10, 0.32)';
+  for (let i = 0; i < 60; i++) {
+    const sx = rand() * size;
+    const sy = rand() * size;
+    const len = 14 + rand() * 48;
+    const ang = (rand() - 0.5) * 1.4;
+    bCtx.lineWidth = 0.8 + rand() * 1.4;
+    bCtx.beginPath();
+    bCtx.moveTo(sx, sy);
+    bCtx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+    bCtx.stroke();
+    dCtx.lineWidth = bCtx.lineWidth;
+    dCtx.beginPath();
+    dCtx.moveTo(sx, sy);
+    dCtx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+    dCtx.stroke();
+  }
+
+  const wrap = (tex) => {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.anisotropy = 4;
+    return tex;
+  };
+
+  const map = wrap(new THREE.CanvasTexture(diffCanvas));
+  map.colorSpace = THREE.SRGBColorSpace;
+  return {
+    map,
+    bumpMap: wrap(new THREE.CanvasTexture(bumpCanvas)),
+    roughnessMap: wrap(new THREE.CanvasTexture(roughCanvas))
+  };
+}
+
+function createRiserLavaTexture() {
+  const w = 512, h = 128;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+
+  // Vertical incandescent profile: bright white-yellow at top crease, fiery orange mid, deep ember bottom
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0.00, '#fff7cc');
+  grad.addColorStop(0.18, '#ffbe2e');
+  grad.addColorStop(0.48, '#ff5208');
+  grad.addColorStop(0.82, '#c81c00');
+  grad.addColorStop(1.00, '#4a0700');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Hot horizontal streaks & dark slag specks
+  for (let i = 0; i < 95; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const rw = 16 + rand() * 75;
+    const rh = 2 + rand() * 8;
+    const hot = rand() > 0.35;
+    ctx.fillStyle = hot
+      ? `rgba(255, ${180 + Math.floor(rand() * 75)}, ${60 + Math.floor(rand() * 140)}, ${0.18 + rand() * 0.35})`
+      : `rgba(38, 6, 0, ${0.22 + rand() * 0.35})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rw, rh, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+function createMagmaBedTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = (y * size + x) * 4;
+      const n = fbm3(x / size * 7.5, y / size * 7.5, 2.4);
+      const ridge = 1.0 - Math.abs(fbm3(x / size * 10.0, y / size * 10.0, 8.2) * 2.0 - 1.0);
+      const heat = Math.max(0, Math.min(1, n * 0.65 + Math.pow(ridge, 2.2) * 0.65));
+
+      let r, g, b;
+      if (heat < 0.35) {
+        const t = heat / 0.35;
+        r = 90 + t * 145; g = 10 + t * 28; b = 0;
+      } else if (heat < 0.72) {
+        const t = (heat - 0.35) / 0.37;
+        r = 235 + t * 20; g = 38 + t * 142; b = t * 18;
+      } else {
+        const t = (heat - 0.72) / 0.28;
+        r = 255; g = 180 + t * 72; b = 18 + t * 185;
+      }
+      img.data[idx] = Math.min(255, r);
+      img.data[idx + 1] = Math.min(255, g);
+      img.data[idx + 2] = Math.min(255, b);
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+// ---------------------------------------------------------------------------
+// Scene, Camera, Renderer, Composer
+// ---------------------------------------------------------------------------
+const container = document.getElementById('viewport');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2e2e31);
+scene.fog = new THREE.FogExp2(0x2e2e31, 0.032);
+
+const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(3.9, 3.3, 5.5);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0.0, 1.35, 0.65);
+controls.minDistance = 2.8;
+controls.maxDistance = 16.0;
+controls.maxPolarAngle = Math.PI * 0.56;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.58,
+  0.42,
+  0.72
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+// ---------------------------------------------------------------------------
+// Studio & Volcanic Lighting
+// ---------------------------------------------------------------------------
+const hemiLight = new THREE.HemisphereLight(0x8892a8, 0x3a1408, 0.65);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xfff4ea, 1.45);
+keyLight.position.set(5.5, 9.5, 6.5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 24;
+keyLight.shadow.camera.left = -5;
+keyLight.shadow.camera.right = 5;
+keyLight.shadow.camera.top = 5;
+keyLight.shadow.camera.bottom = -5;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x7c8ea6, 0.72);
+rimLight.position.set(-6.5, 5.0, -5.5);
+scene.add(rimLight);
+
+// Fiery bounce lights highlighting staircase risers & archway
+const stairWarmLight = new THREE.PointLight(0xff4a0a, 5.2, 6.5, 1.5);
+stairWarmLight.position.set(0, 1.05, 2.25);
+scene.add(stairWarmLight);
+
+const platformLavaLight = new THREE.PointLight(0xff6a14, 5.5, 6.2, 1.6);
+platformLavaLight.position.set(0, 2.05, -0.45);
+scene.add(platformLavaLight);
+
+const portalLight = new THREE.PointLight(0xff7722, 4.5, 7.5, 1.5);
+portalLight.position.set(0, 2.65, -0.35);
+scene.add(portalLight);
+
+// ---------------------------------------------------------------------------
+// Shared Materials
+// ---------------------------------------------------------------------------
+const basaltTex = createBasaltTextures();
+const riserLavaTex = createRiserLavaTexture();
+const magmaBedTex = createMagmaBedTexture();
+
+const lavaUniforms = {
+  uTime: { value: 0 },
+  uLavaBoost: { value: 1.2 }
+};
+
+const stairBasaltMat = new THREE.MeshStandardMaterial({
+  color: 0x212021,
+  map: basaltTex.map,
+  bumpMap: basaltTex.bumpMap,
+  bumpScale: 0.052,
+  roughnessMap: basaltTex.roughnessMap,
+  roughness: 0.80,
+  metalness: 0.18
+});
+
+// Basalt material with vertex-color emissive support for glowing rock crevices & inner arch walls
+const glowingRockMat = new THREE.MeshStandardMaterial({
+  color: 0x242324,
+  map: basaltTex.map,
+  bumpMap: basaltTex.bumpMap,
+  bumpScale: 0.045,
+  roughnessMap: basaltTex.roughnessMap,
+  roughness: 0.84,
+  metalness: 0.14,
+  vertexColors: true,
+  emissive: new THREE.Color(0xff4a06),
+  emissiveIntensity: 0.0
+});
+glowingRockMat.onBeforeCompile = (shader) => {
+  shader.uniforms.uLavaBoost = lavaUniforms.uLavaBoost;
+  shader.uniforms.uTime = lavaUniforms.uTime;
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+       uniform float uLavaBoost;
+       uniform float uTime;`
+    )
+    .replace(
+      '#include <color_fragment>',
+      `vec3 lavaMask = vColor.rgb;`
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+       float pulse = 0.92 + 0.08 * sin(uTime * 2.4 + vColor.r * 6.0);
+       totalEmissiveRadiance += lavaMask * 2.55 * uLavaBoost * pulse;`
+    );
+};
+
+const riserLavaMat = new THREE.MeshStandardMaterial({
+  color: 0x1a0300,
+  map: riserLavaTex,
+  emissive: new THREE.Color(0xff5a0c),
+  emissiveMap: riserLavaTex,
+  emissiveIntensity: 2.35,
+  roughness: 0.35,
+  metalness: 0.0
+});
+
+const crackWhiteHotMat = new THREE.MeshStandardMaterial({
+  color: 0xfff5cc,
+  emissive: new THREE.Color(0xffcf55),
+  emissiveIntensity: 3.1,
+  roughness: 0.2,
+  side: THREE.DoubleSide,
+  polygonOffset: true,
+  polygonOffsetFactor: -3,
+  polygonOffsetUnits: -3
+});
+
+const magmaBedMat = new THREE.MeshStandardMaterial({
+  color: 0x200400,
+  map: magmaBedTex,
+  emissive: new THREE.Color(0xff5208),
+  emissiveMap: magmaBedTex,
+  emissiveIntensity: 2.25,
+  roughness: 0.4
+});
+
+// ---------------------------------------------------------------------------
+// Altar Root Group (exported directly to .GLB / .OBJ)
+// ---------------------------------------------------------------------------
+const altarGroup = new THREE.Group();
+altarGroup.name = 'VolcanicPortalAltar';
+scene.add(altarGroup);
+
+// Helper: Sculpt a sharp, angular, flat-faceted volcanic basalt boulder
+function createBasaltBoulder(rx, ry, rz, detail = 2, seedOffset = 0, heatFn = null) {
+  let geo = new THREE.IcosahedronGeometry(1, detail);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n1 = fbm3(v.x * 1.45 + seedOffset, v.y * 1.45 + seedOffset * 0.7, v.z * 1.45);
+    const n2 = smoothNoise3(v.x * 3.1 - seedOffset, v.y * 3.1, v.z * 3.1 + seedOffset);
+    const disp = 0.78 + n1 * 0.36 + (n2 - 0.5) * 0.14;
+    v.x *= rx * disp;
+    v.y *= ry * disp;
+    v.z *= rz * disp;
+    if (v.y < -ry * 0.48) {
+      v.y = -ry * 0.48 + (v.y + ry * 0.48) * 0.35;
+    }
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+
+  geo = geo.toNonIndexed();
+  geo.computeVertexNormals();
+
+  const count = geo.attributes.position.count;
+  const colors = new Float32Array(count * 3);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    p.fromBufferAttribute(geo.attributes.position, i);
+    let heat = 0;
+    if (heatFn) {
+      heat = Math.max(0, Math.min(1.4, heatFn(p)));
+    }
+    const r = Math.min(1.0, heat * 1.35);
+    const g = Math.max(0, Math.min(1.0, (heat - 0.28) * 1.05));
+    const b = Math.max(0, Math.min(1.0, (heat - 0.78) * 0.85));
+    colors[i * 3]     = r;
+    colors[i * 3 + 1] = g;
+    colors[i * 3 + 2] = b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  const mesh = new THREE.Mesh(geo, glowingRockMat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Helper: Sculpt a chamfered/chipped rectangular basalt slab (for steps & monoliths)
+function createChiseledBlock(w, h, d, segX = 6, segY = 3, segZ = 4, chipAmt = 0.028, seedOffset = 0, heatFn = null) {
+  const geo = new THREE.BoxGeometry(w, h, d, segX, segY, segZ);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  const hw = w * 0.5, hh = h * 0.5, hd = d * 0.5;
+
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const edgeX = Math.abs(v.x) / hw;
+    const edgeY = Math.abs(v.y) / hh;
+    const edgeZ = Math.abs(v.z) / hd;
+    if (edgeY > 0.92 && (edgeX > 0.92 || edgeZ > 0.92)) {
+      v.y -= h * 0.08;
+      v.x *= 0.985;
+      v.z *= 0.985;
+    }
+    const n = fbm3(v.x * 2.6 + seedOffset, v.y * 2.6, v.z * 2.6 - seedOffset) - 0.5;
+    v.x += n * chipAmt;
+    v.y += n * chipAmt * 0.65;
+    v.z += n * chipAmt;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+
+  geo.computeVertexNormals();
+
+  if (heatFn) {
+    const count = pos.count;
+    const colors = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const heat = Math.max(0, Math.min(1.4, heatFn(v)));
+      colors[i * 3]     = Math.min(1.0, heat * 1.35);
+      colors[i * 3 + 1] = Math.max(0, Math.min(1.0, (heat - 0.26) * 1.05));
+      colors[i * 3 + 2] = Math.max(0, Math.min(1.0, (heat - 0.78) * 0.9));
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mesh = new THREE.Mesh(geo, glowingRockMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  const mesh = new THREE.Mesh(geo, stairBasaltMat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Helper: 3D jagged white-hot branching lava crack strip on rock/step surfaces
+function addGlowingCrack(parent, points, width = 0.022, yLift = 0.008) {
+  if (points.length < 2) return;
+  const positions = [];
+  const indices = [];
+  let vertIdx = 0;
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = dir.length();
+    if (len < 0.0001) continue;
+    const up = Math.abs(dir.y / len) > 0.85 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+    const side = new THREE.Vector3().crossVectors(dir, up).normalize();
+    const w0 = width * (1.0 - (i / points.length) * 0.45);
+    const w1 = width * (1.0 - ((i + 1) / points.length) * 0.45);
+
+    const p0 = a.clone().addScaledVector(side, -w0); p0.y += yLift;
+    const p1 = a.clone().addScaledVector(side,  w0); p1.y += yLift;
+    const p2 = b.clone().addScaledVector(side, -w1); p2.y += yLift;
+    const p3 = b.clone().addScaledVector(side,  w1); p3.y += yLift;
+
+    positions.push(
+      p0.x, p0.y, p0.z,
+      p1.x, p1.y, p1.z,
+      p2.x, p2.y, p2.z,
+      p3.x, p3.y, p3.z
+    );
+    indices.push(vertIdx, vertIdx + 1, vertIdx + 2, vertIdx + 1, vertIdx + 3, vertIdx + 2);
+    vertIdx += 4;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, crackWhiteHotMat);
+  parent.add(mesh);
+}
+
+// ===========================================================================
+// 1. EMPHASIZED 4-TIER CARVED BASALT STAIRCASE (Hero Foreground Feature)
+// ===========================================================================
+const stairsGroup = new THREE.Group();
+stairsGroup.name = 'EmphasizedBasaltStaircase';
+altarGroup.add(stairsGroup);
+
+const stairSteps = [
+  { topY: 0.30, height: 0.24, zFront: 2.74, zBack: 2.12, width: 3.36 },
+  { topY: 0.62, height: 0.24, zFront: 2.18, zBack: 1.56, width: 3.32 },
+  { topY: 0.94, height: 0.24, zFront: 1.62, zBack: 1.00, width: 3.28 },
+  { topY: 1.26, height: 0.24, zFront: 1.06, zBack: 0.44, width: 3.24 }
+];
+
+// Glowing sloped magma core underneath the entire staircase
+const stairCoreGeo = new THREE.BoxGeometry(3.46, 1.38, 2.38);
+const stairCorePos = stairCoreGeo.attributes.position;
+for (let i = 0; i < stairCorePos.count; i++) {
+  const y = stairCorePos.getY(i);
+  const z = stairCorePos.getZ(i);
+  if (y > 0 && z > 0) {
+    stairCorePos.setY(i, y - 0.96);
+  }
+}
+stairCoreGeo.computeVertexNormals();
+const stairCore = new THREE.Mesh(stairCoreGeo, magmaBedMat);
+stairCore.position.set(0, 0.72, 1.48);
+stairsGroup.add(stairCore);
+
+// Build each step from 6 distinct carved basalt blocks + deeply recessed glowing risers
+stairSteps.forEach((step, idx) => {
+  const depth = step.zFront - step.zBack;
+  const zCenter = (step.zFront + step.zBack) * 0.5;
+  const blockCount = 6;
+  const seamGap = 0.014;
+  const rawWeights = [];
+  let sumW = 0;
+  for (let b = 0; b < blockCount; b++) {
+    const w = 0.86 + rand() * 0.28;
+    rawWeights.push(w);
+    sumW += w;
+  }
+
+  let cursorX = -step.width * 0.5;
+  for (let b = 0; b < blockCount; b++) {
+    const bw = (rawWeights[b] / sumW) * step.width - seamGap;
+    const bx = cursorX + bw * 0.5 + seamGap * 0.5;
+    cursorX += bw + seamGap;
+
+    const jitterY = (rand() - 0.5) * 0.016;
+    const jitterZ = (rand() - 0.5) * 0.022;
+    const localDepth = depth + (rand() - 0.5) * 0.028;
+
+    const isLeftEdge = b === 0;
+    const isRightEdge = b === blockCount - 1;
+    const block = createChiseledBlock(
+      bw,
+      step.height,
+      localDepth,
+      4, 2, 4,
+      0.026,
+      idx * 17 + b * 5.3,
+      (p) => {
+        let h = 0;
+        if (p.y < -step.height * 0.22) {
+          h = Math.max(h, (-p.y / (step.height * 0.5)) * 0.75);
+        }
+        if (isLeftEdge && p.x < -bw * 0.28) {
+          h = Math.max(h, ((-p.x - bw * 0.28) / (bw * 0.22)) * 0.92);
+        }
+        if (isRightEdge && p.x > bw * 0.28) {
+          h = Math.max(h, ((p.x - bw * 0.28) / (bw * 0.22)) * 0.92);
+        }
+        if (p.z < -localDepth * 0.36) {
+          h = Math.max(h, ((-p.z - localDepth * 0.36) / (localDepth * 0.14)) * 0.65);
+        }
+        return h;
+      }
+    );
+
+    block.position.set(bx, step.topY - step.height * 0.5 + jitterY, zCenter + jitterZ);
+    block.rotation.x = (rand() - 0.5) * 0.018;
+    block.rotation.z = (rand() - 0.5) * 0.014;
+    stairsGroup.add(block);
+  }
+
+  // Deeply recessed incandescent magma riser beneath each step overhang
+  const riserH = idx === 0 ? 0.12 : 0.16;
+  const riserGeo = new THREE.BoxGeometry(step.width + 0.08, riserH, 0.12);
+  const riser = new THREE.Mesh(riserGeo, riserLavaMat);
+  const riserY = idx === 0 ? 0.06 : step.topY - step.height - riserH * 0.22;
+  riser.position.set(0, riserY, step.zFront - 0.09);
+  stairsGroup.add(riser);
+});
+
+// 5th Top Glowing Riser (between Step 4 tread and Upper Cobblestone Platform Curb)
+const topRiser = new THREE.Mesh(new THREE.BoxGeometry(3.32, 0.22, 0.16), riserLavaMat);
+topRiser.position.set(0, 1.37, 0.44);
+stairsGroup.add(topRiser);
+
+// Blazing Vertical Lava Trenches flanking the left & right edges of the staircase
+[-1.70, 1.70].forEach((sideX) => {
+  const trenchGeo = new THREE.BoxGeometry(0.18, 0.28, 2.52);
+  const trench = new THREE.Mesh(trenchGeo, riserLavaMat);
+  trench.position.set(sideX, 0.78, 1.56);
+  trench.rotation.x = 0.49;
+  stairsGroup.add(trench);
+});
+
+// Signature Branching White-Hot Lightning Cracks across the stair treads
+// 1) Lower-left jagged fracture across Treads 1 & 2
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(-1.62, 0.30, 2.48),
+  new THREE.Vector3(-1.32, 0.30, 2.42),
+  new THREE.Vector3(-1.05, 0.30, 2.55),
+  new THREE.Vector3(-0.76, 0.30, 2.46),
+  new THREE.Vector3(-0.48, 0.30, 2.60)
+], 0.022);
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(-1.32, 0.30, 2.42),
+  new THREE.Vector3(-1.18, 0.30, 2.22),
+  new THREE.Vector3(-1.12, 0.62, 2.12),
+  new THREE.Vector3(-1.38, 0.62, 1.92),
+  new THREE.Vector3(-1.62, 0.62, 1.78)
+], 0.019);
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(-1.05, 0.30, 2.55),
+  new THREE.Vector3(-0.92, 0.30, 2.68)
+], 0.015);
+
+// 2) Prominent right-side branching lightning crack spanning Treads 2, 3 & 4
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(1.58, 0.62, 2.08),
+  new THREE.Vector3(1.24, 0.62, 1.94),
+  new THREE.Vector3(1.12, 0.62, 1.66),
+  new THREE.Vector3(1.06, 0.94, 1.56),
+  new THREE.Vector3(0.92, 0.94, 1.24),
+  new THREE.Vector3(1.04, 1.26, 1.02),
+  new THREE.Vector3(1.22, 1.26, 0.72),
+  new THREE.Vector3(1.42, 1.26, 0.48)
+], 0.023);
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(1.24, 0.62, 1.94),
+  new THREE.Vector3(0.92, 0.62, 2.02),
+  new THREE.Vector3(0.76, 0.62, 1.88)
+], 0.016);
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(0.92, 0.94, 1.24),
+  new THREE.Vector3(1.32, 0.94, 1.20),
+  new THREE.Vector3(1.56, 0.94, 1.32)
+], 0.017);
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(1.22, 1.26, 0.72),
+  new THREE.Vector3(0.86, 1.26, 0.68)
+], 0.015);
+
+// 3) Subtle lower-right fracture on Tread 1
+addGlowingCrack(stairsGroup, [
+  new THREE.Vector3(1.18, 0.30, 2.70),
+  new THREE.Vector3(1.36, 0.30, 2.48),
+  new THREE.Vector3(1.58, 0.30, 2.38)
+], 0.017);
+
+// ===========================================================================
+// 2. UPPER COBBLESTONE PLATFORM & GLOWING MAGMA BED
+// ===========================================================================
+const platformGroup = new THREE.Group();
+platformGroup.name = 'CobblestonePlatform';
+altarGroup.add(platformGroup);
+
+const lavaDeckGeo = new THREE.BoxGeometry(3.85, 0.35, 3.05);
+const lavaDeck = new THREE.Mesh(lavaDeckGeo, magmaBedMat);
+lavaDeck.position.set(0, 1.34, -0.98);
+platformGroup.add(lavaDeck);
+
+// Row of 8 beveled dark basalt curb stones crowning the top of the staircase
+const curbCount = 8;
+for (let i = 0; i < curbCount; i++) {
+  const cw = 3.22 / curbCount - 0.03;
+  const cx = -1.61 + (i + 0.5) * (3.22 / curbCount);
+  const curb = createChiseledBlock(cw, 0.16, 0.34, 3, 2, 3, 0.022, 200 + i * 7, (p) => {
+    return p.y < -0.02 ? 0.75 : 0;
+  });
+  curb.position.set(cx, 1.54 + (rand() - 0.5) * 0.014, 0.30);
+  platformGroup.add(curb);
+}
+
+// Irregular dark basalt cobblestones embedded into the molten lava deck
+const cobbleCols = 9;
+const cobbleRows = 7;
+for (let r = 0; r < cobbleRows; r++) {
+  for (let c = 0; c < cobbleCols; c++) {
+    const cx = -1.52 + (c / (cobbleCols - 1)) * 3.04 + (rand() - 0.5) * 0.08;
+    const cz = 0.04 - r * 0.34 + (rand() - 0.5) * 0.07;
+
+    const dLeftBase = Math.hypot(cx + 0.84, cz + 0.58);
+    const dRightBase = Math.hypot(cx - 0.84, cz + 0.58);
+    if (dLeftBase < 0.34 || dRightBase < 0.34) continue;
+    if (Math.abs(cx) > 1.38 && cz < -1.55 && rand() > 0.45) continue;
+
+    const cw = 0.22 + rand() * 0.14;
+    const cd = 0.21 + rand() * 0.13;
+    const ch = 0.09 + rand() * 0.05;
+
+    const stone = createChiseledBlock(cw, ch, cd, 2, 1, 2, 0.018, r * 31 + c * 11, (p) => {
+      return p.y < -ch * 0.18 ? 0.82 : 0;
+    });
+    stone.position.set(cx, 1.52 + (rand() - 0.5) * 0.022, cz);
+    stone.rotation.y = (rand() - 0.5) * 0.32;
+    platformGroup.add(stone);
+  }
+}
+
+// ===========================================================================
+// 3. ANGULAR BASALT PERIMETER BOULDERS & TAPERED ISLAND BASE
+// ===========================================================================
+const rocksGroup = new THREE.Group();
+rocksGroup.name = 'BasaltPerimeterRocks';
+altarGroup.add(rocksGroup);
+
+const underCore = createBasaltBoulder(2.55, 0.92, 2.65, 2, 71, (p) => {
+  const vein = 1.0 - Math.abs(fbm3(p.x * 1.6, p.y * 1.6, p.z * 1.6) * 2.0 - 1.0);
+  return vein > 0.78 ? (vein - 0.78) * 4.5 : 0;
+});
+underCore.position.set(0, 0.38, 0.05);
+rocksGroup.add(underCore);
+
+function placePerimeterRock(x, y, z, rx, ry, rz, rotX, rotY, rotZ, seed, innerGlowDir) {
+  const boulder = createBasaltBoulder(rx, ry, rz, 2, seed, (p) => {
+    let heat = 0;
+    if (innerGlowDir) {
+      const dot = p.x * innerGlowDir.x + p.y * innerGlowDir.y + p.z * innerGlowDir.z;
+      if (dot > 0.12) {
+        heat = Math.max(heat, Math.min(1.1, dot * 0.95));
+      }
+    }
+    if (p.y < -ry * 0.25) {
+      const seam = fbm3(p.x * 2.2 + seed, p.y * 2.2, p.z * 2.2);
+      if (seam > 0.64) heat = Math.max(heat, (seam - 0.64) * 2.6);
+    }
+    return heat;
+  });
+  boulder.position.set(x, y, z);
+  boulder.rotation.set(rotX, rotY, rotZ);
+  rocksGroup.add(boulder);
+  return boulder;
+}
+
+// Front-left lower protruding corner boulder beside bottom steps (with glowing hairline cracks)
+placePerimeterRock(-2.12, 0.42, 2.24, 0.68, 0.48, 0.66, 0.08, 0.35, -0.14, 11, new THREE.Vector3(1.1, -0.1, -0.4));
+addGlowingCrack(rocksGroup, [
+  new THREE.Vector3(-2.42, 0.78, 2.34),
+  new THREE.Vector3(-2.12, 0.84, 2.24),
+  new THREE.Vector3(-1.82, 0.74, 2.18)
+], 0.015, 0.012);
+addGlowingCrack(rocksGroup, [
+  new THREE.Vector3(-2.12, 0.84, 2.24),
+  new THREE.Vector3(-2.06, 0.79, 2.52)
+], 0.013, 0.012);
+
+// Left stair wall flanking cliff boulders
+placePerimeterRock(-2.22, 0.94, 1.32, 0.74, 0.76, 0.96, 0.14, 0.18, -0.08, 17, new THREE.Vector3(1.25, -0.15, 0.0));
+placePerimeterRock(-2.28, 1.16, 0.14, 0.82, 0.86, 0.98, 0.04, -0.22, 0.12, 23, new THREE.Vector3(1.2, 0.0, 0.1));
+
+// Front-right massive blocky cliff flanking the right edge of the staircase
+placePerimeterRock(2.26, 0.86, 1.66, 0.86, 0.92, 1.18, 0.12, -0.14, 0.06, 31, new THREE.Vector3(-1.35, -0.1, 0.0));
+placePerimeterRock(2.34, 1.12, 0.36, 0.88, 0.88, 1.06, 0.05, 0.24, -0.08, 37, new THREE.Vector3(-1.25, 0.0, 0.15));
+
+// Side & rear rugged boulders with fiery fissures between them
+placePerimeterRock(-2.26, 1.14, -1.16, 0.92, 0.82, 0.96, -0.08, 0.42, 0.14, 43, new THREE.Vector3(1.1, 0.1, 0.5));
+placePerimeterRock(-1.42, 1.02, -2.32, 0.96, 0.84, 0.84, -0.12, 0.25, 0.08, 49, new THREE.Vector3(0.45, 0.15, 1.2));
+placePerimeterRock( 0.02, 0.96, -2.48, 0.98, 0.80, 0.78, -0.14, -0.08, 0.04, 53, new THREE.Vector3(0.0, 0.15, 1.25));
+placePerimeterRock( 1.48, 1.04, -2.28, 0.94, 0.86, 0.88, -0.10, -0.35, -0.06, 59, new THREE.Vector3(-0.5, 0.15, 1.15));
+placePerimeterRock( 2.38, 1.08, -1.04, 0.90, 0.82, 0.98, 0.06, -0.38, -0.12, 67, new THREE.Vector3(-1.15, 0.1, 0.4));
+
+// Glowing lava fissure cores tucked between rear/side perimeter boulders
+const fissureCoords = [
+  [-2.05, 0.92, -0.52, 0.55, 0.65, 0.34],
+  [-1.92, 0.90, -1.85, 0.46, 0.68, 0.42],
+  [-0.72, 0.88, -2.26, 0.36, 0.72, 0.45],
+  [ 0.78, 0.88, -2.22, 0.38, 0.72, 0.46],
+  [ 2.02, 0.92, -1.78, 0.46, 0.66, 0.42],
+  [ 2.08, 0.94, -0.36, 0.50, 0.66, 0.34]
+];
+fissureCoords.forEach(([fx, fy, fz, sw, sh, sd]) => {
+  const fMesh = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), magmaBedMat);
+  fMesh.position.set(fx, fy, fz);
+  rocksGroup.add(fMesh);
+});
+
+// ===========================================================================
+// 4. SEGMENTED VOLCANIC ARCHWAY & FLANKING MONOLITHS
+// ===========================================================================
+const archGroup = new THREE.Group();
+archGroup.name = 'VolcanicArchwayAndMonoliths';
+const archZ = -0.58;
+archGroup.position.set(0, 1.50, archZ);
+altarGroup.add(archGroup);
+
+const archInnerHalfW = 0.66;
+const archStraightH = 1.14;
+const archRadiusMid = 0.84;
+const archThick = 0.34;
+const archDepth = 0.38;
+
+[-archRadiusMid, archRadiusMid].forEach((px) => {
+  const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.50, 0.08, 12), riserLavaMat);
+  pool.position.set(px, 0.03, 0);
+  archGroup.add(pool);
+
+  const ped = createChiseledBlock(0.46, 0.44, 0.48, 4, 3, 4, 0.028, px > 0 ? 301 : 302, (p) => {
+    let h = 0;
+    if (p.y < -0.02) h = Math.max(h, (-p.y / 0.22) * 1.15);
+    const inner = px < 0 ? p.x : -p.x;
+    if (inner > 0.06) h = Math.max(h, ((inner - 0.06) / 0.17) * 0.95);
+    return h;
+  });
+  ped.position.set(px, 0.22, 0);
+  archGroup.add(ped);
+});
+
+[-1, 1].forEach((side) => {
+  const px = side * archRadiusMid;
+  [0.62, 0.98].forEach((py, segIdx) => {
+    const seg = createChiseledBlock(0.35, 0.34, 0.36, 4, 3, 4, 0.032, 400 + side * 20 + segIdx * 7, (p) => {
+      let h = 0;
+      const inward = -side * p.x;
+      if (inward > 0.04) h = Math.max(h, ((inward - 0.04) / 0.135) * 1.25);
+      if (Math.abs(p.y) > 0.13) h = Math.max(h, ((Math.abs(p.y) - 0.13) / 0.04) * 0.95);
+      return h;
+    });
+    seg.position.set(px, py, (rand() - 0.5) * 0.02);
+    seg.rotation.z = side * (rand() - 0.5) * 0.05;
+    archGroup.add(seg);
+  });
+});
+
+// Curved upper U-arch stones (9 individually sculpted polygonal voussoirs)
+const archSegCount = 9;
+for (let i = 0; i < archSegCount; i++) {
+  const t = (i + 0.5) / archSegCount;
+  const angle = Math.PI - t * Math.PI;
+  const cx = Math.cos(angle) * archRadiusMid;
+  const cy = archStraightH + Math.sin(angle) * archRadiusMid;
+
+  const arcLen = (Math.PI * archRadiusMid) / archSegCount;
+  const stoneW = archThick + (rand() - 0.5) * 0.04;
+  const stoneH = arcLen * 0.94;
+  const stoneD = archDepth + (rand() - 0.5) * 0.04;
+
+  const voussoir = createChiseledBlock(stoneW, stoneH, stoneD, 4, 3, 4, 0.036, 500 + i * 13, (p) => {
+    let h = 0;
+    if (p.x < -stoneW * 0.14) {
+      h = Math.max(h, ((-p.x - stoneW * 0.14) / (stoneW * 0.36)) * 1.32);
+    }
+    if (Math.abs(p.y) > stoneH * 0.38) {
+      h = Math.max(h, ((Math.abs(p.y) - stoneH * 0.38) / (stoneH * 0.12)) * 0.85);
+    }
+    return h;
+  });
+
+  voussoir.position.set(cx, cy, (rand() - 0.5) * 0.025);
+  voussoir.rotation.z = angle;
+  archGroup.add(voussoir);
+}
+
+// Left flanking monoliths: tall crack-webbed monolith + shorter outer plinth
+const leftTallMonolith = createChiseledBlock(0.48, 1.32, 0.42, 4, 5, 4, 0.036, 610, (p) => {
+  let h = 0;
+  if (p.x > 0.08) h = Math.max(h, ((p.x - 0.08) / 0.16) * 1.15);
+  if (p.y < -0.36) h = Math.max(h, ((-p.y - 0.36) / 0.30) * 1.1);
+  return h;
+});
+leftTallMonolith.position.set(-1.32, 0.66, -0.06);
+leftTallMonolith.rotation.set(0.03, 0.16, 0.06);
+archGroup.add(leftTallMonolith);
+
+[0.215, -0.215].forEach((zOff) => {
+  const sign = Math.sign(zOff);
+  addGlowingCrack(leftTallMonolith, [
+    new THREE.Vector3(-0.04, 0.08, zOff),
+    new THREE.Vector3( 0.16, 0.24, zOff),
+    new THREE.Vector3( 0.21, 0.44, zOff)
+  ], 0.018, 0);
+  addGlowingCrack(leftTallMonolith, [
+    new THREE.Vector3(-0.04, 0.08, zOff),
+    new THREE.Vector3(-0.18, 0.30, zOff)
+  ], 0.015, 0);
+  addGlowingCrack(leftTallMonolith, [
+    new THREE.Vector3(-0.04, 0.08, zOff),
+    new THREE.Vector3( 0.14, -0.18, zOff),
+    new THREE.Vector3( 0.04, -0.46, zOff)
+  ], 0.017, 0);
+  addGlowingCrack(leftTallMonolith, [
+    new THREE.Vector3(-0.04, 0.08, zOff),
+    new THREE.Vector3(-0.20, -0.12, zOff + sign * 0.002)
+  ], 0.015, 0);
+});
+
+const leftShortPlinth = createChiseledBlock(0.46, 0.56, 0.46, 3, 3, 3, 0.025, 620, (p) => {
+  return p.y < -0.08 ? ((-p.y - 0.08) / 0.20) * 1.15 : 0;
+});
+leftShortPlinth.position.set(-1.82, 0.28, 0.14);
+leftShortPlinth.rotation.set(0.02, -0.24, 0.04);
+archGroup.add(leftShortPlinth);
+
+// Right flanking monolith: thick rectangular flat-topped block
+const rightMonolith = createChiseledBlock(0.52, 0.96, 0.48, 4, 4, 4, 0.028, 630, (p) => {
+  let h = 0;
+  if (p.x < -0.10) h = Math.max(h, ((-p.x - 0.10) / 0.16) * 1.15);
+  if (p.y < -0.20) h = Math.max(h, ((-p.y - 0.20) / 0.28) * 1.12);
+  return h;
+});
+rightMonolith.position.set(1.32, 0.48, 0.04);
+rightMonolith.rotation.set(-0.02, -0.14, -0.05);
+archGroup.add(rightMonolith);
+
+// ===========================================================================
+// 5. ARCH-FITTED SWIRLING DIMENSIONAL PORTAL (Custom GLSL Vortex + Sparks)
+// ===========================================================================
+const portalGroup = new THREE.Group();
+portalGroup.name = 'DimensionalPortalEffect';
+archGroup.add(portalGroup);
+
+const portalPalettes = {
+  molten: {
+    core:  new THREE.Color(0x1a0300),
+    mid:   new THREE.Color(0xff4206),
+    rim:   new THREE.Color(0xffe184),
+    light: new THREE.Color(0xff7722)
+  },
+  arcane: {
+    core:  new THREE.Color(0x0b031f),
+    mid:   new THREE.Color(0x7c2ae8),
+    rim:   new THREE.Color(0xdcb4ff),
+    light: new THREE.Color(0xa155ff)
+  },
+  abyss: {
+    core:  new THREE.Color(0x02121f),
+    mid:   new THREE.Color(0x00a6d6),
+    rim:   new THREE.Color(0xa6f7ff),
+    light: new THREE.Color(0x28d4ff)
+  },
+  cursed: {
+    core:  new THREE.Color(0x03180c),
+    mid:   new THREE.Color(0x19c95f),
+    rim:   new THREE.Color(0xc2ffd0),
+    light: new THREE.Color(0x32eb7c)
+  }
+};
+
+let currentPaletteKey = 'molten';
+
+const portalW = archInnerHalfW + 0.04;
+const portalShape = new THREE.Shape();
+portalShape.moveTo(-portalW, 0.02);
+portalShape.lineTo( portalW, 0.02);
+portalShape.lineTo( portalW, archStraightH);
+portalShape.absarc(0, archStraightH, portalW, 0, Math.PI, false);
+portalShape.lineTo(-portalW, 0.02);
+
+const portalGeo = new THREE.ShapeGeometry(portalShape, 48);
+
+const portalUniforms = {
+  uTime:       { value: 0 },
+  uSpeed:      { value: 1.0 },
+  uIntensity:  { value: 1.25 },
+  uHalfW:      { value: portalW },
+  uStraightH:  { value: archStraightH },
+  uColorCore:  { value: portalPalettes.molten.core.clone() },
+  uColorMid:   { value: portalPalettes.molten.mid.clone() },
+  uColorRim:   { value: portalPalettes.molten.rim.clone() }
+};
+
+const portalShaderMat = new THREE.ShaderMaterial({
+  uniforms: portalUniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader: `
+    varying vec2 vLocalPos;
+    void main() {
+      vLocalPos = position.xy;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uSpeed;
+    uniform float uIntensity;
+    uniform float uHalfW;
+    uniform float uStraightH;
+    uniform vec3 uColorCore;
+    uniform vec3 uColorMid;
+    uniform vec3 uColorRim;
+    varying vec2 vLocalPos;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) {
+        v += a * noise(p);
+        p = rot * p * 2.05;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      float t = uTime * uSpeed;
+      vec2 p = vLocalPos;
+
+      float dEdge;
+      if (p.y > uStraightH) {
+        dEdge = uHalfW - length(vec2(p.x, p.y - uStraightH));
+      } else {
+        dEdge = min(uHalfW - abs(p.x), p.y - 0.02);
+      }
+
+      vec2 center = vec2(0.0, (uStraightH + uHalfW) * 0.52);
+      vec2 rel = (p - center) / vec2(uHalfW, uHalfW * 1.25);
+      float r = length(rel);
+      float ang = atan(rel.y, rel.x);
+
+      float swirlAng = ang + 3.4 / (r + 0.32) - t * 1.45;
+      vec2 swirlUV = vec2(cos(swirlAng), sin(swirlAng)) * (r * 2.6) + vec2(t * 0.25, -t * 0.38);
+      float n1 = fbm(swirlUV * 1.35);
+      float n2 = fbm(swirlUV * 2.4 - vec2(n1 * 1.4, t * 0.55));
+      float filaments = pow(smoothstep(0.28, 0.86, n2), 1.6);
+
+      float centerPull = exp(-r * 2.6);
+      float spiralArms = 0.5 + 0.5 * sin(ang * 3.0 + r * 8.5 - t * 3.0 + n1 * 4.2);
+
+      float rimNoise = fbm(p * 5.2 + vec2(0.0, -t * 1.8));
+      float rimBand = smoothstep(0.22, 0.0, dEdge + (rimNoise - 0.5) * 0.09);
+      float sharpRim = smoothstep(0.065, 0.0, dEdge);
+
+      vec3 col = mix(uColorCore, uColorMid, clamp(filaments * 0.9 + spiralArms * 0.45 * (1.0 - centerPull * 0.65), 0.0, 1.0));
+      col = mix(col, uColorRim, clamp(pow(filaments, 2.2) * 0.72 + rimBand * 0.92, 0.0, 1.0));
+      col += uColorRim * sharpRim * 1.25;
+      col = mix(col, uColorCore * 0.55, centerPull * 0.65);
+
+      float alpha = smoothstep(-0.01, 0.04, dEdge) * (0.86 + 0.14 * rimBand);
+      gl_FragColor = vec4(col * uIntensity, clamp(alpha, 0.0, 0.97));
+    }
+  `
+});
+
+const portalMesh = new THREE.Mesh(portalGeo, portalShaderMat);
+portalMesh.name = 'ArchPortalVortex';
+portalGroup.add(portalMesh);
+
+const portalDepthMesh = new THREE.Mesh(portalGeo, portalShaderMat);
+portalDepthMesh.position.z = -0.05;
+portalDepthMesh.scale.set(0.97, 0.97, 1);
+portalGroup.add(portalDepthMesh);
+
+// 150 rising/spiraling ember and energy spark particles
+const sparkCount = 150;
+const sparkPositions = new Float32Array(sparkCount * 3);
+const sparkMeta = [];
+for (let i = 0; i < sparkCount; i++) {
+  const fromPortal = i < 105;
+  const x = fromPortal ? (rand() - 0.5) * (archInnerHalfW * 1.75) : (rand() - 0.5) * 3.1;
+  const y = fromPortal ? 0.1 + rand() * (archStraightH + archInnerHalfW - 0.2) : 0.2 + rand() * 1.5;
+  const z = fromPortal ? (rand() - 0.5) * 0.7 : 0.6 + rand() * 2.1;
+  sparkPositions[i * 3]     = x;
+  sparkPositions[i * 3 + 1] = y;
+  sparkPositions[i * 3 + 2] = z;
+  sparkMeta.push({
+    fromPortal,
+    speed: 0.25 + rand() * 0.55,
+    phase: rand() * Math.PI * 2,
+    orbitR: 0.06 + rand() * 0.22
+  });
+}
+
+const sparkGeo = new THREE.BufferGeometry();
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+const sparkMat = new THREE.PointsMaterial({
+  color: 0xffb85c,
+  size: 0.055,
+  transparent: true,
+  opacity: 0.85,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+const sparks = new THREE.Points(sparkGeo, sparkMat);
+sparks.name = 'PortalEmberSparks';
+portalGroup.add(sparks);
+
+// ===========================================================================
+// Camera Presets & Smooth Transitions
+// ===========================================================================
+const camPresets = {
+  stairs: { pos: new THREE.Vector3(3.9, 3.3, 5.5),  target: new THREE.Vector3(0.0, 1.35, 0.65) },
+  front:  { pos: new THREE.Vector3(0.0, 2.5, 6.4),  target: new THREE.Vector3(0.0, 1.35, 0.45) },
+  top:    { pos: new THREE.Vector3(0.0, 7.2, 2.6),  target: new THREE.Vector3(0.0, 1.10, 0.35) },
+  left:   { pos: new THREE.Vector3(-6.2, 2.9, 2.2), target: new THREE.Vector3(0.0, 1.30, 0.20) },
+  right:  { pos: new THREE.Vector3(6.2, 2.9, 2.2),  target: new THREE.Vector3(0.0, 1.30, 0.20) },
+  back:   { pos: new THREE.Vector3(-0.8, 3.1, -6.2), target: new THREE.Vector3(0.0, 1.45, -0.35) }
+};
+
+let camTransition = {
+  active: false,
+  startPos: new THREE.Vector3(),
+  endPos: new THREE.Vector3(),
+  startTarget: new THREE.Vector3(),
+  endTarget: new THREE.Vector3(),
+  t: 0
+};
+
+function goToCameraPreset(key) {
+  const preset = camPresets[key];
+  if (!preset) return;
+  camTransition.active = true;
+  camTransition.startPos.copy(camera.position);
+  camTransition.endPos.copy(preset.pos);
+  camTransition.startTarget.copy(controls.target);
+  camTransition.endTarget.copy(preset.target);
+  camTransition.t = 0;
+}
+
+controls.addEventListener('start', () => {
+  camTransition.active = false;
+});
+
+// ===========================================================================
+// UI Interactions
+// ===========================================================================
+const panel = document.getElementById('controlPanel');
+document.getElementById('panelToggle').addEventListener('click', () => {
+  panel.classList.toggle('collapsed');
+});
+
+document.querySelectorAll('[data-cam]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    goToCameraPreset(btn.dataset.cam);
+  });
+});
+
+document.querySelectorAll('[data-palette]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-palette]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentPaletteKey = btn.dataset.palette;
+    const pal = portalPalettes[currentPaletteKey];
+    portalUniforms.uColorCore.value.copy(pal.core);
+    portalUniforms.uColorMid.value.copy(pal.mid);
+    portalUniforms.uColorRim.value.copy(pal.rim);
+    portalLight.color.copy(pal.light);
+    sparkMat.color.copy(pal.rim);
+  });
+});
+
+document.getElementById('togglePortal').addEventListener('change', (e) => {
+  portalGroup.visible = e.target.checked;
+  portalLight.visible = e.target.checked;
+});
+
+document.getElementById('portalSpeed').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value);
+  portalUniforms.uSpeed.value = v;
+  document.getElementById('valSpeed').textContent = v.toFixed(1) + 'x';
+});
+
+document.getElementById('portalIntensity').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value);
+  portalUniforms.uIntensity.value = v;
+  document.getElementById('valIntensity').textContent = v.toFixed(2);
+});
+
+document.getElementById('lavaGlow').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value);
+  lavaUniforms.uLavaBoost.value = v;
+  riserLavaMat.emissiveIntensity = 2.0 * v;
+  magmaBedMat.emissiveIntensity = 1.9 * v;
+  crackWhiteHotMat.emissiveIntensity = 2.6 * v;
+  stairWarmLight.intensity = 4.4 * v;
+  platformLavaLight.intensity = 4.6 * v;
+  document.getElementById('valLava').textContent = v.toFixed(2);
+});
+
+let bloomEnabled = true;
+document.getElementById('toggleBloom').addEventListener('change', (e) => {
+  bloomEnabled = e.target.checked;
+});
+
+document.getElementById('toggleRotate').addEventListener('change', (e) => {
+  controls.autoRotate = e.target.checked;
+  controls.autoRotateSpeed = 1.1;
+});
+
+// ===========================================================================
+// .GLB & .OBJ Export (with Baked Standard Portal Texture)
+// ===========================================================================
+const toastEl = document.getElementById('statusToast');
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2600);
+}
+
+function createBakedPortalTexture(pal) {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(size * 0.5, size * 0.5, 10, size * 0.5, size * 0.5, size * 0.5);
+  grad.addColorStop(0.0, '#' + pal.core.getHexString());
+  grad.addColorStop(0.55, '#' + pal.mid.getHexString());
+  grad.addColorStop(0.92, '#' + pal.rim.getHexString());
+  grad.addColorStop(1.0, '#' + pal.rim.getHexString());
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function withExportFriendlyPortal(fn) {
+  const pal = portalPalettes[currentPaletteKey];
+  const bakedTex = createBakedPortalTexture(pal);
+  const exportPortalMat = new THREE.MeshStandardMaterial({
+    color: pal.mid,
+    emissive: pal.rim,
+    emissiveMap: bakedTex,
+    emissiveIntensity: 1.6,
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide
+  });
+  const origMat = portalMesh.material;
+  const origSparksVis = sparks.visible;
+  portalMesh.material = exportPortalMat;
+  portalDepthMesh.visible = false;
+  sparks.visible = false;
+
+  const restore = () => {
+    portalMesh.material = origMat;
+    portalDepthMesh.visible = true;
+    sparks.visible = origSparksVis;
+    exportPortalMat.dispose();
+    bakedTex.dispose();
+  };
+  try {
+    fn(restore);
+  } catch (err) {
+    restore();
+    console.error(err);
+    showToast('Export failed');
+  }
+}
+
+document.getElementById('exportGlb').addEventListener('click', () => {
+  showToast('Exporting volcanic-portal-altar.glb...');
+  withExportFriendlyPortal((restore) => {
+    const exporter = new GLTFExporter();
+    exporter.parse(
+      altarGroup,
+      (result) => {
+        restore();
+        const blob = new Blob([result], { type: 'model/gltf-binary' });
+        triggerDownload(blob, 'volcanic-portal-altar.glb');
+        showToast('Downloaded volcanic-portal-altar.glb');
+      },
+      (err) => {
+        restore();
+        console.error(err);
+        showToast('GLB export failed');
+      },
+      { binary: true }
+    );
+  });
+});
+
+document.getElementById('exportObj').addEventListener('click', () => {
+  showToast('Exporting volcanic-portal-altar.obj...');
+  withExportFriendlyPortal((restore) => {
+    const exporter = new OBJExporter();
+    const objText = exporter.parse(altarGroup);
+    restore();
+    const blob = new Blob([objText], { type: 'text/plain' });
+    triggerDownload(blob, 'volcanic-portal-altar.obj');
+    showToast('Downloaded volcanic-portal-altar.obj');
+  });
+});
+
+// ===========================================================================
+// Render Loop (Zero-Allocation, Clamped Delta)
+// ===========================================================================
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getElapsedTime();
+
+  portalUniforms.uTime.value = elapsed;
+  lavaUniforms.uTime.value = elapsed;
+
+  const flicker = 0.93 + 0.07 * Math.sin(elapsed * 4.2) * Math.cos(elapsed * 2.7);
+  portalLight.intensity = (3.8 + 0.9 * Math.sin(elapsed * 5.4)) * portalUniforms.uIntensity.value * 0.85;
+  stairWarmLight.intensity = 4.4 * lavaUniforms.uLavaBoost.value * flicker;
+
+  if (portalGroup.visible) {
+    const pAttr = sparkGeo.attributes.position;
+    const speedMult = portalUniforms.uSpeed.value;
+    for (let i = 0; i < sparkCount; i++) {
+      const m = sparkMeta[i];
+      let x = pAttr.getX(i);
+      let y = pAttr.getY(i) + dt * m.speed * speedMult;
+      let z = pAttr.getZ(i);
+
+      if (m.fromPortal) {
+        x += Math.sin(elapsed * 2.2 + m.phase) * dt * 0.14;
+        z += Math.cos(elapsed * 1.9 + m.phase) * dt * 0.10;
+        if (y > archStraightH + archInnerHalfW + 0.35) {
+          y = 0.08;
+          x = (Math.random() - 0.5) * (archInnerHalfW * 1.6);
+          z = (Math.random() - 0.5) * 0.45;
+        }
+      } else {
+        if (y > 2.2) {
+          y = 0.15;
+          x = (Math.random() - 0.5) * 3.1;
+          z = 0.6 + Math.random() * 2.1;
+        }
+      }
+      pAttr.setXYZ(i, x, y, z);
+    }
+    pAttr.needsUpdate = true;
+  }
+
+  if (camTransition.active) {
+    camTransition.t += dt * 2.6;
+    const k = Math.min(1, camTransition.t);
+    const ease = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
+    controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, ease);
+    if (k >= 1) camTransition.active = false;
+  }
+
+  controls.update();
+
+  if (bloomEnabled) {
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
+}
+
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+});
+
+window.onload = function () {
+  animate();
+};
+</script>
+</body>
+</html>
