@@ -12,8 +12,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { mergedFindings, findingsForArea, linksBetweenAreas } from '../../engine/scanView';
 import { applyCorrections } from '../../engine/understandingView';
 import type { HarnessActions } from '../../hooks/useHarness';
+import type { PreviewActions } from '../../hooks/usePreview';
 import type { ScanActions } from '../../hooks/useScan';
-import { previewCardFor } from '../../preview/previewCard';
 import { AREAS, type AreaId } from '../../store/shellView';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { CrewRunLive } from '../CrewRunPanel';
@@ -27,8 +27,16 @@ import { AIAssistantPanel } from '../AIAssistantPanel';
 import type { AssistantActions } from '../../hooks/useAssistant';
 import { offerLine, RESUME_CONSENT_HINT } from '../../store/runResume';
 import type { RepoSnapshot, SessionLogEntry } from '../../types/contracts';
+import { CREW_NOTES } from '../../store/crewRunState';
 import { autoCrewActive, autoCrewStatusLine, autoCrewVisual } from './autoCrewLabel';
+import { Screen5MiniPreview } from './Screen5MiniPreview';
 import { IconButton } from '../screen3/IconButton';
+
+/** Row S3 (Phase 5 B4): "No previewable HTML page was found, so visual fixes were skipped." never fits the
+    Security window (it has no page of its own to measure; the note is about the project's whole page set, not
+    a Security-specific limitation), so it is dropped from Security's Run Summary only. Every other measure
+    note (ok, scripts off, timeout, a real failure) still shows there, unchanged. */
+const NO_PAGE_SKIPPED_NOTE = CREW_NOTES.measureNoPage;
 
 export type DashboardView = 'chat' | 'journal' | 'summary' | 'findings' | 'links' | 'narration' | null;
 
@@ -39,6 +47,8 @@ export interface Screen5DashboardProps {
   crew?: CrewRunLive;
   assistant?: AssistantActions;
   snapshot?: RepoSnapshot;
+  /** Phase 5 B4: the mini preview doubles as the crew's measuring surface while the Preview pop-up is closed. Absent only when the shell gives no live preview at all (the dashboard then falls back to the still facts card, same as before). */
+  preview?: PreviewActions;
   /** The first-live-request notice (A14 gate fix): shown above the dock while a crew request is held for it, so a run
       never waits on a notice nobody can see (the dashboard replaces Screen 5's old inline Run panel, where it showed). */
   notice?: ReactNode;
@@ -48,27 +58,6 @@ export interface Screen5DashboardProps {
   log: SessionLogEntry[];
   onLearnMore?(lessonId: string): void;
   onOpenArea(area: AreaId): void;
-}
-
-/** Pure: the mini still preview's facts line, when the page could not be shown as a page. */
-function cardFactsLine(card: ReturnType<typeof previewCardFor>): string {
-  if (!card) return 'No project is loaded yet.';
-  if (card.kind === 'page') return '';
-  return `${card.title} — ${card.files} ${card.files === 1 ? 'file' : 'files'}. ${card.why}`.trim();
-}
-
-function MiniPreview() {
-  const state = useStudioStore((s) => s);
-  const card = previewCardFor(state);
-  return (
-    <div className="s5-mini-preview" aria-label="Mini preview of the loaded app">
-      {card?.kind === 'page' ? (
-        <iframe className="s5-mini-preview-frame" sandbox="" srcDoc={card.html} title="" tabIndex={-1} aria-hidden="true" />
-      ) : (
-        <p className="s5-mini-preview-facts note">{cardFactsLine(card)}</p>
-      )}
-    </div>
-  );
 }
 
 function AutoCrewIcon({ crew, harness }: { crew?: CrewRunLive; harness: HarnessActions }) {
@@ -109,7 +98,7 @@ const DOCK_ITEMS: ReadonlyArray<{ id: Exclude<DashboardView, null>; icon: 'bot' 
   { id: 'narration', icon: 'notebook', label: 'Crew Narration' },
 ];
 
-export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapshot, notice, narrationLines, log, onLearnMore, onOpenArea }: Screen5DashboardProps) {
+export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapshot, preview, notice, narrationLines, log, onLearnMore, onOpenArea }: Screen5DashboardProps) {
   const [view, setView] = useState<DashboardView>(null);
   const [selectedFinding, setSelectedFinding] = useState<string | undefined>();
   const state = useStudioStore((s) => s);
@@ -126,7 +115,9 @@ export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapsho
 
   return (
     <div className="s5-dash">
-      <div className="s5-dash-preview"><MiniPreview /></div>
+      <div className="s5-dash-preview">
+        {preview ? <Screen5MiniPreview preview={preview} /> : <div className="s5-mini-preview" aria-label="Mini preview of the loaded app" />}
+      </div>
 
       <div className="s5-dash-divider" aria-hidden="true" />
 
@@ -168,7 +159,9 @@ export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapsho
         )}
         {view === 'chat' && (!assistant || !snapshot) && <p>The AI Chat is not connected.</p>}
         {view === 'journal' && <LogPanel entries={log} />}
-        {view === 'summary' && (run?.summary ? <CrewRunSummary crew={run} /> : <p>No run summary yet. Start the crew to build one.</p>)}
+        {view === 'summary' && (run?.summary ? (
+          <CrewRunSummary crew={area === 'security' && run.measure.note === NO_PAGE_SKIPPED_NOTE ? { ...run, measure: { ...run.measure, note: '' } } : run} />
+        ) : <p>No run summary yet. Start the crew to build one.</p>)}
         {view === 'findings' && (
           <>
             <FindingsTable area={area} findings={findings} selectedId={selectedFinding} onDetails={setSelectedFinding} />

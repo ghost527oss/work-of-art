@@ -20,6 +20,7 @@ import { buildStaticPreview, type PreviewBuild } from '../preview/previewDocumen
 import { gatherMeasurements, waitForAssets } from '../preview/previewDom';
 import { cspFor, IFRAME_ATTRS, sandboxFlags } from '../preview/previewFlags';
 import { detectPreviewMode, modeChoices, type PreviewMode } from '../preview/previewMode';
+import { useServerPreview } from '../preview/useServerPreview';
 import { useStudioStore } from '../store/useStudioStore';
 import { ConsolePane, PreviewNotes, PreviewToolbar, ScriptsSwitch, SourceViewer, WorkbenchPicker } from './PreviewParts';
 import { clearCrewHooks, createCrewHooks, previewContentKey, previewHandle, previewInfoStore } from '../edit/previewHandle';
@@ -36,6 +37,12 @@ import { CompareControls, earlierApplied, linkScroll, useScreen3Ui, VersionTag }
 
 import { studioStore } from '../store/useStudioStore';
 const studioStoreLayout = () => studioStore.getState().preview.layout;
+
+/** True once the frame shows a loaded document, whether it came from `srcDoc` (`about:srcdoc`) or the server's
+    `src=` route (`/api/preview?doc=...`, same origin). An empty first paint before either has loaded is neither. */
+function isLoadedPreviewUrl(url: string): boolean {
+  return url === 'about:srcdoc' || url.includes('/api/preview?doc=');
+}
 
 function randomHex(): string {
   const bytes = new Uint8Array(8);
@@ -102,6 +109,16 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
   useEffect(() => { preview.init(); previewInfoStore.update((i) => (i.viewerTarget ? { ...i, viewerTarget: undefined } : i)); }, [preview, snapshot]);
   useEffect(() => () => { previewHandle.frame = null; previewHandle.recheck = null; previewHandle.pendingScroll = null; clearCrewHooks(); }, []);
 
+  // Phase 5 B4: the same file text `build` was computed from, as a plain map the server endpoint can read
+  // with no network and no disk access of its own (sent only when the mode is static: workbench pages are
+  // generated markup, not a loaded page, and the server route only knows `buildStaticPreview`'s static shape).
+  const fileMap = useMemo(() => {
+    if (pv.mode !== 'static') return {};
+    const out: Record<string, string> = {};
+    for (const p of loaded) { const c = effective(p); if (c !== undefined) out[p] = c; }
+    return out;
+  }, [pv.mode, loaded, effective]);
+
   const build = useMemo<(PreviewBuild & { components?: Array<import('../preview/workbenchDocument').WorkbenchComponent>; chosen?: string }) | null>(() => {
     try {
       if (!snapshot) return null;
@@ -112,6 +129,19 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
       return { ok: false, reason: 'The preview could not be built.' };
     }
   }, [snapshot, pv.mode, pv.entryPath, pv.scripts, pv.component, effective, loaded, nonce, origin, analysis, previewStyles, mediaOf, mediaNote]);
+
+  // Phase 5 B4: ask the server to build and serve the same document from a same-origin `src=` URL instead of
+  // `srcDoc`. Only attempted for the static mode's main build (never Compare's "before" pane, and never while
+  // scripts are on with a frame already bridged, to avoid re-requesting a running page). `srcDoc` stays the
+  // immediate fallback: `url` starts `null` and only ever replaces `srcDoc` once the server call succeeds.
+  const serverPreview = useServerPreview({
+    build: build && build.ok && pv.mode === 'static' ? build : null,
+    entryPath: pv.mode === 'static' ? pv.entryPath : undefined,
+    scripts: pv.scripts,
+    nonce,
+    previewStyles,
+    files: fileMap,
+  });
 
   // F16.6: the earlier version, built only while Compare is on (look-only, no Preview Only styles).
   const comparing = stage && ui.compare !== 'off' && applied.length > 0;
@@ -175,8 +205,8 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
       restore: () => { f.style.width = pv.width === 0 ? '100%' : `${pv.width}px`; },
       measure: () => {
         const d = f.contentDocument;
-        // Not the built document yet (the frame briefly shows an empty page while srcdoc loads).
-        if (!d || !f.contentWindow || d.readyState !== 'complete' || !d.documentElement || d.URL !== 'about:srcdoc') return null;
+        // Not the built document yet (the frame briefly shows an empty page while it loads, from srcDoc or the server).
+        if (!d || !f.contentWindow || d.readyState !== 'complete' || !d.documentElement || !isLoadedPreviewUrl(d.URL)) return null;
         return gatherMeasurements(d, f.contentWindow);
       },
       ready: async () => { const d = f.contentDocument; if (!d) return undefined; const first = !waited; waited = true; return first ? waitForAssets(d) : waitForAssets(d, 0, 0); },
@@ -229,17 +259,26 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
   const buffered = stage && !pv.scripts;
   const builtHtml = build && build.ok ? build.html : undefined;
   const frameKey = `${pv.mode}-${contentKey}-${pv.component ?? ''}-${nonce}-${reloadN}`;
-  const [slots, setSlots] = useState<{ active: 'a' | 'b'; a?: { html: string; key: string }; b?: { html: string; key: string } }>(() => ({ active: 'a', ...(builtHtml !== undefined ? { a: { html: builtHtml, key: frameKey } } : {}) }));
+  // Phase 5 B4: a slot is created with `url` already decided (the server URL if one is ready, else undefined
+  // so it falls back to `srcDoc`) and never changed after creation: swapping `src=` on a frame already shown
+  // would reload it, which is exactly what double buffering exists to avoid. `serverPreview.url` only ever
+  // holds a URL that matches the CURRENT mode, entry, scripts, nonce, and file text (the hook resets it to
+  // `null` the moment any of those change), so it is always safe to read at slot-creation time.
+  const [slots, setSlots] = useState<{ active: 'a' | 'b'; a?: { html: string; key: string; url?: string }; b?: { html: string; key: string; url?: string } }>(() => ({ active: 'a', ...(builtHtml !== undefined ? { a: { html: builtHtml, key: frameKey, url: serverPreview.url ?? undefined } } : {}) }));
   useEffect(() => {
     if (!buffered || builtHtml === undefined) return;
     setSlots((sl) => {
       const cur = sl[sl.active];
-      if (!cur) return { ...sl, [sl.active]: { html: builtHtml, key: frameKey } };
+      if (!cur) return { ...sl, [sl.active]: { html: builtHtml, key: frameKey, url: serverPreview.url ?? undefined } };
       if (cur.key === frameKey) return sl;
       const other = sl.active === 'a' ? 'b' : 'a';
       if (sl[other]?.key === frameKey) return sl;
-      return { ...sl, [other]: { html: builtHtml, key: frameKey } };
+      return { ...sl, [other]: { html: builtHtml, key: frameKey, url: serverPreview.url ?? undefined } };
     });
+    // `serverPreview.url` is deliberately not a dependency: once this effect creates a slot for `frameKey`,
+    // that slot's `url` is locked in even if the server call for the same key resolves a moment later (the
+    // slot would already be showing the `srcDoc` build by then; swapping `src=` under it would reload it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buffered, builtHtml, frameKey]);
 
   if (!snapshot) return null;
@@ -248,7 +287,7 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
   const frameReady = (el: HTMLIFrameElement | null) => {
     // In look-only mode only the built document counts (an empty first page can fire load too).
     const d = el?.contentDocument;
-    if (!pv.scripts && (!d || d.URL !== 'about:srcdoc')) return false;
+    if (!pv.scripts && (!d || !isLoadedPreviewUrl(d.URL))) return false;
     frame.current = el;
     previewHandle.frame = el;
     if (!pv.scripts && previewHandle.pendingScroll && d?.defaultView) { setScroll(d.defaultView, previewHandle.pendingScroll); previewHandle.pendingScroll = null; }
@@ -268,10 +307,10 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
         className={active ? 's3-frame is-front' : 's3-frame is-back'}
         title={IFRAME_ATTRS.title}
         sandbox={sandboxFlags(false)}
-        srcDoc={sl.html}
+        {...(sl.url ? { src: sl.url } : { srcDoc: sl.html })}
         referrerPolicy={IFRAME_ATTRS.referrerPolicy}
         allow={IFRAME_ATTRS.allow}
-        {...({ csp: cspFor(false) } as object)}
+        {...(sl.url ? {} : { csp: cspFor(false) } as object)}
         {...(active ? {} : { 'aria-hidden': true, tabIndex: -1 })}
         style={{ width: pv.width === 0 ? '100%' : `${pv.width}px` }}
         onLoad={(e) => {
@@ -279,7 +318,7 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
           if (active) { frameReady(el); return; }
           // The hidden frame finished: keep the reader's place, then swap and drop the old frame.
           const d = el.contentDocument;
-          if (!d || d.URL !== 'about:srcdoc') return;
+          if (!d || !isLoadedPreviewUrl(d.URL)) return;
           const old = previewHandle.frame?.contentWindow;
           if (!previewHandle.pendingScroll && old) { try { previewHandle.pendingScroll = { x: old.scrollX, y: old.scrollY }; } catch { /* gone */ } }
           setSlots((cur) => (cur[id]?.key === sl.key ? { active: id, [id]: sl } as typeof cur : cur));
@@ -304,7 +343,7 @@ export function SandboxPanel({ preview, pad, variant = 'full' }: SandboxPanelPro
         onLoad={() => {
           // In look-only mode only the built document counts (an empty first page can fire load too).
           const d = frame.current?.contentDocument;
-          if (!pv.scripts && (!d || d.URL !== 'about:srcdoc')) return;
+          if (!pv.scripts && (!d || !isLoadedPreviewUrl(d.URL))) return;
           previewHandle.frame = frame.current;
           if (!pv.scripts && previewHandle.pendingScroll && d?.defaultView) { setScroll(d.defaultView, previewHandle.pendingScroll); previewHandle.pendingScroll = null; }
           previewInfoStore.update((i) => ({ ...i, ready: true, buildId: i.buildId + 1 }));

@@ -35,7 +35,6 @@ import { runOver, windowStates } from '../../store/areaCrew';
 import { onWindow } from '../../store/crewAssign';
 import { areaLabel, type AreaId } from '../../store/shellView';
 import { useStudioStore } from '../../store/useStudioStore';
-import { onSandboxGone, previewHandle } from '../../edit/previewHandle';
 import { isActive } from '../../store/workSlice';
 import type { CrewRunLive } from '../CrewRunPanel';
 import { Icon } from '../screen3/icons';
@@ -196,9 +195,6 @@ export default function Screen5({ area, live }: Screen5Props) {
   // Pop-ups portal into this screen's own layer, which exists only after the first render.
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
-  // The Sandbox clears its measuring hooks as it unmounts (after this screen's last render): draw again then.
-  const [, setSandboxGone] = useState(0);
-  useEffect(() => onSandboxGone(() => setSandboxGone((n) => n + 1)), []);
   const say = (text: string) => setSaid((s) => ({ n: s.n + 1, text }));
 
   const windowsOf = itemWindowsIn(state);
@@ -336,8 +332,8 @@ export default function Screen5({ area, live }: Screen5Props) {
               <button type="button" onClick={() => { held.current.set(proposal.id, false); setDismissed(null); }}>Show the change that waits for your Approve</button>
             </p>
           )}
-          {/* Design 6.3: with the Preview closed the crew cannot measure the page (visual fixes are skipped). */}
-          {live && !previewOpen && previewHandle.canMeasureNow === null && <p className="s5-hint">Open Preview to let the crew measure the page.</p>}
+          {/* Row S3 (Phase 5 B4): the mini preview now measures automatically while the pop-up is closed, so the
+              old "Open Preview to let the crew measure the page" hint no longer applies and was removed. */}
           {live
             ? (
               <Screen5Dashboard
@@ -347,6 +343,7 @@ export default function Screen5({ area, live }: Screen5Props) {
                 crew={scopedCrew}
                 assistant={live.assistant}
                 snapshot={live.snapshot}
+                preview={live.preview}
                 notice={live.notice}
                 narrationLines={lines}
                 log={state.log}

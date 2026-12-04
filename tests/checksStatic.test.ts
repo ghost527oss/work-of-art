@@ -17,10 +17,14 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(
 const SRC = walk('src');
 const CHECK_AND_PREVIEW = SRC.filter((p) => p.startsWith('src/engine/checks/') || p.startsWith('src/preview/'));
 const ALL_3B1 = [...CHECK_AND_PREVIEW, 'src/engine/mediaRefs.ts', 'src/engine/imageSniff.ts', 'src/engine/mediaLoader.ts'];
+// Phase 5 B4 deliberately adds one real network call to the preview pipeline: `useServerPreview.ts` fetches
+// `/api/preview` to get the sanitized document from the server, with an immediate `srcDoc` fallback on any
+// failure. Every other file under `src/preview/` stays exactly as offline and pure as 3B-1 required.
+const NETWORK_EXEMPT_3B1 = new Set(['src/preview/useServerPreview.ts']);
 
 describe('3B-1 static checks', () => {
   it('no eval, new Function, innerHTML, dangerouslySetInnerHTML, fetch, XMLHttpRequest, process.env, or engine/live import in the checks and the preview code', () => {
-    for (const p of CHECK_AND_PREVIEW) {
+    for (const p of CHECK_AND_PREVIEW.filter((f) => !NETWORK_EXEMPT_3B1.has(f))) {
       const code = stripComments(read(p));
       expect(code, p).not.toMatch(/\beval\s*\(/);
       expect(code, p).not.toMatch(/new\s+Function\b/);
@@ -28,6 +32,15 @@ describe('3B-1 static checks', () => {
       expect(code, p).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|process\.env|import\.meta\.env/);
       expect(code, p).not.toMatch(/from\s+['"][^'"]*engine\/live/);
       expect(code, p).not.toMatch(/\/api\/assistant|aiAssistant|mockAssistant/);
+    }
+  });
+  it('the one network-exempt preview file calls only /api/preview, reads no environment, and never imports engine/live', () => {
+    for (const p of NETWORK_EXEMPT_3B1) {
+      const code = stripComments(read(p));
+      expect(code, p).toMatch(/fetchImpl\(\s*'\/api\/preview'/);
+      expect(code, p).not.toMatch(/process\.env|import\.meta\.env/);
+      expect(code, p).not.toMatch(/from\s+['"][^'"]*engine\/live/);
+      expect(code, p).not.toMatch(/XMLHttpRequest|WebSocket|EventSource|sendBeacon/);
     }
   });
   it('no eval( or new Function( anywhere in src, and no dangerouslySetInnerHTML in any component', () => {

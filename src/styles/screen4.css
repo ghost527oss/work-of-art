@@ -836,14 +836,6 @@
   margin: 0 0 0.75rem;
 }
 
-.s5-root .s5-hint {
-  margin: 0 0 0.6rem;
-  padding: 0.3rem 0.6rem;
-  border-left: 3px solid var(--s3-ember);
-  color: var(--s3-dim);
-  font-size: 0.84rem;
-}
-
 /* ---------- @node: F17.11 Phase 5 E3/E4: the compact dashboard ----------
    Order, top to bottom: the mini still preview, a hairline, the locked icon dock with its one status line, a
    hairline, then the drawer. Reuses the Screen 3 .s3-btn gold-stroke icon buttons as-is; no new colours. */

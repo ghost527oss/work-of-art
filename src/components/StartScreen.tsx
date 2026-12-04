@@ -12,6 +12,8 @@ import type { SavedRow, SessionRecord } from '../store/sessionRecord';
 import { ResumeBanner } from './ResumeBanner';
 import { SavedDataPanel } from './SavedDataPanel';
 import { LandingScene } from './screen1/LandingScene';
+import { PermissionDialog } from './screen1/PermissionDialog';
+import { usePermissionGate } from '../hooks/usePermissionGate';
 
 export interface StartSessionProps {
   record?: SessionRecord;
@@ -61,11 +63,14 @@ export function StartScreen({ onSubmit, onSample, session }: StartScreenProps) {
   const note = lastEntry?.action === 'ingest_cancelled' ? lastEntry.message : '';
   const repoDialog = useRef<HTMLDialogElement>(null);
   const menuDialog = useRef<HTMLDialogElement>(null);
+  // Phase 5 B4: the upfront permission gate. It holds the submit/sample action until Allow, so the crew's
+  // automatic Start/Stop icon (Phase 5 E4) never needs its own confirmation later in the session.
+  const permission = usePermissionGate();
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    setError(onSubmit(text) ?? '');
+    permission.actions.guard(() => setError(onSubmit(text) ?? ''));
   }
 
   return (
@@ -122,7 +127,7 @@ export function StartScreen({ onSubmit, onSample, session }: StartScreenProps) {
                 </option>
               ))}
             </select>
-            <button type="button" disabled={busy} onClick={() => onSample(sampleId)}>
+            <button type="button" disabled={busy} onClick={() => permission.actions.guard(() => onSample(sampleId))}>
               Use sample
             </button>
           </section>
@@ -130,6 +135,8 @@ export function StartScreen({ onSubmit, onSample, session }: StartScreenProps) {
           <CloseButton onClose={() => menuDialog.current?.close()} />
         </div>
       </dialog>
+
+      <PermissionDialog open={permission.open} onAllow={permission.actions.allow} onRefuse={permission.actions.refuse} />
     </main>
   );
 }

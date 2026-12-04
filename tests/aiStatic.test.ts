@@ -33,7 +33,8 @@ describe('environment and provider access stay on the server', () => {
     // Two data files mention it as text: the sample repository's server code and a lesson card. They never read it.
     const DATA = new Set(['src/data/sampleRepos.ts', 'src/skillbook/playbook.ts']);
     const hits = ALL.filter((p) => !DATA.has(p) && /process\.env/.test(read(p)));
-    expect(hits.sort()).toEqual(['api/assistant.ts', 'api/repo.ts']);
+    // Phase 5 B4 added api/preview.ts, a third Vercel entry point (also { fetch(request) { ...process.env... } }).
+    expect(hits.sort()).toEqual(['api/assistant.ts', 'api/preview.ts', 'api/repo.ts']);
   });
   it('provider host names appear only in the provider table', () => {
     const hits = ALL.filter((p) => /generativelanguage\.googleapis\.com|api\.groq\.com|openrouter\.ai\/api/.test(read(p)));
@@ -152,10 +153,10 @@ describe('the run bookmark is the only new browser storage (F14.11)', () => {
     const named = SRC.filter((p) => read(p).includes('patchbay.run.v1')).sort();
     expect(named).toEqual(['src/store/runStorage.ts', 'src/store/sessionRecord.ts']);
   });
-  it('the app uses six storage keys in all (the five of Phase 2 and the run bookmark)', () => {
+  it('the app uses seven storage keys in all (the five of Phase 2, the run bookmark, and Phase 5 B4\'s permission choice)', () => {
     const keys = new Set<string>();
     for (const p of SRC) for (const m of read(p).matchAll(/'(patchbay\.[a-z-]+\.v\d+)'/g)) keys.add(m[1]!);
-    expect([...keys].sort()).toEqual(['patchbay.corrections.v1', 'patchbay.journal.v1', 'patchbay.run.v1', 'patchbay.session.v1', 'patchbay.studio-layout.v1', 'patchbay.work.v1']);
+    expect([...keys].sort()).toEqual(['patchbay.corrections.v1', 'patchbay.journal.v1', 'patchbay.permissions.v1', 'patchbay.run.v1', 'patchbay.session.v1', 'patchbay.studio-layout.v1', 'patchbay.work.v1']);
   });
   it('every new F14.11 source file has its node tag', () => {
     for (const p of ['src/store/runStorage.ts', 'src/store/runResume.ts', 'src/hooks/useRunResume.ts']) expect(raw(p), p).toContain('@node: F14.11');
