@@ -1475,7 +1475,7 @@ Known limits (Unverified or not done): text buttons *inside* panel content (AI C
 - verify: `npx vitest run tests/shapeModel.test.ts tests/editDock.test.tsx tests/screen3Polish.test.tsx && npm run typecheck`
 
 ## F17 — Screen 4 Skeleton Crew, loading screens A and B, Screen 5 link (Phase 4)
-plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 built** ("Go W6 to W9", 2026-12-03; branch `feat/phase4-screen4-3d`, stacked on PR #19). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
+plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 built (PR #20). F17.10 and F17.11 approved for modification** ("Go W10 to W11", 2026-12-03, option (a) for Q8). Earlier: ("Go W6 to W9", 2026-12-03; branch `feat/phase4-screen4-3d`, stacked on PR #19). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
 Contract: A full-screen dark Screen 4 on the user's spider-web picture.
 - Screen 4 is minimal: the Return ring, a static preview card, the portal, the skeletons, the windows, and the spiders. Every run control lives on Screen 5.
 - Four 3D skeletons come out of a violet 3D portal at the bottom-left, under a timed bloom.
@@ -1571,14 +1571,16 @@ Shared invariants:
 ### F17.10 — Automation only on lit blocks (E1 and E2, approved)
 - Outputs: `StartOptions.areas`; `stop({ keepBookmark })`; `useAreaCrew`; per-window Stop and Complete on Screen 4 (`stopWindow`, `completeWindow`)
 - Invariants: only the listed areas are queued; plain `stop()` is unchanged; loop steps, gates, approval, quota pause, try cap, Undo run, and the AI adapter are unchanged; every crew test passes
-- Files: `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{WindowBlock,Screen4}.tsx`, `src/store/crewAssign.ts`
+- Files: `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{WindowBlock,Screen4}.tsx`, `src/store/{areaCrew,crewRunState}.ts`, `src/engine/areaBugs.ts`, `src/styles/screen4.css`
+- As built: Q8 option (a), with no E3. A stopped window's items are skipped per item (`areasNow`), and its waiting item is rejected. Runs started from Screen 4 have no code consent. A finished window does not restart until a skeleton is placed again.
 - Depends on: F17.6, F17.3, F14
 - verify: `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
 
 ### F17.11 — Screen 5 shell with every run control
 - Outputs: a full-screen Screen 5 on the Screen 3 gradient; a top row (Return, Back through Loading A, title, Preview, Stop / Complete menu); the arena; a side panel that scrolls inside itself, with every R10.2 control; the approval pop-up; the Preview pop-up (mounted only on click); the lazy code part
-- Invariants: the Sandbox is unmounted when Preview closes; the stop items are disabled when no run is active
-- Files: `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/{DomainScreen,CrewControls,StudioLayout}.tsx`, `screen4.css`
+- Invariants: the Sandbox is unmounted when Preview closes; the stop items are disabled when no run is active; the page never scrolls (the side panel scrolls inside itself); Escape on a pop-up or the menu never leaves the screen; no Stop bar on any screen
+- As built: the side panel holds `LiveScreen5`; the approval card is in a pop-up; Complete is the per-window Complete (the other windows keep working); a start from the Run panel works on the lit windows; the pop-ups use the screen's own `.s3-layer`
+- Files: `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/{DomainScreen,StudioLayout}.tsx`, `src/components/screen3/icons.tsx` (`stopMenu`), `src/three/scenePrep.ts` (`s5-code`), `screen4.css`
 - Depends on: F17.1, F17.3
 - verify: `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 

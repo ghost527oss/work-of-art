@@ -1,5 +1,6 @@
 // @node: F1.7
 // @node: F17.2 (Screen 4's pictures are prepared by Loading A; Screen 5 adds its parts in F17.11 and F17.12)
+// @node: F17.11 (the Screen 5 code part)
 // @node: F17.3 (`task` parts: real work that is not a download, such as loading a screen's code chunk)
 // @node: F17.7 (Screen 4's 3D kit parts; releaseScreen also frees what a screen's own loaders hold)
 // Phase 4: staged preparation of the next screens' heavy parts (3D models, textures, images),
@@ -82,6 +83,8 @@ export const PREP_PARTS: readonly PrepPart[] = [
   { id: 's4-walk', screen: 4, kind: 'task', url: 'task:s4-walk', label: 'Walk and jump moves', run: async (s) => { await (await import('./crewPrep')).loadRig('movement', s); } },
   { id: 's4-spider', screen: 4, kind: 'task', url: 'task:s4-spider', label: 'Spider and fur', run: async (s) => { await (await import('./crewPrep')).loadSpider(s); } },
   { id: 's4-shaders', screen: 4, kind: 'task', url: 'task:s4-shaders', label: '3D shaders', run: async (s) => { await (await import('./crewPrep')).compileKit(s); } },
+  // @node: F17.11 Screen 5's code chunk (Loading B); the fight kit parts come with F17.12.
+  { id: 's5-code', screen: 5, kind: 'task', url: 'task:s5-code', label: 'Screen 5 code', run: async () => { await import('../components/screen5/Screen5'); } },
 ];
 
 /** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */

@@ -19,6 +19,9 @@ import { practiceContent } from '../engine/practiceScript';
 import { decideKeep, visualKeysOf, visualValuesOf, type KeepReason } from '../engine/runVerify';
 import type { Finding } from '../engine/scanFindingTypes';
 import { crewStartState, mergedFindings } from '../engine/scanView';
+import { findingsInAreas, windowsOfFindings } from '../engine/areaBugs';
+import { applyCorrections } from '../engine/understandingView';
+import type { AreaId } from '../store/shellView';
 import { isTemplateId, type TemplateId } from '../config/knowledgeLimits';
 import { DESIGN_NOTES, designFinding, designTarget, templateIdOfDesignItem } from '../engine/designTarget';
 import { currentKeys, isHtmlOrCss, keepTargetOf, runAutoApply, scanFindingsOf, type AutoApplyDeps, type AutoApplyResult, type MeasureOutcome } from '../store/autoApply';
@@ -170,7 +173,20 @@ export interface StartOptions {
    * and the code-lines consent, and is judged by the three-width re-measure like a visual fix. An unknown id is ignored.
    */
   design?: { templateId: string };
+  /**
+   * F17.10 (E1): work only on the findings of these Screen 4 windows (each finding counts in every window it belongs to,
+   * as the window counts do). The Design upgrade item is kept only with `frontend`. `[]` is refused. A resumed run needs none.
+   */
+  areas?: readonly AreaId[];
+  /**
+   * F17.10 (Q8, option a): the windows still wanted, read before each item. An item none of whose windows is still wanted is
+   * skipped ("Skipped: this window was stopped."), so Stop on one window leaves the others running. Only read with `areas`.
+   */
+  areasNow?: () => readonly AreaId[];
 }
+
+/** F17.10 (E2): Stop and Save keeps the run bookmark, so Resume run can offer the rest. */
+export interface StopOptions { keepBookmark?: boolean }
 
 export interface ActionResult { ok: boolean; reason?: string }
 
@@ -191,7 +207,7 @@ export interface CrewRunController {
   rejectRecipe(itemId: string): ActionResult;
   /** The **Continue** button after the daily limit (`crewRun.status === 'paused_quota'`): once per stop. Re-opens the AI items that were not tried. */
   continueAfterQuota(): ActionResult;
-  stop(): void;
+  stop(opts?: StopOptions): void;
   dispose(): void;
   getState(): { runId: string | null; active: boolean; stopReason: string | null; crew: CrewRunState | null };
   /** Resolves when the loop of the current run has ended (finished, stopped, or disposed). */
@@ -277,6 +293,11 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   let decision: { itemId: string; settle(value: 'apply' | 'reject' | 'stop'): void } | null = null;
   let abort = new AbortController();
   let codeConsent = false;
+  /** F17.10: each queued finding's windows, and the windows still wanted (null: the run is not limited to windows). */
+  let windowsOf: Map<string, ReadonlySet<AreaId>> | null = null;
+  let areasNow: (() => readonly AreaId[]) | null = null;
+  /** F17.10 (E2): this stop keeps the bookmark. */
+  let keepOnStop = false;
   /** A stage hit the daily limit while it worked on an item: the loop pauses the run after the item. */
   let quotaRequested = false;
   /** The Deep Audit hit the daily limit: the run goes on with the free items and pauses before the first AI item. */
@@ -491,11 +512,14 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
   /** Ends the run as stopped. Safe to call twice. Uses the existing stop logic (rejects a waiting proposal, cancels the AI request). */
   function finalize(): void {
     if (finalized || runId === null || interrupt === null) return;
+    // E2: Stop and Save writes the bookmark here, once any in-flight change has settled (an Autopilot keep or undo), so
+    // it lists exactly what is left.
+    if (keepOnStop) saveBookmark();
     finalized = true;
     const why = interrupt;
     releaseSubscription();
     cancelWaiters();
-    clearBookmark(); // a stopped run is not resumable
+    if (!keepOnStop) clearBookmark(); // a stopped run is not resumable, unless it was Stop and Save (E2)
     let cancelAi = false;
     store.update((s0) => {
       let s = s0;
@@ -513,7 +537,8 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       }
       const c = ours(s);
       if (c) s = { ...s, crewRun: stopRunState(c, mergedFindings(s).map((f) => f.id)) };
-      return { ...s, ...withLog(s, clock.now(), { action: 'crew_run_stopped', status: 'info', message: `Run ${runId} stopped. ${CREW_NOTES[why.note]}` }) };
+      const message = keepOnStop ? `Run ${runId} stopped and saved.` : `Run ${runId} stopped. ${CREW_NOTES[why.note]}`;
+      return { ...s, ...withLog(s, clock.now(), { action: 'crew_run_stopped', status: 'info', message }) };
     });
     if (cancelAi) deps.cancelAI();
     phase = 'ended';
@@ -935,6 +960,16 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
     };
   }
 
+  /** F17.10: is at least one of this item's windows still wanted? Always true for a run not limited to windows. */
+  function stillWanted(item: CrewItem): boolean {
+    if (!windowsOf || !areasNow) return true;
+    const mine = windowsOf.get(item.id);
+    if (!mine) return true;
+    let now: readonly AreaId[];
+    try { now = areasNow(); } catch { return true; }
+    return now.some((a) => mine.has(a));
+  }
+
   async function runItem(first: CrewItem): Promise<void> {
     const item = itemNow(first.id) ?? first;
     if (item.status !== 'queued') {
@@ -946,6 +981,12 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       // The notice was declined during the audit: the AI items of this run are skipped (the same words the AI stage uses).
       mark(item.id, 'skipped', 'skippedNotice');
       logSkipped(item, CREW_NOTES.skippedNotice);
+      return;
+    }
+    if (!stillWanted(item)) {
+      // F17.10: its window was stopped on Screen 4; the run goes on with the other windows.
+      mark(item.id, 'skipped', 'skippedWindowStopped');
+      logSkipped(item, CREW_NOTES.skippedWindowStopped);
       return;
     }
     mark(item.id, 'working', 'working');
@@ -979,7 +1020,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       const item = crew ? currentItem(crew) : undefined;
       if (!item) break;
       // The audit hit the daily limit: nothing more goes to the AI. The run pauses before the first AI item that would be sent.
-      if (item.stage === 'ai' && item.status === 'queued' && quotaPending && !noticeDeclined) { pauseQuota(); return; }
+      if (item.stage === 'ai' && item.status === 'queued' && quotaPending && !noticeDeclined && stillWanted(item)) { pauseQuota(); return; }
       await runItem(item);
       if (checkpoint()) return;
       if (quotaRequested) { pauseQuota(); return; }
@@ -1015,13 +1056,20 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       if (checkpoint()) return;
       const state = store.getState();
       const findings = mergedFindings(state);
+      // F17.10 (E1): only the findings of the chosen windows (the known ids below stay every finding).
+      const files = state.understanding.result ? applyCorrections(state.understanding.result, state.understanding.corrections) : [];
+      const scoped = opts.areas ? findingsInAreas(findings, opts.areas, files) : findings;
+      windowsOf = opts.areas ? windowsOfFindings(scoped, files) : null;
       const resumeIds = opts.resumeFrom?.remainingIds;
       // 3B-2: the optional Design upgrade item. A resumed run takes it from the saved ids (only a known template id is ever accepted).
-      const wantedTemplate: TemplateId | null = opts.design && isTemplateId(opts.design.templateId)
+      const templateFor: TemplateId | null = opts.design && isTemplateId(opts.design.templateId)
         ? opts.design.templateId
         : (resumeIds?.map((id) => templateIdOfDesignItem(id)).find((t): t is TemplateId => t !== null) ?? null);
+      // A run limited to windows keeps the Design upgrade only with the Frontend window.
+      const wantedTemplate = opts.areas && !opts.areas.includes('frontend') ? null : templateFor;
       const designItem = wantedTemplate !== null ? designFor(wantedTemplate, state) : null;
-      const allFindings = designItem ? [...findings, designItem] : findings;
+      if (designItem && windowsOf) windowsOf.set(designItem.id, new Set<AreaId>(['frontend']));
+      const allFindings = designItem ? [...scoped, designItem] : scoped;
       const restricted = resumeIds ? restrictToRemaining(allFindings, resumeIds) : null;
       const built0 = buildCrewQueue({
         findings: restricted ? restricted.findings : allFindings,
@@ -1087,6 +1135,7 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       const wantsAutopilot = opts.mode === 'autopilot';
       if (wantsAutopilot && opts.confirmed !== true) return { ok: false, reason: 'Autopilot needs your confirmation first.' };
       if (opts.resumeFrom && !RUN_ID.test(opts.resumeFrom.runId)) return { ok: false, reason: 'The saved run id is not valid.' };
+      if (opts.areas && opts.areas.length === 0 && !opts.resumeFrom) return { ok: false, reason: 'Place a skeleton on a window first.' };
       const gate = crewStartState(store.getState(), deps.selfEditing());
       if (!gate.enabled) return { ok: false, reason: gate.reason ?? 'The run could not start.' };
       const id = opts.resumeFrom ? opts.resumeFrom.runId : newRunId(deps.newId());
@@ -1118,6 +1167,9 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       quotaPending = false;
       noticeDeclined = false;
       pendingChunks = [];
+      windowsOf = null;
+      areasNow = opts.areas && opts.areasNow ? opts.areasNow : null;
+      keepOnStop = false;
       const w = store.getState().work;
       seen = { applied: w.applied, undone: w.undone, proposalId: null };
       ui.setState({ stopReason: null, deepAuditRequested: opts.deepAudit === true, recipeWaiting: null });
@@ -1170,7 +1222,9 @@ export function createCrewRunController(input: CrewRunDepsInput & { ui?: Store<C
       return { ok: true };
     },
 
-    stop() {
+    stop(opts = {}) {
+      // E2: the keep flag is honoured even when a stop is already on its way (the run ends at its next checkpoint).
+      if (opts.keepBookmark === true && !disposed && active() && !finalized) keepOnStop = true;
       if (disposed || !active() || interrupted()) return;
       raise('stop', 'stopYou');
       // An in-flight Autopilot change finishes its keep-or-undo decision first; the loop then ends the run.
@@ -1211,7 +1265,8 @@ export interface CrewRunActions {
   rejectRecipe(itemId: string): ActionResult;
   /** The Continue button after the daily limit (`crewRun.status === 'paused_quota'`). */
   continueAfterQuota(): ActionResult;
-  stop(): void;
+  /** `{ keepBookmark: true }` is Stop and Save (F17.10, E2); plain stop clears the bookmark. */
+  stop(opts?: StopOptions): void;
 }
 
 export interface UseCrewRunOptions {
@@ -1247,7 +1302,7 @@ export function useCrewRun(options: UseCrewRunOptions = {}): { actions: CrewRunA
     applyRecipe: (itemId) => ref.current?.applyRecipe(itemId) ?? NOT_READY,
     rejectRecipe: (itemId) => ref.current?.rejectRecipe(itemId) ?? NOT_READY,
     continueAfterQuota: () => ref.current?.continueAfterQuota() ?? NOT_READY,
-    stop: () => ref.current?.stop(),
+    stop: (opts) => ref.current?.stop(opts),
   }), []);
   useEffect(() => {
     const st = optionsRef.current.deps?.store ?? studioStore;

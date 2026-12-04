@@ -3,6 +3,7 @@
 // @node: F9.10 (Learn more passed to the finding detail)
 // @node: F10.5 (the scan also starts when Screen 5 opens, so a restore straight to Screen 5 has findings)
 // @node: F17.3 (the run controls that left Screen 4 are shown here, under the area's own content)
+// @node: F17.11 (the new Screen 5 shows LiveScreen5 in its side panel, with the approval card in a pop-up)
 // Screen 5 (Domain Debugging): one area. No toolbar here.
 import { useEffect, useState } from 'react';
 import { areaCounts, findingsForArea, mergedFindings } from '../engine/scanView';
@@ -39,7 +40,18 @@ export interface DomainScreenProps {
   live?: LiveDomain;
 }
 
-function LiveScreen5({ area, live }: { area: AreaId; live: LiveDomain }) {
+export interface LiveScreen5Props {
+  area: AreaId;
+  live: LiveDomain;
+  /** F17.11: false when the screen shows the approve / reject card in its own pop-up. */
+  inlineApproval?: boolean;
+  /** F17.11: drawn between the Run panel and What was checked (the new Screen 5 puts the crew narration there). */
+  narrationInControls?: boolean;
+  /** F17.11: the area map's links (the new Screen 5 saves first). Default: open the area. */
+  onOpenArea?(area: AreaId): void;
+}
+
+export function LiveScreen5({ area, live, inlineApproval = true, narrationInControls = false, onOpenArea = shellActions.openDomain }: LiveScreen5Props) {
   const state = useStudioStore((s) => s);
   const [selected, setSelected] = useState<string | undefined>();
   const analysisStatus = state.understanding.status;
@@ -63,8 +75,8 @@ function LiveScreen5({ area, live }: { area: AreaId; live: LiveDomain }) {
       {result?.partial && <p className="partial">Partial result: {result.partialReasons.join(' ')}</p>}
       <FindingsTable area={area} findings={findings} selectedId={selected} onDetails={setSelected} />
       {selectedFinding && <FindingDetail finding={selectedFinding} onLearnMore={live.onLearnMore} />}
-      <CrewNarration entries={lines} limit={30} />
-      {proposal && proposalArea === area && (
+      {!narrationInControls && <CrewNarration entries={lines} limit={30} />}
+      {inlineApproval && proposal && proposalArea === area && (
         <ProposalCard proposal={proposal} onApprove={() => live.harness.run('approve')} onReject={() => live.harness.run('reject')} />
       )}
       <ChangesMade entries={state.work.applied.filter((e) => e.area === area)} />
@@ -72,7 +84,9 @@ function LiveScreen5({ area, live }: { area: AreaId; live: LiveDomain }) {
       {live.controls && (
         <section className="crew-controls" aria-label="Crew run">
           <h2>Crew run</h2>
-          <CrewControls live={live.controls} onOpenArea={shellActions.openDomain} />
+          <CrewControls live={live.controls} onOpenArea={onOpenArea}>
+            {narrationInControls && <CrewNarration entries={lines} limit={30} />}
+          </CrewControls>
         </section>
       )}
     </>

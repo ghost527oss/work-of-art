@@ -163,7 +163,7 @@ describe('wiring into the Studio (B9)', () => {
     shellStore.setState(INITIAL_VIEW);
   });
 
-  it('Screen 3 stops through the lava bar toggle (no Stop bar text); Screen 4 has no Stop bar (F17.3: each lit window has its own Stop); Screen 5 keeps it', () => {
+  it('Screen 3 stops through the lava bar toggle (no Stop bar text); Screen 4 has no Stop bar (F17.3: each lit window has its own Stop); Screen 5 has none either (F17.11: its Stop / Complete menu)', () => {
     seed();
     const s3 = render();
     expect(s3).not.toContain('stop-bar');
@@ -171,7 +171,8 @@ describe('wiring into the Studio (B9)', () => {
     shellStore.setState({ screen: 'skeleton' } as typeof INITIAL_VIEW);
     expect(render()).not.toContain('stop-bar');
     shellStore.setState({ screen: 'domain', area: 'frontend' } as typeof INITIAL_VIEW);
-    expect(render()).toContain('stop-bar');
+    expect(render()).not.toContain('stop-bar');
+    expect(render()).toContain('aria-label="Loading Domain Debugging"');
   });
   it('without a harness there is no Stop bar (2A look)', () => {
     seed();

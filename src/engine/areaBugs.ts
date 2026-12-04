@@ -22,6 +22,21 @@ export function securityFindingIds(findings: readonly Finding[], files: readonly
   return ids;
 }
 
+/**
+ * @node: F17.10 Every window each finding counts in (the same rule as the counts): its own areas, plus Security for a
+ * finding in a security-sensitive file. The crew run reads it to skip the items of a stopped window.
+ */
+export function windowsOfFindings(findings: readonly Finding[], files: readonly FileUnderstanding[]): Map<string, ReadonlySet<AreaId>> {
+  const sec = securityFindingIds(findings, files);
+  const out = new Map<string, ReadonlySet<AreaId>>();
+  for (const f of findings) {
+    const set = new Set<AreaId>(f.areas);
+    if (sec.has(f.id)) set.add('security');
+    out.set(f.id, set);
+  }
+  return out;
+}
+
 /** The findings of the given areas (each once). */
 export function findingsInAreas(findings: readonly Finding[], areas: readonly AreaId[], files: readonly FileUnderstanding[]): Finding[] {
   const want = new Set(areas);

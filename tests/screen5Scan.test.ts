@@ -10,7 +10,9 @@ describe('the scan on Screen 5', () => {
   it('DomainScreen calls ensure() in an effect when live (as Screen 4 does); StudioLayout passes the scan actions', () => {
     const t = readFileSync('src/components/DomainScreen.tsx', 'utf8');
     expect(t).toMatch(/useEffect\(\(\) => \{\s*live\.scan\?\.ensure\(\);\s*\}, \[live\.scan, analysisStatus, snapshotId\]\);/);
-    expect(readFileSync('src/components/StudioLayout.tsx', 'utf8')).toContain('onLearnMore: journal?.actions.openLesson, scan }');
+    // F17.11: the shell passes the scan to the lazy Screen 5, which hands it to LiveScreen5 (the effect above).
+    expect(readFileSync('src/components/StudioLayout.tsx', 'utf8')).toContain("live: harness ? { harness, scan, crew, preview, notice, onLearnMore: journal?.actions.openLesson } : undefined");
+    expect(readFileSync('src/components/screen5/Screen5.tsx', 'utf8')).toContain('scan: live.scan,');
   });
   it('a restore straight to Screen 5 ends with a finished scan and Screen 5 findings (ensure as the screen calls it, twice)', async () => {
     const r: SessionRecord = { version: 1, savedAt: 1, target: { source: 'sample', owner: 'sample', repo: 'static-site', sampleId: 'static-site' }, screen: { screen: 'domain', area: 'frontend' }, preview: { width: 768, mode: 'auto' }, notes: { crewWasActive: false, previewOnlyCount: 0 } };

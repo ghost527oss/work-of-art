@@ -11,6 +11,9 @@ import { shellStore } from '../src/hooks/useShell';
 import { INITIAL_VIEW } from '../src/store/shellView';
 import { createStore, initialState, studioStore } from '../src/store/useStudioStore';
 import { BAD_JS, scannedState } from './helpers/crewWorld';
+import { renderScreen5 } from './helpers/screen5Render';
+import { AINotice } from '../src/components/AINotice';
+import { readFileSync } from 'node:fs';
 
 const noop = () => undefined;
 const liveUi = (noticeOpen: boolean) => createStore<AssistantUiState>({
@@ -35,8 +38,10 @@ describe('first-live-request notice on the Skeleton Crew screen (A14 gate fix)',
 
   it('shows the notice with OK and Cancel above the Run panel while a request is held (the Run panel is on Screen 5 since F17.3)', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    shellStore.setState({ screen: 'domain', area: 'frontend' });
-    const m = screen(true);
+    // F17.11: Screen 5 is a lazy part; the shell hands it the notice it builds (checked here), and Screen 5 shows it.
+    expect(readFileSync('src/components/StudioLayout.tsx', 'utf8')).toContain('live: harness ? { harness, scan, crew, preview, notice,');
+    const notice = createElement(AINotice, { status: liveUi(true).getState().status, onOk: noop, onCancel: noop });
+    const m = renderScreen5('frontend', { harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew: crew as never, notice });
     expect(m).toContain('Before the first live request');
     expect(m).toContain('Your question is on hold. It is sent only when you press OK.');
     expect(m.indexOf('Before the first live request')).toBeLessThan(m.indexOf('id="run-panel-heading"'));

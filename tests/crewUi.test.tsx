@@ -21,6 +21,7 @@ import { understandingDone } from '../src/store/understandingSlice';
 import { initialState, studioStore } from '../src/store/useStudioStore';
 import { SKILLBOOK } from '../src/skillbook';
 import { snapshotOf } from './helpers/analyzeFixture';
+import { renderScreen5 } from './helpers/screen5Render';
 
 const noop = () => undefined;
 const harness = { submitText: () => false, run: noop, stop: noop };
@@ -37,6 +38,8 @@ async function seed(files: Record<string, string>) {
   return { snapshot, analysis, result };
 }
 const render = () => html(createElement(StudioLayout, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant, harness, scan }));
+/** F17.11: Screen 5 is a lazy part in the shell; its content is rendered directly with the props the shell passes. */
+const s5 = (area: 'frontend' | 'backend' | 'security' | 'api_data') => renderScreen5(area, { harness, scan });
 
 beforeEach(() => { layoutStore.setState(DEFAULT_LAYOUT); shellStore.setState(INITIAL_VIEW); });
 afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
@@ -45,10 +48,9 @@ afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INIT
 describe('the crew run controls (on Screen 5 since F17.3)', () => {
   it('shows the map, links, worker slots, Start Crew, the command box, and what was checked', async () => {
     await seed({ 'a.html': '<img src="a">\n<a href="x" target="_blank">x</a>\n' });
-    shellStore.setState({ screen: 'domain', area: 'frontend' });
-    const m = render();
-    expect(m).toContain('Skeleton Crew');
-    expect(m).toContain('stop-bar');
+    const m = s5('frontend');
+    expect(m).toContain('Back to Skeleton Crew');
+    expect(m).not.toContain('stop-bar'); // F17.11: the Stop / Complete menu replaces the Stop bar
     expect(m).toContain('Scan is up to date: 2 findings from 29 checks over 1 files.');
     for (const a of ['Frontend', 'Backend', 'Security', 'APIs &amp; Data']) expect(m).toContain(`${a} crew`);
     expect(m).toContain('Workers take turns in this version.');
@@ -63,36 +65,36 @@ describe('the crew run controls (on Screen 5 since F17.3)', () => {
   it('Start Crew is disabled with the reason while there is no scan', async () => {
     await seed({ 'a.html': '<p>x</p>\n' });
     studioStore.update((s) => ({ ...s, scan: idleScan() }));
-    shellStore.setState({ screen: 'domain', area: 'frontend' });
-    const m = render();
+    const m = s5('frontend');
     expect(m).toMatch(/<button[^>]*disabled[^>]*>Start Crew<\/button>/);
     expect(m).toContain('Open Skeleton Crew and wait for the scan first.');
   });
   it('shows the stale, running, and failed scan lines', async () => {
     await seed({ 'a.html': '<p>x</p>\n' });
-    shellStore.setState({ screen: 'domain', area: 'frontend' });
     studioStore.update((s) => ({ ...s, understanding: { ...s.understanding, corrections: { 'a.html': ['backend'] } } }));
-    expect(render()).toContain('Out of date: labels changed.');
+    expect(s5('frontend')).toContain('Out of date: labels changed.');
     studioStore.update((s) => ({ ...s, scan: { ...s.scan, status: 'running', progress: { done: 2, total: 5 } } }));
-    expect(render()).toContain('Scanning 2 of 5 files.');
+    expect(s5('frontend')).toContain('Scanning 2 of 5 files.');
     studioStore.update((s) => ({ ...s, scan: { ...s.scan, status: 'failed', error: 'The scan could not finish.' } }));
-    expect(render()).toContain('Scan failed: The scan could not finish.');
+    expect(s5('frontend')).toContain('Scan failed: The scan could not finish.');
   });
 });
 
 describe('Screen 5', () => {
   it('lists findings with Details, "also in", and the request trace for APIs & Data', async () => {
     await seed({ 'a.html': '<img src="a">\n<a href="x" target="_blank">x</a>\n', 's.js': "const app = require('express')();\napp.get('/x', h);\n", 'c.js': "fetch('/x');\n" });
-    shellStore.setState({ screen: 'domain', area: 'security' });
-    const sec = render();
+    const sec = s5('security');
     expect(sec).toContain('Link opening a new tab without protection');
     expect(sec).toContain('Auto-supported');
     expect(sec).toContain('<th scope="col">Details</th>');
     expect(buttons(sec)).toContain('Details');
     expect(sec).toContain('Type undo to reverse the latest change.');
+    expect(s5('api_data')).toContain('Request trace');
+    expect(s5('api_data')).toContain('GET /x');
+    // the shell shows Screen 5 through its lazy part (no Stop bar)
     shellStore.setState({ screen: 'domain', area: 'api_data' });
-    expect(render()).toContain('Request trace');
-    expect(render()).toContain('GET /x');
+    expect(render()).toContain('aria-label="Loading Domain Debugging"');
+    expect(render()).not.toContain('stop-bar');
   });
   it('the finding detail shows proof and the certainty in words', async () => {
     const { result } = await seed({ 'a.html': '<img src="a">\n' });

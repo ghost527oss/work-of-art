@@ -202,11 +202,18 @@ Rules for every task:
   1. Make the E1 and E2 changes (design 11.1, 11.2).
   2. Write `useAreaCrew` (design 11.3), and `stopWindow` and `completeWindow` (design 11.4, open question Q8).
 - **Tests:** `tests/crewAreas.test.ts`, `tests/crewStopSave.test.ts`, `tests/areaCrew.test.ts` (including stopping one window of a multi-window run), and every existing `tests/crew*` file, plus `tests/runResume.test.ts` and `tests/harnessUi.test.tsx`.
+- **As built (option (a) chosen, design 11.5):**
+  - files: `src/store/areaCrew.ts` (memory-only window state); `windowsOfFindings` in `src/engine/areaBugs.ts`; the note key `skippedWindowStopped` in `src/store/crewRunState.ts`; and the stopped and complete looks in `WindowBlock.tsx` and `screen4.css`;
+  - `crewAssign.ts` is unchanged: its last-skeleton refusal reads the run's live windows through `setRunAreasSource`.
 - **Verify:** `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
 
 ## W11 (F17.11) Screen 5 shell with every run control
 - **Scope:** `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/DomainScreen.tsx`, `src/components/CrewControls.tsx`, `src/components/StudioLayout.tsx` (lazy Screen 5, the Screen 5 code part, the Stop bar removed), `screen4.css` (`.s5-*`).
 - **Tests:** `tests/screen5Shell.test.tsx` (every R10.2 control; Preview mounts only on click and unmounts on close; the menu order and disabled states), `tests/screen5Scan.test.ts`, `tests/screens.test.tsx`, and `tests/crewUi.test.tsx` (edited where it reads the old Screen 5 page).
+- **As built (design 15.1):**
+  - the `stopMenu` icon is in `screen3/icons.tsx`; `LiveScreen5` is exported from `DomainScreen.tsx` with `inlineApproval` and `narrationInControls`;
+  - `CrewControls.tsx` is unchanged;
+  - `tests/helpers/screen5Render.ts` renders the lazy screen directly, and the old Screen 5 tests (`crewUi`, `crewRunUi`, `crewNoticeOnSkeleton`, `harnessUi`, `screen4Shell`, `studioLayout`, `screen5Scan`, `transitionLoading`) were moved to the new screen.
 - **Verify:** `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
 ## W12 (F17.12) Screen 5 fight and victory

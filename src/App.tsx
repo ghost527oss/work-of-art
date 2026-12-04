@@ -10,6 +10,7 @@
 // @node: F9.10 (calls useJournal and useExports once)
 // @node: F10.7 (calls useSessionRestore once; composes Back to Start and Reset session)
 // @node: F14.12 (calls useCrewRun and useRunResume once; registers the controller with the harness)
+// @node: F17.10 (calls useAreaCrew once; the harness's `start crew` goes through it)
 // Switches between the Start, Loading, and Studio screens from the store's experience
 // stage. One ingestion hook instance and one assistant hook instance serve every screen.
 // Phase 4 Screen 2: the loading street stays up after the store moves to the Studio, until
@@ -23,6 +24,7 @@ import { useAIHandoff } from './hooks/useAIHandoff';
 import { useAssistant } from './hooks/useAssistant';
 import { useHarness, type CrewBridge } from './hooks/useHarness';
 import { useCrewRun } from './hooks/useCrewRun';
+import { areaCrewActions, useAreaCrew } from './hooks/useAreaCrew';
 import { useRunResume } from './hooks/useRunResume';
 import { useUnderstanding } from './hooks/useUnderstanding';
 import { useScan } from './hooks/useScan';
@@ -45,11 +47,21 @@ export function App() {
   const crewBridge = useRef<CrewBridge | null>(null);
   const harness = useHarness(assistant, crewBridge);
   const crewRun = useCrewRun({ assistant });
-  const runResume = useRunResume(crewRun.actions);
+  // F17.10: Resume run works on the lit windows too, so Stop and Complete per window keep working after a resume.
+  const resumeCrew = useMemo(() => ({ start: (opts?: Parameters<typeof crewRun.actions.start>[0]) => areaCrewActions.start(opts) }), []);
+  const runResume = useRunResume(resumeCrew);
   useEffect(() => {
-    crewBridge.current = { start: crewRun.actions.start, stop: crewRun.actions.stop };
+    // F17.10: `start crew` works on the lit Screen 4 windows (all findings when none is lit).
+    crewBridge.current = { start: (opts) => areaCrewActions.start(opts), stop: crewRun.actions.stop };
     return () => { crewBridge.current = null; };
   }, [crewRun.actions]);
+  // @node: F17.10 Automation only on lit windows, with Stop and Complete per window.
+  const areaCrewRun = useMemo(() => ({
+    start: crewRun.actions.start, stop: crewRun.actions.stop, rejectRecipe: crewRun.actions.rejectRecipe,
+    recipeWaiting: () => crewRun.ui.getState().recipeWaiting,
+  }), [crewRun.actions, crewRun.ui]);
+  const areaHarness = useMemo(() => ({ stop: harness.stop, run: (name: 'reject') => harness.run(name) }), [harness]);
+  useAreaCrew(areaCrewRun, areaHarness);
   const crew = useMemo(() => ({ run: crewRun, resume: runResume }), [crewRun, runResume]);
   useAIHandoff(assistant, harness);
   const understanding = useUnderstanding();

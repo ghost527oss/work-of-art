@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderScreen5 } from './helpers/screen5Render';
 import { ChangesMade } from '../src/components/ChangesMade';
 import {
   Countdown, createPanelHandlers, CrewRunPanelView, INITIAL_LOCAL, RUN_TEXT, secondsLeft, startCountdown,
@@ -15,7 +16,6 @@ import { CrewRunSummary } from '../src/components/CrewRunSummary';
 import { FindingDetail } from '../src/components/FindingDetail';
 import { FindingsTable } from '../src/components/FindingsTable';
 import { HistoryPanel } from '../src/components/HistoryPanel';
-import { StudioLayout } from '../src/components/StudioLayout';
 import { shellStore } from '../src/hooks/useShell';
 import { INITIAL_VIEW } from '../src/store/shellView';
 import { shortRunId } from '../src/components/RunLabel';
@@ -782,14 +782,11 @@ describe('Screen 5 mounts the Run panel when the crew controller is passed', () 
     },
     resume: { state: (kind === 'offer' ? { kind: 'offer', runId: 'r-abc', left: 4, resumeAt: null, deepAudit: false, codeConsent: false } : { kind: 'none' }) as ResumeUiState, actions: { resume: async () => ({ ok: true }), dismiss: noop, dismissNotice: noop } },
   });
-  const screen = (crew?: ReturnType<typeof live>) => html(createElement(StudioLayout, {
-    onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop,
-    assistant: { send: () => null, cancel: noop, clear: noop }, harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew,
-  }));
+  // F17.11: Screen 5 is a lazy part in the shell; it is rendered directly with the props the shell passes.
+  const screen = (crew?: ReturnType<typeof live>) => renderScreen5('frontend', { harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew });
 
   it('shows the Run panel with Start, the ticks, and Stop; the existing Start Crew button and narration stay', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    shellStore.setState({ screen: 'domain', area: 'frontend' });
     const m = screen(live('none'));
     expect(m).toContain('id="run-panel-heading"');
     expect(buttonTexts(m)).toEqual(expect.arrayContaining(['Start crew run', 'Start Crew', 'Stop', 'Undo this run']));
