@@ -10,6 +10,8 @@ import { openPopup } from '../../store/screen3Ui';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { PreviewWidth } from '../../store/previewSlice';
 import { SavedDataPanel } from '../SavedDataPanel';
+import { browserStorage } from '../../store/layoutStorage';
+import { loadPermission, revokePermission } from '../../engine/permissions';
 import { IconButton } from './IconButton';
 import type { IconName } from './icons';
 import { PopupWindow } from './PopupWindow';
@@ -50,6 +52,9 @@ export default function SettingsWindow({ onClose, onBackToStart, onReset, savedR
   const width = useStudioStore((s) => s.preview.width);
   const [ask, setAsk] = useState<Ask>(initialAsk);
   const [note, setNote] = useState('');
+  // Phase 5 B4: the upfront server-preview and file-read permission, read fresh each render (no store of its
+  // own: it is read directly from storage, the same way the dialog that sets it does).
+  const [permission, setPermission] = useState(() => loadPermission(browserStorage()));
   const name = snapshot ? (snapshot.source === 'sample' ? snapshot.name : `${snapshot.owner}/${snapshot.name}`) : '';
   const busy = automationRunning(run, aiPending);
 
@@ -107,6 +112,21 @@ export default function SettingsWindow({ onClose, onBackToStart, onReset, savedR
         <h3 id="s3-set-studio">Studio</h3>
         <div className="s3-settings-row">
           <IconButton icon="home" label="Back to Start" caption="Back to Start" hint="Go back to the start. Your saved work stays" onClick={onBackToStart} />
+        </div>
+      </section>
+
+      <section className="s3-settings-section" aria-labelledby="s3-set-permission">
+        <h3 id="s3-set-permission">Server preview and file-read permission</h3>
+        <p>{permission.kind === 'granted' ? 'Allowed: the Sandbox preview and the crew\'s file-read may run.' : permission.kind === 'refused' ? 'Not allowed right now.' : 'Not asked yet.'}</p>
+        <div className="s3-settings-row">
+          <IconButton
+            icon="reset"
+            label="Revoke"
+            caption="Revoke"
+            hint="Clear this choice; the next repository load asks again"
+            disabled={permission.kind === 'unknown'}
+            onClick={() => { revokePermission(browserStorage()); setPermission(loadPermission(browserStorage())); }}
+          />
         </div>
       </section>
     </PopupWindow>

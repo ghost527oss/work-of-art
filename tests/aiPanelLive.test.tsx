@@ -84,9 +84,15 @@ describe('the status row and the dot', () => {
     expect(m).toContain('Gemini key \u2022\u2022\u2022\u2022\u2022 set');
     expect(m).toContain('aria-label="AI Live"');
   });
-  it('mock, unknown, not set up: a red dot and Offline, with the reason', () => {
+  it('mock: a gold dot and "Mock mode (sample replies)", not a red Offline', () => {
+    const m = render(stub({ kind: 'mock' } as AIStatusState));
+    expect(dot(m)).toBe('mock');
+    expect(m).toContain('>Mock mode (sample replies)</span>');
+    expect(m).not.toContain('>Offline</span>');
+    expect(m).toContain('aria-label="AI Mock mode (sample replies)"');
+  });
+  it('unknown, not set up: a red dot and Offline, with the reason', () => {
     const cases: Array<[AIStatusState, string]> = [
-      [{ kind: 'mock' }, 'No key (example answers only)'],
       [{ kind: 'unknown' }, 'The server did not answer'],
       [{ kind: 'live', ready: false, providers: [] }, 'No key set'],
     ];
@@ -100,12 +106,13 @@ describe('the status row and the dot', () => {
   it('checking: a neutral dot, not green and not red', () => {
     expect(dot(render(stub({ kind: 'checking' })))).toBe('checking');
   });
-  it('a controller without a status store reads as mock: Offline, red', () => {
-    expect(dot(render(stub(null)))).toBe('off');
+  it('a controller without a status store reads as mock: sample replies, gold', () => {
+    expect(dot(render(stub(null)))).toBe('mock');
   });
   it('the dot colours are green and red (not by colour alone: the state is its accessible name)', () => {
     expect(rule('.ai-dot[data-state=\'on\']')).toContain('#35d07f');
     expect(rule('.ai-dot[data-state=\'off\']')).toContain('#e5484d');
+    expect(rule('.ai-dot[data-state=\'mock\']')).toContain('#d9b36c');
   });
   it('a rejected key turns the dot red and names the provider', () => {
     const meta = { tier: 'light', provider: 'groq', model: 'm', lighter: false, attempts: [{ provider: 'gemini', outcome: 'key_rejected' }] } as never;

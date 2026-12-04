@@ -65,6 +65,27 @@ export function fightPhase({ crew, area, windowsOf }: PhaseInput): FightPhase {
   return 'standoff';
 }
 
+/** The least time (seconds) a fight stays on screen once it has started (the scene's hold, and the victory waits for it). */
+export const FIGHT_MIN_S = 6;
+
+/**
+ * Pure: keeps a fight on screen for at least `minS` seconds once it has started. A mock or very quick run turns a bug
+ * 'working' and 'kept' in milliseconds, too short for a spider to grow, crawl and meet a skeleton, and the next item or the
+ * finish may arrive before a frame ever saw 'fighting'. So the clock starts at the first 'fighting' frame, or, when
+ * `startsOnAnyRun` is set (the area has bugs, so a run will work on them), at the first frame of the run. Only what is drawn:
+ * 'idle' (a Stop, or no run) ends it at once, and after the hold the real phase is shown as it is.
+ */
+export function createFightHold(minS: number, startsOnAnyRun: boolean | (() => boolean) = false): (real: FightPhase, nowS: number) => FightPhase {
+  let since: number | null = null;
+  return (real, nowS) => {
+    if (real === 'idle') { since = null; return real; }
+    if (since === null && (real === 'fighting' || (typeof startsOnAnyRun === 'function' ? startsOnAnyRun() : startsOnAnyRun))) since = nowS;
+    if (real === 'fighting') return real;
+    if (since !== null && nowS - since < minS) return 'fighting';
+    return real;
+  };
+}
+
 /** Pure: how many items of this area the run has kept. */
 export function keptIn({ crew, area, windowsOf }: PhaseInput): number {
   if (!crew) return 0;

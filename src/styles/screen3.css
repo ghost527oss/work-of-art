@@ -952,9 +952,14 @@ body.s3-locked #root {
   width: 100%;
 }
 
+/* Phase 5 fix pass: the Compare button sits in its own band above the page, never over the page's first characters. */
+.s3-stage.s3-has-bar {
+  padding-top: 52px;
+}
+
 .s3-compare-controls {
   position: absolute;
-  top: 12px;
+  top: 9px;
   left: 12px;
   z-index: 47;
   display: flex;
@@ -2050,6 +2055,37 @@ body.s3-locked #root {
   box-shadow: 0 0 6px rgba(229, 72, 77, 0.6);
 }
 
+.ai-dot[data-state='mock'] {
+  background: #d9b36c;
+  box-shadow: 0 0 6px rgba(217, 179, 108, 0.55);
+}
+
 .s3-panel-head .ai-dot {
   margin-right: 4px;
+}
+
+/* Phase 5 fix pass: "Saved in this browser" inside a Screen 3 pop-up. The plain-page rule (`.saved-data` in styles.css:
+   black text on white) lost its white here and left black on near-black (1.1:1). Cream text on the pop-up's own charcoal,
+   with the same thin gold line the other pop-up sections use (about 15:1). */
+.s3-popup .saved-data {
+  background: #0e0e0f;
+  color: #f7e6b4;
+  border: 1px solid rgba(217, 179, 108, 0.35);
+  border-radius: 12px;
+}
+
+.s3-popup .saved-data summary {
+  color: #f7e6b4;
+}
+
+.s3-popup .saved-data p,
+.s3-popup .saved-data li {
+  color: #f7e6b4;
+}
+
+.s3-popup .saved-data code {
+  color: #f7e6b4;
+  background: rgba(217, 179, 108, 0.1);
+  border-radius: 4px;
+  padding: 0 4px;
 }

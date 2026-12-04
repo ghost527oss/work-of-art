@@ -12,6 +12,8 @@ type Handler = (request: Request, env: Record<string, string | undefined>) => Pr
 const API_ROUTES: Array<{ path: string; module: string; handler: string; stream?: boolean }> = [
   { path: '/api/repo',       module: '/api/repo.ts',       handler: 'handleRepoRequest', stream: true },
   { path: '/api/assistant',  module: '/api/assistant.ts',  handler: 'handleAssistantRequest' },
+  // @node: F18.1 (Phase 5 B4): one handler dispatches GET (serve the document) and POST (build one).
+  { path: '/api/preview',    module: '/api/preview.ts',    handler: 'handlePreviewEndpoint' },
 ];
 
 /**

@@ -30,7 +30,18 @@ export interface PreviewState {
     cantMeasure?: Record<string, number>;
     /** 3B-1: outside style links that did not load (set when a check is done). */
     outsideStyleFailed?: number;
+    /**
+     * Phase 5 fix pass: the findings of the last FINISHED check, carried through a new check that is running or that stopped
+     * without a result (a failed measure), so an unresolved visual finding never disappears just because a re-measure did not
+     * finish. Dropped with the rest of the layout when the page content changes (`pvLayoutDiscard`).
+     */
+    kept?: Finding[];
   };
+}
+
+/** The measured findings to show: the finished check's, else the last finished one's (until the content changes). */
+export function shownLayoutFindings(layout: PreviewState['layout']): Finding[] {
+  return layout.status === 'done' ? layout.findings : layout.kept ?? [];
 }
 
 export function idlePreview(): PreviewState {
@@ -93,7 +104,8 @@ export function pvRecipe(s: PreviewState, recipe: RecipeState | undefined): Prev
 
 export function pvLayoutBegin(s: PreviewState, widths: number[]): PreviewState {
   if (s.layout.status === 'running' || s.scripts || s.mode !== 'static') return s;
-  return { ...s, layout: { status: 'running', widths, findings: [], contentKey: s.layout.contentKey, partialReasons: [] } };
+  const kept = shownLayoutFindings(s.layout);
+  return { ...s, layout: { status: 'running', widths, findings: [], contentKey: s.layout.contentKey, partialReasons: [], ...(kept.length > 0 ? { kept } : {}) } };
 }
 
 export function pvLayoutDone(s: PreviewState, findings: Finding[], contentKey: string, partialReasons: string[], extra?: { cantMeasure?: Record<string, number>; outsideStyleFailed?: number }): PreviewState {
@@ -103,7 +115,7 @@ export function pvLayoutDone(s: PreviewState, findings: Finding[], contentKey: s
 
 export function pvLayoutStop(s: PreviewState, message: string): PreviewState {
   if (s.layout.status !== 'running') return s;
-  return { ...s, layout: { status: 'stopped', widths: s.layout.widths, findings: [], contentKey: '', partialReasons: [], message } };
+  return { ...s, layout: { status: 'stopped', widths: s.layout.widths, findings: [], contentKey: '', partialReasons: [], message, ...(s.layout.kept && s.layout.kept.length > 0 ? { kept: s.layout.kept } : {}) } };
 }
 
 /** Discards measured results (content, snapshot, or mode changed). */

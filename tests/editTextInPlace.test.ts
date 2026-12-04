@@ -111,7 +111,9 @@ describe('the workspace uses it', () => {
   const src = readFileSync('src/components/screen3/EditWorkspace.tsx', 'utf8');
   it('the Text tool and a double-click with Select open the existing text first; a new block is only the fallback', () => {
     expect(src).toContain("if (tool === 'text') { if (!openTextEditor(p)) setTextAt(p); return; }");
-    expect(src).toContain("else if (tool === 'select') openTextEditor(local(e))");
+    expect(src).toContain("else if (tool === 'select' && !openTextEditor(local(e))) say(");
+    // a box that wraps text (a header around a heading) edits the text-only element inside it
+    expect(src).toContain('const o = hitObj && !hitObj.leaf ? textChildOf(hitObj, p) : hitObj;');
     expect(src).toContain('setElementText(txt, t.offset, v)');
     expect(src).toContain('defaultValue={editText.original}');
     // the click that opens the editor must not close it again (focus goes to the board at the end of that click)

@@ -13,11 +13,12 @@
 // Order of checks (the mode check runs BEFORE the body is read):
 //   1. Method check → 405 (GET returns the status, POST asks a question)
 //   2. AI_MODE check → 501 if unknown. `mock` and blank use the mock path; `live` uses the live path
-//   2b. (live only) at least one usable provider → 503 "Live AI is not set up", never a mock answer
 //   3. Content-type check → 400
 //   4. Body size check → 413
 //   5. JSON parse → 400
 //   6. validateAIRequest → 400 / 413
+//   6b. (live only) at least one usable provider → 503 "Live AI is not set up", never a mock answer. It runs after
+//       the request is validated, so a malformed request is told so (400/413) instead of getting a setup error.
 //   7. Client disconnect check
 //   8. mock: Redact → mockResponse → validateAIResult (internal self-check)
 //      live: Redact → answerLive (Model Router, parse, validate, secret check)
@@ -121,11 +122,6 @@ export async function handleAssistantRequest(
   const isLive = rawMode === 'live';
   const liveEnv: LiveEnv | undefined = isLive ? readLiveEnv(env) : undefined;
 
-  // 2b. Live mode with no usable provider: say so, never answer with a mock
-  if (liveEnv && buildAttemptPlan('light', liveEnv).length === 0) {
-    return jsonError(503, 'unsupported', NOT_SET_UP_MESSAGE);
-  }
-
   // 3. Content-type
   if (!(request.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
     return jsonError(400, 'invalid_request', 'Content-Type must be application/json.');
@@ -149,6 +145,11 @@ export async function handleAssistantRequest(
     return jsonError(validated.code === 'oversized' ? 413 : 400, validated.code, validated.message);
   }
   const req = validated.request;
+
+  // 6b. Live mode with no usable provider: say so, never answer with a mock
+  if (liveEnv && buildAttemptPlan('light', liveEnv).length === 0) {
+    return jsonError(503, 'unsupported', NOT_SET_UP_MESSAGE);
+  }
 
   // 7. Client disconnect guard
   if (request.signal?.aborted) {

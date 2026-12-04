@@ -11,12 +11,18 @@ export interface ModeDetection { mode: PreviewMode; reason: string; entryPath?: 
 
 const FRAMEWORKS = ['react', 'react-dom', 'vue', 'svelte', '@angular/core', 'solid-js', 'preact', 'next', 'nuxt'];
 
+/** Checked before any other `*.html` file, in this order (Phase 5 B4 follow-up: wider HTML/template discovery). */
+const PREFERRED_ENTRY_PATHS = ['index.html', 'public/index.html', 'client/index.html', 'frontend/index.html'];
+
 export function findEntryPage(paths: readonly string[]): string | undefined {
   const html = paths.filter((p) => /\.html?$/i.test(p)).sort();
-  if (html.includes('index.html')) return 'index.html';
-  if (html.includes('public/index.html')) return 'public/index.html';
+  for (const preferred of PREFERRED_ENTRY_PATHS) if (html.includes(preferred)) return preferred;
   const idx = html.filter((p) => p.endsWith('/index.html')).sort((a, b) => a.split('/').length - b.split('/').length || (a < b ? -1 : 1));
-  return idx[0] ?? html[0];
+  if (idx[0]) return idx[0];
+  // templates/*.html and src/*.html (one level deep only, so a nested fixture or node_modules copy never wins).
+  const templated = html.filter((p) => /^templates\/[^/]+\.html?$/i.test(p) || /^src\/[^/]+\.html?$/i.test(p)).sort();
+  if (templated[0]) return templated[0];
+  return html[0];
 }
 
 function frameworkSignals(snapshot: RepoSnapshot, entry: string | undefined, effective: (p: string) => string | undefined): boolean {

@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AnimationMixer, MeshBasicMaterial, type Mesh, type Object3D, type PointLight } from 'three';
+import { AnimationMixer, type Mesh, type Object3D, type PointLight } from 'three';
 import type { BloomHandle } from '../src/three/bloomControl';
 import { bgMap } from '../src/components/screen4/bgMap';
 import { SCREEN4_3D } from '../src/config/screen4Limits';
@@ -192,29 +192,14 @@ describe('Unreal Bloom, on the whole time (Phase 5)', () => {
   });
 });
 
-describe('the black floor (Phase 5 D2)', () => {
-  it('one solid black plane, far behind the portal and skeletons, from the ground band to the bottom edge', async () => {
+describe('the black floor (Phase 5 D2, removed by the full-bleed background)', () => {
+  it('is not in the scene: the full-bleed picture paints its own floor, and a solid black band would be a hard bar across the bottom', async () => {
     const s = await start({ emergeVisit: false });
     tick(34);
     const floors: Mesh[] = [];
     s.kit.scene.traverse((o) => { if (o.name === 'screen4-black-floor') floors.push(o as Mesh); });
-    expect(floors).toHaveLength(1);
-    const f = floors[0]!;
-    const mat = f.material as MeshBasicMaterial;
-    expect(mat.color.getHex()).toBe(0x000000);
-    expect(f.position.z).toBeLessThan(-300 * VIEW.map.s * 0.99);
-    // its top edge is the ground band's top (picture y 704) and it reaches past the bottom and both sides of the screen
-    const top = f.position.y + f.scale.y / 2;
-    const bottom = f.position.y - f.scale.y / 2;
-    expect(bottom).toBeLessThan(-VIEW.h / 2);
-    expect(f.scale.x).toBeGreaterThan(VIEW.w);
-    const far = (1433 + 400 * VIEW.map.s) / 1433;
-    expect(top).toBeCloseTo((VIEW.h / 2 - (VIEW.map.y + 704 * VIEW.map.s)) * far, -1);
-    let geoFreed = 0, matFreed = 0;
-    f.geometry.addEventListener('dispose', () => geoFreed++);
-    mat.addEventListener('dispose', () => matFreed++);
+    expect(floors).toHaveLength(0);
     s.handle.dispose();
-    expect([geoFreed, matFreed]).toEqual([1, 1]);
   });
 });
 

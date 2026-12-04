@@ -63,12 +63,12 @@ describe('the browser never imports the live engine', () => {
 });
 
 describe('storage: exactly one new key, and one file that touches it', () => {
-  it('the app uses six keys: the five of Phase 2 and patchbay.run.v1', () => {
+  it('the app uses keys: the five of Phase 2, patchbay.run.v1, and (Phase 5 B4) patchbay.permissions.v1', () => {
     const keys = new Set<string>();
     for (const p of SRC) for (const m of code(p).matchAll(/'(patchbay\.[a-z-]+\.v\d+)'/g)) keys.add(m[1]!);
     const fresh = [...keys].filter((k) => !OLD_KEYS.includes(k));
-    expect(fresh).toEqual(['patchbay.run.v1']);
-    expect([...keys].sort()).toEqual([...OLD_KEYS, 'patchbay.run.v1'].sort());
+    expect(fresh.sort()).toEqual(['patchbay.permissions.v1', 'patchbay.run.v1']);
+    expect([...keys].sort()).toEqual([...OLD_KEYS, 'patchbay.permissions.v1', 'patchbay.run.v1'].sort());
   });
   it('the key string is in runStorage.ts and in the saved-data list (sessionRecord.ts), nowhere else', () => {
     expect(SRC.filter((p) => code(p).includes('patchbay.run.v1')).sort()).toEqual(['src/store/runStorage.ts', 'src/store/sessionRecord.ts']);
@@ -165,9 +165,9 @@ describe('no code from text', () => {
       expect(code(p), p).not.toMatch(/dangerouslySetInnerHTML|innerHTML|\bhref=\{/);
     }
   });
-  it('process.env is read only in the two API entry points (two data files mention it as text)', () => {
+  it('process.env is read only in the API entry points (two data files mention it as text; Phase 5 B4 added api/preview.ts)', () => {
     const DATA = new Set(['src/data/sampleRepos.ts', 'src/skillbook/playbook.ts']);
-    expect(ALL.filter((p) => !DATA.has(p) && /process\.env/.test(code(p))).sort()).toEqual(['api/assistant.ts', 'api/repo.ts']);
+    expect(ALL.filter((p) => !DATA.has(p) && /process\.env/.test(code(p))).sort()).toEqual(['api/assistant.ts', 'api/preview.ts', 'api/repo.ts']);
     for (const p of F14_NEW) expect(code(p), p).not.toMatch(/process\.env|import\.meta\.env/);
   });
 });

@@ -67,15 +67,17 @@ describe('GET status', () => {
 });
 
 describe('live POST: order of checks', () => {
-  it('no providers: 503 before the body is read, and never a mock answer', async () => {
-    const res = await handleAssistantRequest(post('{not json'), { AI_MODE: 'live' });
-    expect(res.status).toBe(503);
-    const body = await res.json() as { error: { code: string; message: string } };
-    expect(body.error.code).toBe('unsupported');
-    expect(body.error.message).toContain('Live AI is not set up');
+  it('no providers: a malformed request is told so (400) and a valid one gets 503, never a mock answer', async () => {
+    const bad = await handleAssistantRequest(post('{not json'), { AI_MODE: 'live' });
+    expect(bad.status).toBe(400);
+    const invalid = await handleAssistantRequest(post({}), { AI_MODE: 'live' });
+    expect(invalid.status).toBe(400);
     const valid = await handleAssistantRequest(post(baseReq), { AI_MODE: 'live' });
     expect(valid.status).toBe(503);
-    expect(JSON.stringify(await valid.json())).not.toContain('mock');
+    const body = await valid.json() as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('unsupported');
+    expect(body.error.message).toContain('Live AI is not set up');
+    expect(JSON.stringify(body)).not.toContain('mock');
   });
   it('wrong content type 400, bad JSON 400, invalid request 400, oversized 413, with no provider call', async () => {
     const f = makeFakeFetch((c) => reply(c));

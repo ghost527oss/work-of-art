@@ -34,7 +34,8 @@ describe('storage', () => {
   it('3B-2 adds no storage key and no new file touches a storage API', () => {
     const keys = new Set<string>();
     for (const p of SRC) for (const m of text(p).matchAll(/patchbay\.[a-z.-]+\.v\d+/g)) keys.add(m[0]);
-    expect([...keys].sort()).toEqual(['patchbay.corrections.v1', 'patchbay.journal.v1', 'patchbay.run.v1', 'patchbay.session.v1', 'patchbay.studio-layout.v1', 'patchbay.work.v1']);
+    // Phase 5 B4 added one key: patchbay.permissions.v1 (the upfront server-preview / file-read permission choice).
+    expect([...keys].sort()).toEqual(['patchbay.corrections.v1', 'patchbay.journal.v1', 'patchbay.permissions.v1', 'patchbay.run.v1', 'patchbay.session.v1', 'patchbay.studio-layout.v1', 'patchbay.work.v1']);
     for (const p of NEW_MODULES) expect(code(p), p).not.toMatch(/\b(?:localStorage|sessionStorage|indexedDB|document\.cookie|caches)\b/);
   });
 });

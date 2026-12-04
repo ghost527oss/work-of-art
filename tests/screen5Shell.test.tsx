@@ -135,9 +135,11 @@ describe('the compact dashboard (Phase 5 E3/E4): mini preview, locked icon dock,
     expect(pop).toContain('aria-modal="true"');
     expect(buttons(pop)).toEqual(expect.arrayContaining(['Approve', 'Reject']));
   });
-  it('with the Preview closed the side panel says how to let the crew measure the page (design 6.3)', async () => {
+  it('Row S3 (Phase 5 B4): with the Preview pop-up closed, the mini preview measures automatically, so the old "Open Preview" hint is gone', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    expect(page('frontend')).toContain('Open Preview to let the crew measure the page.');
+    const m = page('frontend');
+    expect(m).not.toContain('Open Preview to let the crew measure the page.');
+    expect(m).toContain('s5-mini-preview');
   });
   it('the area map\'s links save before they leave, like every way off the screen', () => {
     expect(read('src/components/screen5/Screen5.tsx')).toContain('onOpenArea={(a) => leave(() => shellActions.openDomain(a))}');

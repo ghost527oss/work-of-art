@@ -28,7 +28,7 @@ export interface FetchStatusOptions {
   timeoutMs?: number;
 }
 
-export async function fetchAIStatus(options: FetchStatusOptions = {}): Promise<AIStatusState> {
+async function fetchStatusOnce(options: FetchStatusOptions): Promise<AIStatusState> {
   const { endpoint = '/api/assistant', timeoutMs = 5000 } = options;
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   try {
@@ -44,6 +44,18 @@ export async function fetchAIStatus(options: FetchStatusOptions = {}): Promise<A
   } catch {
     return { kind: 'unknown' };
   }
+}
+
+// Phase 5 fix pass: StrictMode (dev) and a quick remount each ask for the status again while the first answer is still
+// on its way. Calls that use the defaults (no custom fetch, endpoint or signal) share the one request in flight.
+let shared: Promise<AIStatusState> | null = null;
+
+export function fetchAIStatus(options: FetchStatusOptions = {}): Promise<AIStatusState> {
+  if (options.fetchImpl !== undefined || options.endpoint !== undefined || options.signal !== undefined) return fetchStatusOnce(options);
+  if (shared) return shared;
+  const p: Promise<AIStatusState> = fetchStatusOnce(options).finally(() => { if (shared === p) shared = null; });
+  shared = p;
+  return p;
 }
 
 /** True when the notice must be accepted before a request may be sent (live, or not known). */
