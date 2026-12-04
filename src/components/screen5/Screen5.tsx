@@ -12,9 +12,17 @@
 // A run started here (Run panel, worker slots, `start crew`) works on the lit Screen 4 windows (F17.10); the Run panel's
 // Start also makes this window live again if it was stopped or done.
 // Every way off the screen saves first. Escape returns to the Studio unless a pop-up, the menu or a text field has it.
+// The arena (F17.12): the fight scene from fightScene.ts, the skeletons of this area against the spider. Complete (the
+// menu) and a cleared area play the victory (the spiders play dead), then the screen goes back through Loading A.
 // Loaded lazily: Loading B imports this chunk first ("Screen 5 code").
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { areaCrewActions, itemWindowsIn, useAreaCrewState } from '../../hooks/useAreaCrew';
+import { areaCrewActions, areaCrewStore, itemWindowsIn, useAreaCrewState } from '../../hooks/useAreaCrew';
+import { assignStore } from '../../hooks/useCrewAssign';
+import { studioStore, type StudioState } from '../../store/useStudioStore';
+import { fightPhase, keptIn, type FightPhase } from '../../three/fightDirector';
+import type { FightSceneHandle, FightSceneOptions } from '../../three/fightScene';
+import { startCrewSceneEffect } from '../screen4/crewSceneEffect';
+import { windowData } from '../screen4/windowData';
 import { useAssign } from '../../hooks/useCrewAssign';
 import type { HarnessActions } from '../../hooks/useHarness';
 import type { PreviewActions } from '../../hooks/usePreview';
@@ -40,6 +48,7 @@ import type { ReactNode } from 'react';
 import { ApprovalPopup } from './ApprovalPopup';
 import { PreviewPopup } from './PreviewPopup';
 import { StopMenu, type StopChoice } from './StopMenu';
+import { clearedWhileWatched, createVictoryFlow, type VictoryFlow } from './victoryFlow';
 
 export interface Screen5Live {
   harness: HarnessActions;
@@ -70,8 +79,10 @@ export function arenaLine(ids: readonly number[]): string {
   return `${list} ${ids.length === 1 ? 'is' : 'are'} working here`;
 }
 
-/** Pure: the arena's second line from the window state and the count. */
-export function arenaState(state: ReturnType<typeof windowStates>[AreaId], bugs: number, scanDone: boolean): string {
+/** Pure: the arena's second line from the window state, the count, and the fight. */
+export function arenaState(state: ReturnType<typeof windowStates>[AreaId], bugs: number, scanDone: boolean, fight?: FightPhase | 'victory'): string {
+  if (fight === 'victory') return 'The spiders are beaten';
+  if (fight === 'fighting') return 'Fighting the spider';
   if (state && typeof state === 'object') return state.left > 0 ? `Complete, ${state.left} left` : 'Complete';
   if (state === 'stopped') return 'Stopped';
   if (state === 'pending') return 'Waiting for the current run';
@@ -98,7 +109,7 @@ export interface StopChoiceDeps {
   say(text: string): void;
 }
 
-/** What each menu choice does, in order (R11.4). The Screen 5 victory before leaving comes with F17.12. */
+/** What each menu choice does, in order (R11.4). `back` is the Screen 5 victory, then Loading A (F17.12). */
 export function runStopChoice(c: StopChoice, label: string, d: StopChoiceDeps): void {
   if (c === 'stopSave') {
     d.stopAndKeep();
@@ -112,6 +123,59 @@ export function runStopChoice(c: StopChoice, label: string, d: StopChoiceDeps): 
     d.say(`${label} is complete.`);
     d.back();
   }
+}
+
+/** The windows of each finding, computed once per store state (the scene reads it every frame). */
+function windowsReader(): (s: StudioState) => (id: string) => ReadonlySet<AreaId> | null {
+  let last: { s: StudioState; fn: (id: string) => ReadonlySet<AreaId> | null } | null = null;
+  return (s) => {
+    if (!last || last.s !== s) last = { s, fn: itemWindowsIn(s) };
+    return last.fn;
+  };
+}
+
+/** The fight scene in the arena (F17.12), with the same kit rules as Screen 4's scene. */
+function useFightScene(
+  host: React.RefObject<HTMLDivElement | null>,
+  area: AreaId,
+  paused: React.RefObject<boolean>,
+  onVictoryDone: React.RefObject<() => void>,
+  handleRef: React.RefObject<FightSceneHandle | null>,
+  onVictoryStart: React.RefObject<() => void>,
+): void {
+  useEffect(() => {
+    const el = host.current;
+    if (!el || typeof window === 'undefined') return undefined;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const windows = windowsReader();
+    const phaseInput = () => { const s = studioStore.getState(); return { crew: s.crewRun, area, windowsOf: windows(s) }; };
+    // Development builds only (removed from production): `?fightDemo` keeps the fight on and keeps a bug every 6 s, so
+    // the moves can be checked on screen without a live AI run.
+    const demoFrom = import.meta.env.DEV && new URLSearchParams(window.location.search).has('fightDemo') ? performance.now() : null;
+    const demoKept = () => (demoFrom === null ? 0 : Math.floor((performance.now() - demoFrom) / 6000));
+    return startCrewSceneEffect<FightSceneOptions, FightSceneHandle>(el, () => undefined, {
+      load: async () => {
+        const [scene, prep] = await Promise.all([import('../../three/fightScene'), import('../../three/crewPrep')]);
+        return { createCrewScene: scene.createFightScene, takeCrewKit: () => prep.takeCrewKit(5), disposeCrewKit: prep.disposeCrewKit, releaseCrewKit: () => prep.releaseCrewKit(5) };
+      },
+      options: (h, onLost) => ({
+        reduced,
+        view: () => ({ w: h.clientWidth, h: h.clientHeight }),
+        skeletons: () => onWindow(assignStore.getState(), area).length,
+        tinies: demoFrom !== null ? 8 : (windowData(studioStore.getState()).spiders[area] ?? 0),
+        phase: () => (demoFrom !== null ? 'fighting' : fightPhase(phaseInput())),
+        kept: () => (demoFrom !== null ? demoKept() : keptIn(phaseInput())),
+        paused: () => paused.current === true,
+        onVictoryDone: () => onVictoryDone.current?.(),
+        onVictoryStart: () => onVictoryStart.current?.(),
+        onLost,
+      }),
+      started: () => undefined,
+      log: (m) => console.info(`[screen5] ${m}`),
+      fallback: 'Screen 5 shows the arena without 3D.',
+      onHandle: (h) => { handleRef.current = h; },
+    }, 'screen5');
+  }, [host, area, paused, onVictoryDone, handleRef, onVictoryStart]);
 }
 
 export default function Screen5({ area, live }: Screen5Props) {
@@ -149,7 +213,37 @@ export default function Screen5({ area, live }: Screen5Props) {
 
   const blocked = useRef(false);
   blocked.current = previewOpen || approvalOpen;
+  // ---- the fight and its victory (F17.12) ----
+  const host3d = useRef<HTMLDivElement | null>(null);
+  const fight = useRef<FightSceneHandle | null>(null);
+  const previewPaused = useRef(false);
+  previewPaused.current = previewOpen;
+  const [victory, setVictory] = useState(false);
   const back = () => leave(() => shellActions.backToSkeleton());
+  // The victory (design 13.1): this screen decides when to win; the scene only animates. Complete from the menu, or
+  // the area cleared while you watch, starts it; then the window is complete (if it was not already) and the screen
+  // goes back through Loading A, at once without 3D and never later than 6 s.
+  const flow = useRef<VictoryFlow | null>(null);
+  const flowArea = useRef<AreaId | null>(null);
+  if (flowArea.current !== area) {
+    flow.current?.dispose();
+    flowArea.current = area;
+    flow.current = createVictoryFlow({
+      handle: () => fight.current,
+      showVictory: () => setVictory(true),
+      isComplete: () => Boolean(areaCrewStore.getState().completed[area]),
+      complete: () => areaCrewActions.completeWindow(area),
+      back,
+      setTimer: (fn, ms) => window.setTimeout(fn, ms),
+      clearTimer: (id) => window.clearTimeout(id),
+    });
+  }
+  useEffect(() => () => flow.current?.dispose(), []);
+  const victoryDone = useRef<() => void>(() => undefined);
+  victoryDone.current = () => flow.current?.done();
+  const victoryStart = useRef<() => void>(() => undefined);
+  victoryStart.current = () => flow.current?.start();
+  const victoryThenBack = () => flow.current?.start();
   const home = () => leave(() => shellActions.backToStudio());
   useEscapeToStudio(home, () => blocked.current);
 
@@ -159,14 +253,22 @@ export default function Screen5({ area, live }: Screen5Props) {
     ? { ...crew, run: { ...crew.run, actions: { ...crew.run.actions, start: (o) => areaCrewActions.start(o, area) } } }
     : undefined), [crew, area]);
 
-  const choose = (c: StopChoice) => runStopChoice(c, label, {
+  const choose = (c: StopChoice) => (c === 'complete' && flow.current?.running) ? undefined : runStopChoice(c, label, {
     stopAndKeep: () => crew?.run.actions.stop({ keepBookmark: true }),
     saveNow: () => { saveNowInBrowser(); },
     stop: () => live?.harness.stop(),
     complete: () => areaCrewActions.completeWindow(area),
-    back,
+    back: victoryThenBack,
     say,
   });
+  useFightScene(host3d, area, previewPaused, victoryDone, fight, victoryStart);
+  const phaseNow = fightPhase({ crew: state.crewRun, area, windowsOf });
+  // The area cleared while you watched: the same victory as Complete, with or without 3D (and while the Preview is open).
+  const lastPhase = useRef<FightPhase | null>(null);
+  useEffect(() => {
+    if (clearedWhileWatched(lastPhase.current, phaseNow)) flow.current?.start();
+    lastPhase.current = phaseNow;
+  }, [phaseNow]);
 
   return (
     <main className="s5-root" aria-label={`${label} debugging`}>
@@ -195,10 +297,10 @@ export default function Screen5({ area, live }: Screen5Props) {
       </header>
 
       <section className="s5-arena" aria-label="Arena">
-        <div className="s5-3d" aria-hidden="true" />
+        <div className="s5-3d" ref={host3d} aria-hidden="true" />
         <div className="s5-arena-text">
           <p className="s5-arena-line">{arenaLine(ids)}</p>
-          <p className="s5-arena-state">{arenaState(winState, bugs, state.scan.status === 'done')}</p>
+          <p className="s5-arena-state">{arenaState(winState, bugs, state.scan.status === 'done', victory ? 'victory' : phaseNow)}</p>
         </div>
       </section>
 

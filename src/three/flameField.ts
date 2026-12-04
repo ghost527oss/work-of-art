@@ -9,17 +9,9 @@ import { makeFlameTexture } from './textures';
 
 export interface FlameLook { scale: number; tilt: number; speed: number; phase: number }
 
-/** Seeded random 0..1 (mulberry32). */
-export function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { seeded } from './seeded';
+
+export { seeded };
 
 /** Random look of each flame: scale 0.7 to 1.3, tilt -0.35 to 0.35 rad, flicker 6 to 14 Hz, any phase. */
 export function flameLooks(count: number, seed = 7): FlameLook[] {

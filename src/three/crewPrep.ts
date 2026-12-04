@@ -1,5 +1,6 @@
 // @node: F17.7
-// The Screen 4 3D kit, filled step by step by Loading A's parts and then handed to the screen:
+// The Screen 4 and Screen 5 3D kits, filled step by step by the loading screens' parts and then handed to the screen.
+// Screen 4 (Loading A):
 //   Portal -> Skeleton model -> Skeleton moves (General rig) -> Walk and jump moves (Movement rig) -> Spider and fur
 //   -> 3D shaders (every material and the bloom pass compiled ahead with the shared renderer, nothing drawn).
 // Each part does real work and is "done" only when its thing is in memory. A part that fails is skipped by the
@@ -44,14 +45,23 @@ export interface CrewKit {
   camera: PerspectiveCamera;
 }
 
-let slot: CrewKit | null = null;
+/**
+ * @node: F17.12 One kit slot per 3D screen: Screen 4 (portal, skeletons with walk and jump moves, spiders, bloom) and
+ * Screen 5 (skeletons with the fight moves of the General rig, the spider; no portal, no bloom). Loading A fills the
+ * first, Loading B the second; the screen takes its kit, and a kit nobody took is freed when its screen is released.
+ */
+export type KitScreen = 4 | 5;
+const slots: Record<KitScreen, CrewKit | null> = { 4: null, 5: null };
+/** Rig files each screen's skeleton kit is built from (Screen 5 needs only the General rig). */
+const RIGS_NEEDED: Record<KitScreen, number> = { 4: 2, 5: 1 };
 
-// Leaving for another screen, or Back on Loading A, frees a kit nobody took.
-onReleaseScreen(4, () => releaseCrewKit());
+// Leaving for another screen, or Back on a loading screen, frees a kit nobody took.
+onReleaseScreen(4, () => releaseCrewKit(4));
+onReleaseScreen(5, () => releaseCrewKit(5));
 
-function kit(): CrewKit {
-  if (!slot) slot = { portal: null, skeletonModel: null, rigs: [], skeletons: null, spiders: null, bloom: null, scene: new Scene(), camera: new PerspectiveCamera(30, 16 / 9, 1, 20000) };
-  return slot;
+function kit(screen: KitScreen): CrewKit {
+  slots[screen] ??= { portal: null, skeletonModel: null, rigs: [], skeletons: null, spiders: null, bloom: null, scene: new Scene(), camera: new PerspectiveCamera(30, 16 / 9, 1, 20000) };
+  return slots[screen]!;
 }
 
 async function bytes(u: string, signal: AbortSignal): Promise<ArrayBuffer> {
@@ -71,33 +81,33 @@ function materialIndexOf(g: GLTF): (m: Material) => number | undefined {
 }
 
 export async function loadPortal(signal: AbortSignal): Promise<void> {
-  const k = kit();
+  const k = kit(4);
   if (k.portal) return;
   const g = await gltf(url(SCREEN4_ASSETS.portal), signal);
   k.portal = buildPortalKit(g.scene, materialIndexOf(g));
 }
 
-export async function loadSkeletonModel(signal: AbortSignal): Promise<void> {
-  const k = kit();
+export async function loadSkeletonModel(signal: AbortSignal, screen: KitScreen = 4): Promise<void> {
+  const k = kit(screen);
   if (k.skeletonModel || k.skeletons) return;
   k.skeletonModel = (await gltf(SKELETON_URL, signal)).scene;
 }
 
-export async function loadRig(which: 'general' | 'movement', signal: AbortSignal): Promise<void> {
-  const k = kit();
+export async function loadRig(which: 'general' | 'movement', signal: AbortSignal, screen: KitScreen = 4): Promise<void> {
+  const k = kit(screen);
   if (k.skeletons) return;
   const g = await gltf(which === 'general' ? GENERAL_RIG_URL : MOVEMENT_RIG_URL, signal);
   k.rigs.push({ scene: g.scene, animations: g.animations });
-  // With both rigs read, build the four-copy kit now (the rigs' meshes are disposed inside).
-  if (k.skeletonModel && k.rigs.length >= 2) {
+  // With the screen's rigs read, build the four-copy kit now (the rigs' meshes are disposed inside).
+  if (k.skeletonModel && k.rigs.length >= RIGS_NEEDED[screen]) {
     k.skeletons = buildSkeletonKit(k.skeletonModel, k.rigs);
     k.rigs = [];
     k.skeletonModel = null;
   }
 }
 
-export async function loadSpider(signal: AbortSignal): Promise<void> {
-  const k = kit();
+export async function loadSpider(signal: AbortSignal, screen: KitScreen = 4): Promise<void> {
+  const k = kit(screen);
   if (k.spiders) return;
   const [data, fur] = await Promise.all([
     bytes(url(SCREEN4_ASSETS.spider), signal),
@@ -114,8 +124,8 @@ export async function loadSpider(signal: AbortSignal): Promise<void> {
  * Every material of the kit and the bloom pass, compiled with the shared renderer under Screen 4's lights and tone
  * mapping (so the programs match what Screen 4 draws). Nothing is drawn on screen.
  */
-export async function compileKit(signal: AbortSignal): Promise<void> {
-  const k = kit();
+export async function compileKit(signal: AbortSignal, screen: KitScreen = 4): Promise<void> {
+  const k = kit(screen);
   const renderer = peekRenderer();
   if (!renderer) throw new Error('there is no 3D renderer here');
   const parts: Object3D[] = [];
@@ -140,8 +150,8 @@ export async function compileKit(signal: AbortSignal): Promise<void> {
     try { ready = renderer.compileAsync(k.scene, k.camera); } finally { renderer.toneMapping = toneMapping; }
     await ready;
     if (signal.aborted) return;
-    // The bloom shaders: one 64 x 64 frame into the composer's own target (never on screen). Kept for the screen.
-    if (!k.bloom) {
+    // The bloom shaders (Screen 4 only): one 64 x 64 frame into the composer's own target (never on screen).
+    if (screen === 4 && !k.bloom) {
       k.bloom = createBloom(renderer, k.scene, k.camera);
       k.bloom.warm();
     }
@@ -153,17 +163,17 @@ export async function compileKit(signal: AbortSignal): Promise<void> {
   }
 }
 
-/** Screen 4 takes the kit (and from then on owns and disposes it). */
-export function takeCrewKit(): CrewKit | null {
-  const k = slot;
-  slot = null;
+/** The screen takes its kit (and from then on owns and disposes it). */
+export function takeCrewKit(screen: KitScreen = 4): CrewKit | null {
+  const k = slots[screen];
+  slots[screen] = null;
   return k;
 }
 
 /** Frees the kit nobody took. */
-export function releaseCrewKit(): void {
-  const k = slot;
-  slot = null;
+export function releaseCrewKit(screen: KitScreen = 4): void {
+  const k = slots[screen];
+  slots[screen] = null;
   if (k) disposeCrewKit(k);
 }
 

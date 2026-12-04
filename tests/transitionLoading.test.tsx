@@ -57,11 +57,11 @@ describe('progress share (real parts only)', () => {
 });
 
 describe('the parts are real', () => {
-  it('Screen 4 decodes its two pictures, loads its code (F17.3), computes its window data (F17.4) and the preview card (F17.5), and prepares the 3D kit (F17.7); the files exist; Screen 5 loads its code (F17.11)', () => {
+  it('Screen 4 decodes its two pictures, loads its code (F17.3), computes its window data (F17.4) and the preview card (F17.5), and prepares the 3D kit (F17.7); the files exist; Screen 5 loads its code (F17.11) and the fight kit (F17.12)', () => {
     const four = partsFor(4);
     expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image'], ['s4-code', 'task'], ['s4-data', 'task'], ['s4-card', 'task'], ['s4-portal', 'task'], ['s4-skeleton', 'task'], ['s4-moves', 'task'], ['s4-walk', 'task'], ['s4-spider', 'task'], ['s4-shaders', 'task']]);
     for (const p of four.filter((x) => x.kind !== 'task')) expect(existsSync(pub(p.url))).toBe(true);
-    expect(partsFor(5).map((p) => [p.id, p.kind, p.label])).toEqual([['s5-code', 'task', 'Screen 5 code']]);
+    expect(partsFor(5).map((p) => [p.id, p.kind, p.label])).toEqual([['s5-code', 'task', 'Screen 5 code'], ['s5-skeleton', 'task', 'Skeleton model'], ['s5-moves', 'task', 'Fight moves'], ['s5-spider', 'task', 'Spider and fur'], ['s5-shaders', 'task', '3D shaders']]);
   });
 });
 

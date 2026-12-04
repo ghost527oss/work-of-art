@@ -218,9 +218,17 @@ Rules for every task:
 
 ## W12 (F17.12) Screen 5 fight and victory
 - **Scope:** `src/three/fightDirector.ts`, `src/three/crewScene.ts` (`fight` mode), `Screen5.tsx`, and the Screen 5 kit parts.
-- **Tests:** `tests/fightDirector.test.ts` and `tests/screen5Fight.test.ts`.
-- **Verify:** `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.ts && npm run typecheck && npm run build`
-- **Screenshots:** one skeleton and then four skeletons fighting; the spider playing dead.
+- **Tests:** `tests/fightDirector.test.ts` and `tests/screen5Fight.test.tsx`.
+- **As built (design 15.2, 15.3, 13.1):**
+  - the fight is its own scene, `src/three/fightScene.ts` (not a `fight` mode in `crewScene.ts`); `seeded` moved to `src/three/seeded.ts` (no three.js) so the pure director can use it;
+  - `crewPrep.ts` keeps one kit slot per screen (`takeCrewKit(5)`, `releaseCrewKit(5)`; Screen 5 needs one rig and has no portal or bloom); Loading B gained `s5-skeleton`, `s5-moves`, `s5-spider`, `s5-shaders`;
+  - `crewSceneEffect.ts` is generic over the scene's options and handle, counts mounts per slot, passes the handle back (`onHandle`), and never releases a slot after it took the kit (the slot may hold the next visit's kit);
+  - `src/components/screen5/victoryFlow.ts` holds the victory: one start (menu, scene, or the area cleared while watched), then complete-if-needed and back once; 6 s safety timer; a Stop is never a win;
+  - `makeFloorTexture` in `textures.ts`; `.s5-arena:has(.s5-3d canvas)::after` hides the still picture once the canvas is in;
+  - `tests/screen5Shell.test.tsx` and `tests/transitionLoading.test.tsx` now expect the five Screen 5 parts;
+  - not in W12: the `view.victory` hand-off to Screen 4 (`backToSkeleton([area])`); its reader `consumeVictory` is W13, so W13 adds both ends.
+- **Verify:** `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.tsx && npm run typecheck && npm run build`
+- **Screenshots:** four skeletons fighting; the spider playing dead; back on Screen 4 with the window complete.
 
 ## W13 (F17.13) Victory on Screen 4
 - **Scope:** `skeletonDirector.ts` (`jumpDown` from the sill), `crewScene.ts`, `Screen4.tsx`, `WindowBlock.tsx`, `crewAssign.ts`.

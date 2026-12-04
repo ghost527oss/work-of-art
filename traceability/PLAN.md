@@ -1475,7 +1475,7 @@ Known limits (Unverified or not done): text buttons *inside* panel content (AI C
 - verify: `npx vitest run tests/shapeModel.test.ts tests/editDock.test.tsx tests/screen3Polish.test.tsx && npm run typecheck`
 
 ## F17 — Screen 4 Skeleton Crew, loading screens A and B, Screen 5 link (Phase 4)
-plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 built (PR #20). F17.10 and F17.11 approved for modification** ("Go W10 to W11", 2026-12-03, option (a) for Q8). Earlier: ("Go W6 to W9", 2026-12-03; branch `feat/phase4-screen4-3d`, stacked on PR #19). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
+plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 built (PR #20). F17.10 and F17.11 built (PR #21). F17.12 approved for modification** ("Go W12", 2026-12-03; branch `feat/phase4-screen5-fight`, stacked on PR #21). Earlier: ("Go W10 to W11", 2026-12-03, option (a) for Q8). Earlier: ("Go W6 to W9", 2026-12-03; branch `feat/phase4-screen4-3d`, stacked on PR #19). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
 Contract: A full-screen dark Screen 4 on the user's spider-web picture.
 - Screen 4 is minimal: the Return ring, a static preview card, the portal, the skeletons, the windows, and the spiders. Every run control lives on Screen 5.
 - Four 3D skeletons come out of a violet 3D portal at the bottom-left, under a timed bloom.
@@ -1585,10 +1585,12 @@ Shared invariants:
 - verify: `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
 ### F17.12 — Screen 5 fight and victory
-- Outputs: `fightState`; the fight director with FBX clips (`attack1`, `attack2`, `dodge`, `hit`, `die`); the arena scene; the victory, then Loading A with `victory`
-- Files: `src/three/{fightDirector,crewScene}.ts`, `src/components/screen5/Screen5.tsx`
+- Outputs: `fightPhase` and `keptIn`; the fight director with FBX clips (`attack1`, `attack2`, `dodge`, `hit`, `die`) and skeleton clips (`Throw`, `Interact`, `Hit_A`, `Hit_B`, `Idle_B`); the arena scene; crewPrep's Screen 5 kit slot and Loading B's fight-kit parts; the victory, then the window complete and Loading A back to Screen 4
+- Invariants: the director has no three.js import and the same seed gives the same moves; one `s5-canvas` lease, at most 30 fps, pixel ratio at most 1.25, nothing drawn while the Preview is open or the tab is hidden; under 100 draw calls and 200k triangles with four skeletons and eight tiny spiders; dispose frees the kit, the lease, and every listener and clears `data-fight` and `data-victory`; three.js reaches Screen 5 only through dynamic import; `?fightDemo` is development-only; reduced motion has no attacks and ends the victory at once; a Stop is never a win; the victory completes the window and goes back exactly once, with or without 3D
+- As built: a separate `fightScene.ts` instead of a `fight` mode in `crewScene.ts`; `seeded.ts` split out of `flameField.ts`; `crewSceneEffect.ts` generic per slot. The `view.victory` hand-off to Screen 4 (`backToSkeleton([area])`) is left to F17.13, which owns its reader `consumeVictory`.
+- Files: `src/three/{fightDirector,fightScene,seeded,crewPrep,scenePrep,textures,flameField,skeletonDirector,spiderMotion}.ts`, `src/components/screen4/crewSceneEffect.ts`, `src/components/screen5/{Screen5.tsx,victoryFlow.ts}`, `src/styles/screen4.css`
 - Depends on: F17.9, F17.10, F17.11
-- verify: `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.ts && npm run typecheck && npm run build`
+- verify: `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.tsx && npm run typecheck && npm run build`
 
 ### F17.13 — Victory on Screen 4
 - Outputs: for one window, the skeletons step out onto the sill, stand with natural poses, and jump down; that sill's spiders play `die`, their flames go out, and they are removed; the window shows Complete and "N left"

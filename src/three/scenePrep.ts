@@ -85,6 +85,11 @@ export const PREP_PARTS: readonly PrepPart[] = [
   { id: 's4-shaders', screen: 4, kind: 'task', url: 'task:s4-shaders', label: '3D shaders', run: async (s) => { await (await import('./crewPrep')).compileKit(s); } },
   // @node: F17.11 Screen 5's code chunk (Loading B); the fight kit parts come with F17.12.
   { id: 's5-code', screen: 5, kind: 'task', url: 'task:s5-code', label: 'Screen 5 code', run: async () => { await import('../components/screen5/Screen5'); } },
+  // @node: F17.12 The fight kit (crewPrep's Screen 5 slot): the skeletons with the General rig's fight moves, the spider.
+  { id: 's5-skeleton', screen: 5, kind: 'task', url: 'task:s5-skeleton', label: 'Skeleton model', run: async (s) => { await (await import('./crewPrep')).loadSkeletonModel(s, 5); } },
+  { id: 's5-moves', screen: 5, kind: 'task', url: 'task:s5-moves', label: 'Fight moves', run: async (s) => { await (await import('./crewPrep')).loadRig('general', s, 5); } },
+  { id: 's5-spider', screen: 5, kind: 'task', url: 'task:s5-spider', label: 'Spider and fur', run: async (s) => { await (await import('./crewPrep')).loadSpider(s, 5); } },
+  { id: 's5-shaders', screen: 5, kind: 'task', url: 'task:s5-shaders', label: '3D shaders', run: async (s) => { await (await import('./crewPrep')).compileKit(s, 5); } },
 ];
 
 /** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */
