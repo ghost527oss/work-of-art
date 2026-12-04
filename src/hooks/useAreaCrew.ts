@@ -1,8 +1,9 @@
 // @node: F17.10
 // Automation only on lit windows (E1), with Stop and Complete per window (Q8, option a). Mounted once in App.
-//   - When no run is active, the scan is done, and lit windows are wanted, it starts ONE Review run limited to them
-//     (`areas`), with `areasNow` reading which of them are still wanted before every item.
-//   - A window lit while a run is active waits ("Waiting for the current run") and starts when that run ends.
+//   - A run starts only when asked (the Start/Stop icon, the `start crew` command, or Resume): ONE run limited to the lit
+//     windows (`areas`), with `areasNow` reading which of them are still wanted before every item. Nothing starts by
+//     itself when a window is lit or Screen 5 opens (Phase 5 fix pass).
+//   - A window lit while a run is active waits ("Waiting for the current run") and joins on the next explicit Start.
 //   - Stop on one window: that window is stopped. If it was the run's last window, the run stops (the harness's plain
 //     Stop). Otherwise the run skips that window's remaining items as it reaches them, and if its current item belongs
 //     only to that window and waits for Approve or Apply, that item is rejected so the other windows go on.
@@ -13,7 +14,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { areaBugCounts, windowsOfFindings } from '../engine/areaBugs';
 import { isDesignItemId } from '../engine/designTarget';
-import { crewStartState, mergedFindings } from '../engine/scanView';
+import { mergedFindings } from '../engine/scanView';
 import { applyCorrections } from '../engine/understandingView';
 import {
   completeArea, INITIAL_AREA_CREW, liveRunAreas, placedOn, prune, runEnded, runOver, setPending, stopArea, wantedAreas, type AreaCrewState,
@@ -90,13 +91,10 @@ export function itemWindowsIn(s: StudioState): (id: string) => ReadonlySet<AreaI
 
 export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; detach(): void } {
   const { studio, assign, areaCrew, crew, harness } = deps;
-  const selfEditing = deps.selfEditing ?? (() => false);
   let starting = false;
   let detached = false;
   /** The run is being stopped because its last window was stopped (automation stays on). */
   let stoppingByWindow = false;
-  /** The wanted windows and scan result a start was last tried for (a refusal is not retried until one of them changes). */
-  let tried: { key: string; result: unknown; editing: boolean } | null = null;
   let lastPlace = assign.getState().place;
   let syncing = false;
   let again = false;
@@ -132,7 +130,7 @@ export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; 
     if (a.place !== lastPlace) {
       for (const id of [1, 2, 3, 4] as SkeletonId[]) {
         const to = a.place[id];
-        if (to && to !== lastPlace[id]) { ac = placedOn(ac, to); tried = null; }
+        if (to && to !== lastPlace[id]) { ac = placedOn(ac, to); }
       }
       lastPlace = a.place;
     }
@@ -144,7 +142,6 @@ export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; 
       const status = run && run.runId === ac.runId ? (run.status === 'finished' ? 'finished' : 'stopped') : 'gone';
       ac = runEnded(ac, status, stoppingByWindow);
       stoppingByWindow = false;
-      tried = null;
     }
     if (starting && run && !runOver(run) && ac.runId === null) ac = { ...ac, runId: run.runId };
     const wanted = wantedAreas(lit, ac);
@@ -161,21 +158,8 @@ export function attachAreaCrew(deps: AreaCrewDeps): { actions: AreaCrewActions; 
     }
     ac = setPending(ac, []);
     put(ac);
-    if (starting || !ac.autoStart || wanted.length === 0) return;
-    const editing = selfEditing();
-    if (!crewStartState(s, editing).enabled) return;
-    const key = wanted.join(',');
-    if (tried && tried.key === key && tried.result === s.scan.result && tried.editing === editing) return;
-    tried = { key, result: s.scan.result, editing };
-    // Started one microtask later: this change may be the previous run's own last update, before its controller is free.
-    starting = true;
-    queueMicrotask(() => {
-      starting = false;
-      if (detached) return;
-      const now = wantedAreas(litAreas(assign.getState()), areaCrew.getState());
-      if (now.length > 0 && !runActive()) void startFor(now, { mode: 'review' });
-      else sync();
-    });
+    // Phase 5 fix pass: nothing starts by itself. Placing a skeleton on a window lights it and opens Screen 5 on an idle,
+    // ready crew; a run begins only from an explicit Start (the Start/Stop icon, the `start crew` command, or Resume).
   }
 
   async function startFor(areas: AreaId[], opts: StartOptions): Promise<ActionResult> {

@@ -19,3 +19,8 @@ export function cspFor(scripts: unknown): string {
 }
 
 export const IFRAME_ATTRS = { referrerPolicy: 'no-referrer', allow: '', title: 'Project preview' } as const;
+
+/** True once an iframe shows a loaded preview page, whether it came from `srcDoc` (`about:srcdoc`) or from the server's same-origin `src=` route. */
+export function isLoadedPreviewUrl(url: string): boolean {
+  return url === 'about:srcdoc' || url.includes('/api/preview?doc=');
+}

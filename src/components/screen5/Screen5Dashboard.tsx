@@ -12,8 +12,10 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { mergedFindings, findingsForArea, linksBetweenAreas } from '../../engine/scanView';
 import { applyCorrections } from '../../engine/understandingView';
 import type { HarnessActions } from '../../hooks/useHarness';
+import type { PreviewActions } from '../../hooks/usePreview';
 import type { ScanActions } from '../../hooks/useScan';
-import { previewCardFor } from '../../preview/previewCard';
+import { practiceContent } from '../../engine/practiceScript';
+import { detectPreviewMode } from '../../preview/previewMode';
 import { AREAS, type AreaId } from '../../store/shellView';
 import { useStudioStore } from '../../store/useStudioStore';
 import type { CrewRunLive } from '../CrewRunPanel';
@@ -27,8 +29,26 @@ import { AIAssistantPanel } from '../AIAssistantPanel';
 import type { AssistantActions } from '../../hooks/useAssistant';
 import { offerLine, RESUME_CONSENT_HINT } from '../../store/runResume';
 import type { RepoSnapshot, SessionLogEntry } from '../../types/contracts';
+import { CREW_NOTES, currentItem } from '../../store/crewRunState';
 import { autoCrewActive, autoCrewStatusLine, autoCrewVisual } from './autoCrewLabel';
+import { Screen5MiniPreview } from './Screen5MiniPreview';
 import { IconButton } from '../screen3/IconButton';
+
+/** Row S3 (Phase 5 B4, and its follow-up piece 3): "No previewable HTML page was found, so visual fixes were
+    skipped." is dropped from the Run Summary whenever it would be misleading:
+      - always for the Security window (Security has no page of its own to measure; the note is about the
+        project's whole page set, not a Security-specific limitation);
+      - for every area, once the project is a genuinely pure backend or library (no page, no components at
+        all): the crew already skips visual fixes silently there, so the summary should not call that out as
+        if a page was expected and missing.
+    Every other measure note (ok, scripts off, timeout, a real failure) still shows, unchanged. */
+const NO_PAGE_SKIPPED_NOTE = CREW_NOTES.measureNoPage;
+
+/** Pure: should the "no page found" measure note be hidden for this area and project shape? Exported so the
+    rule itself (not just the rendered drawer) can be tested directly. */
+export function hidesNoPageNote(area: AreaId, isPureBackendProject: boolean, measureNote: string): boolean {
+  return (area === 'security' || isPureBackendProject) && measureNote === NO_PAGE_SKIPPED_NOTE;
+}
 
 export type DashboardView = 'chat' | 'journal' | 'summary' | 'findings' | 'links' | 'narration' | null;
 
@@ -39,6 +59,8 @@ export interface Screen5DashboardProps {
   crew?: CrewRunLive;
   assistant?: AssistantActions;
   snapshot?: RepoSnapshot;
+  /** Phase 5 B4: the mini preview doubles as the crew's measuring surface while the Preview pop-up is closed. Absent only when the shell gives no live preview at all (the dashboard then falls back to the still facts card, same as before). */
+  preview?: PreviewActions;
   /** The first-live-request notice (A14 gate fix): shown above the dock while a crew request is held for it, so a run
       never waits on a notice nobody can see (the dashboard replaces Screen 5's old inline Run panel, where it showed). */
   notice?: ReactNode;
@@ -48,27 +70,6 @@ export interface Screen5DashboardProps {
   log: SessionLogEntry[];
   onLearnMore?(lessonId: string): void;
   onOpenArea(area: AreaId): void;
-}
-
-/** Pure: the mini still preview's facts line, when the page could not be shown as a page. */
-function cardFactsLine(card: ReturnType<typeof previewCardFor>): string {
-  if (!card) return 'No project is loaded yet.';
-  if (card.kind === 'page') return '';
-  return `${card.title} — ${card.files} ${card.files === 1 ? 'file' : 'files'}. ${card.why}`.trim();
-}
-
-function MiniPreview() {
-  const state = useStudioStore((s) => s);
-  const card = previewCardFor(state);
-  return (
-    <div className="s5-mini-preview" aria-label="Mini preview of the loaded app">
-      {card?.kind === 'page' ? (
-        <iframe className="s5-mini-preview-frame" sandbox="" srcDoc={card.html} title="" tabIndex={-1} aria-hidden="true" />
-      ) : (
-        <p className="s5-mini-preview-facts note">{cardFactsLine(card)}</p>
-      )}
-    </div>
-  );
 }
 
 function AutoCrewIcon({ crew, harness }: { crew?: CrewRunLive; harness: HarnessActions }) {
@@ -109,7 +110,7 @@ const DOCK_ITEMS: ReadonlyArray<{ id: Exclude<DashboardView, null>; icon: 'bot' 
   { id: 'narration', icon: 'notebook', label: 'Crew Narration' },
 ];
 
-export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapshot, notice, narrationLines, log, onLearnMore, onOpenArea }: Screen5DashboardProps) {
+export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapshot, preview, notice, narrationLines, log, onLearnMore, onOpenArea }: Screen5DashboardProps) {
   const [view, setView] = useState<DashboardView>(null);
   const [selectedFinding, setSelectedFinding] = useState<string | undefined>();
   const state = useStudioStore((s) => s);
@@ -121,12 +122,24 @@ export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapsho
   const run = crew?.run.crewRun ?? null;
   const statusLine = autoCrewStatusLine(run);
   const resume = crew?.resume;
+  const activeItem = run ? currentItem(run) : undefined;
+  const currentFile = activeItem ? { path: activeItem.path, line: activeItem.line } : null;
+  // Piece 3: a pure backend/library project has no page and no components at all, so the crew's
+  // "no previewable page" note would be misleading there (it reads as a defect, not the expected shape).
+  const isPureBackend = useMemo(() => {
+    if (!state.snapshot) return false;
+    const effective = (p: string) => practiceContent(state.snapshot!, state.work.applied, p);
+    const d = detectPreviewMode(state.snapshot, effective);
+    return !d.entryPath && !d.hasComponents;
+  }, [state.snapshot, state.work.applied]);
 
   const toggle = (id: Exclude<DashboardView, null>) => setView((v) => (v === id ? null : id));
 
   return (
     <div className="s5-dash">
-      <div className="s5-dash-preview"><MiniPreview /></div>
+      <div className="s5-dash-preview">
+        {preview ? <Screen5MiniPreview preview={preview} currentFile={currentFile} /> : <div className="s5-mini-preview" aria-label="Mini preview of the loaded app" />}
+      </div>
 
       <div className="s5-dash-divider" aria-hidden="true" />
 
@@ -168,7 +181,9 @@ export function Screen5Dashboard({ area, harness, scan, crew, assistant, snapsho
         )}
         {view === 'chat' && (!assistant || !snapshot) && <p>The AI Chat is not connected.</p>}
         {view === 'journal' && <LogPanel entries={log} />}
-        {view === 'summary' && (run?.summary ? <CrewRunSummary crew={run} /> : <p>No run summary yet. Start the crew to build one.</p>)}
+        {view === 'summary' && (run?.summary ? (
+          <CrewRunSummary crew={hidesNoPageNote(area, isPureBackend, run.measure.note) ? { ...run, measure: { ...run.measure, note: '' } } : run} />
+        ) : <p>No run summary yet. Start the crew to build one.</p>)}
         {view === 'findings' && (
           <>
             <FindingsTable area={area} findings={findings} selectedId={selectedFinding} onDetails={setSelectedFinding} />

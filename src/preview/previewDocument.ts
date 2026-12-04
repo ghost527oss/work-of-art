@@ -6,6 +6,7 @@ import { PREVIEW_LIMITS as L } from '../config/previewLimits';
 import { ALLOWED_TAGS, MEDIA_TAGS, SVG_CASE, SVG_TAGS, attrAllowed } from './htmlAllow';
 import { escapeAttr, escapeText, tokenizeHtml, VOID, type HtmlAttr } from './htmlTokens';
 import { sanitizeCss, styleBody } from './cssSanitize';
+import { stripTemplateTags } from './templateExtract';
 import { cspFor } from './previewFlags';
 import { INSPECTOR_SOURCE } from './previewBridge';
 import { isSafeDeclaration } from '../edit/styleModel';
@@ -74,6 +75,17 @@ function resolve(entry: string, ref: string, loaded: ReadonlySet<string>): strin
 
 const count = (r: PreviewReport, k: string) => { r.removed[k] = (r.removed[k] ?? 0) + 1; };
 
+/**
+ * Phase 5 fix pass: an iframe is transparent, so a page that never paints its own background would show the dark
+ * panel behind it (and its black text would vanish). Unless the page's own CSS paints `html`, `body` or `:root`, the
+ * document gets a white canvas with near-black text. It comes first in the head, so the page's CSS still wins.
+ */
+function rootCanvas(styles: readonly string[], bodyAttrs: string): string {
+  const css = styles.join('\n');
+  const paints = /(?:^|[}>\s,])(?:html|body|:root)\b[^{}]*\{[^}]*\bbackground(?:-color|-image)?\s*:/i.test(css) || /\bbackground/i.test(bodyAttrs);
+  return paints ? '' : 'html{background:#ffffff;color:#111111}';
+}
+
 export function buildStaticPreview(input: StaticInput): PreviewBuild {
   try {
     const source = input.entrySource ?? input.effective(input.entryPath);
@@ -129,7 +141,9 @@ export function buildStaticPreview(input: StaticInput): PreviewBuild {
 
     const writeAttrs = (attrs: HtmlAttr[], tag: string): string => {
       let s = '';
-      for (const a of attrs) {
+      for (const a0 of attrs) {
+        // Template syntax in a written value ({{ cls }}, {% if %}) is removed; the raw value is still used to find files.
+        const a: HtmlAttr = a0.value.includes('{') ? { ...a0, value: stripTemplateTags(a0.value, 'attr') } : a0;
         const n = a.name;
         if (/^on[a-z]+$/.test(n)) { if (input.scripts) s += ` ${n}="${escapeAttr(a.value)}"`; else { count(report, 'event handler'); addBlocked(report, `${tag} ${n}`, 'event_handler'); } continue; }
         if (n === 'style') { s += ` style="${escapeAttr(sanitizeCss(rewriteLocalUrls(a.value, input.entryPath)))}"`; continue; }
@@ -155,7 +169,7 @@ export function buildStaticPreview(input: StaticInput): PreviewBuild {
         if (skipText === tok.start) continue;
         const parent = open[open.length - 1]?.tag;
         if (parent === 'script') continue;
-        body.push(escapeText(tok.text ?? ''));
+        body.push(escapeText(stripTemplateTags(tok.text ?? '')));
         continue;
       }
       const name = tok.name!;
@@ -169,7 +183,7 @@ export function buildStaticPreview(input: StaticInput): PreviewBuild {
       const attrs = tok.attrs ?? [];
       if (name === 'html' || name === 'head') continue;
       if (name === 'body') { bodyAttrs = writeAttrs(attrs.filter((a) => ['class', 'id', 'style', 'lang', 'dir'].includes(a.name)), 'body'); continue; }
-      if (name === 'title') { if (rawNext) { title = (rawNext.text ?? '').trim().slice(0, 200); skipText = rawNext.start; } continue; }
+      if (name === 'title') { if (rawNext) { title = stripTemplateTags(rawNext.text ?? '').trim().slice(0, 200); skipText = rawNext.start; } continue; }
       if (name === 'style') {
         if (rawNext) { styles.push(`<style>${styleBody(rewriteLocalUrls(rawNext.text ?? '', input.entryPath))}</style>`); skipText = rawNext.start; }
         continue;
@@ -322,7 +336,7 @@ export function buildStaticPreview(input: StaticInput): PreviewBuild {
     const tailScripts = input.scripts ? scriptList.map((s) => ('src' in s ? `<script src="${escapeAttr(s.src)}"></script>` : `<script>${escapeScript(s.body)}</script>`)).join('') : '';
     const html =
       `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${escapeAttr(cspFor(input.scripts))}"><meta name="referrer" content="no-referrer"><meta charset="utf-8">` +
-      `<style>${BASE_STYLE}</style><title>${escapeText(title)}</title>${styles.join('')}</head>` +
+      `<style>${BASE_STYLE}${rootCanvas(styles, bodyAttrs)}</style><title>${escapeText(title)}</title>${styles.join('')}</head>` +
       `<body${bodyAttrs}>${headScripts}${body.join('')}${tailScripts}</body></html>`;
     if (html.length > L.maxDocBytes) return { ok: false, reason: 'The page is too large to preview.' };
     if (report.inlinedFiles > L.maxInlinedFiles) return { ok: false, reason: 'The page loads too many files to preview.' };

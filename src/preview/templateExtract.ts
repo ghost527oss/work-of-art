@@ -40,3 +40,46 @@ export function extractSvelte(source0: string): { markup: string; css: string } 
   markup = markup.replace(/\{[#:/][^}]*\}/g, '').replace(/\{[^}]*\}/g, MARK);
   return markup.trim() === '' ? null : { markup, css };
 }
+
+// ---------------------------------------------------------------------------
+// Phase 5 fix pass: server-side template syntax (Jinja/Flask, Django, Handlebars) in a plain page.
+// A page such as `{% extends 'base.html' %}{% block content %}<h1>{{ title }}</h1>{% endblock %}` must never show
+// its template tags as text. Nothing is evaluated: statements and comments are dropped, and an expression becomes
+// a short readable stand-in taken from its last name (`{{ user.first_name }}` -> `first name`).
+// ---------------------------------------------------------------------------
+
+/** Linear scan (no backtracking regex): replaces every `open ... close` pair. An unclosed opener ends the scan. */
+function replaceDelimited(s: string, open: string, close: string, fn: (inner: string) => string): string {
+  if (!s.includes(open)) return s;
+  let out = '';
+  let i = 0;
+  for (;;) {
+    const a = s.indexOf(open, i);
+    if (a === -1) break;
+    const b = s.indexOf(close, a + open.length);
+    if (b === -1) break;
+    out += s.slice(i, a) + fn(s.slice(a + open.length, b));
+    i = b + close.length;
+  }
+  return out + s.slice(i);
+}
+
+/** The readable stand-in for one expression: its last plain name, filters and call arguments dropped. */
+function standIn(expr: string): string {
+  const head = expr.split('|')[0]!.trim().replace(/\[[^\]]*\]\s*$/, '');
+  const m = /([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\))?\s*$/.exec(head);
+  return m ? m[1]!.replace(/_/g, ' ') : '';
+}
+
+export function hasTemplateSyntax(text: string): boolean {
+  return text.includes('{%') || text.includes('{{') || text.includes('{#');
+}
+
+/** Removes `{% ... %}` and `{# ... #}`, and turns `{{ ... }}` into a stand-in word (or nothing, for an attribute value). */
+export function stripTemplateTags(text: string, mode: 'text' | 'attr' = 'text'): string {
+  if (!hasTemplateSyntax(text)) return text;
+  let t = replaceDelimited(text, '{#', '#}', () => '');
+  t = replaceDelimited(t, '{%', '%}', () => '');
+  t = replaceDelimited(t, '{{', '}}', (e) => (mode === 'text' ? standIn(e) : ''));
+  return t;
+}

@@ -77,7 +77,7 @@ describe('Sandbox stage (Screen 3)', () => {
   it('Screen 3 uses the stage; the full panel (with its controls) stays for Screens 4 and 5', () => {
     seed('static');
     const m = renderToStaticMarkup(createElement(StudioLayout, { onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop, assistant, preview }));
-    expect(m).toMatch(/class="sandbox s3-stage s3-device-(phone|tablet|laptop)"/);
+    expect(m).toMatch(/class="sandbox s3-stage s3-device-(phone|tablet|laptop)( s3-has-bar)?"/);
     expect(m).not.toContain('preview-toolbar');
     const full = renderToStaticMarkup(createElement(SandboxPanel, { preview }));
     expect(full).toContain('preview-toolbar');

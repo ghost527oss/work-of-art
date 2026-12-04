@@ -112,7 +112,9 @@ describe('handleRepoRequest: request validation', () => {
   it('rejects a body above the size limit, with or without a content-length header', async () => {
     const big = JSON.stringify({ ...valid, scope: ['a'.repeat(MAX_BODY_BYTES)] });
     const withLength = await handleRepoRequest(post(big, { headers: { 'content-type': 'application/json', 'content-length': String(big.length) } }), {});
-    expect(withLength.status).toBe(400);
+    expect(withLength.status).toBe(413);
+    expect((await jsonBody(withLength)).error.code).toBe('oversized');
+    expect(withLength.headers.get('x-content-type-options')).toBe('nosniff');
     const streamed = await handleRepoRequest(
       new Request('http://localhost/api/repo', {
         method: 'POST',
@@ -128,7 +130,7 @@ describe('handleRepoRequest: request validation', () => {
       }),
       {},
     );
-    expect(streamed.status).toBe(400);
+    expect(streamed.status).toBe(413);
   });
 
   it('rejects unknown fields without echoing their values', async () => {

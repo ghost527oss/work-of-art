@@ -232,6 +232,44 @@ export type RepoRequest = z.infer<typeof RepoRequestSchema>;
 export const RepoResponseSchema = z.object({ snapshot: RepoSnapshotSchema });
 export type RepoResponse = z.infer<typeof RepoResponseSchema>;
 
+// ---------------------------------------------------------------------------
+// @node: F17.11 (Phase 5 B4: the server-side sanitized preview)
+// ---------------------------------------------------------------------------
+
+/** The same cap `budgets.ts` already puts on loaded text content, so the request can never be bigger than the project already allows in memory. */
+export const PREVIEW_MAX_TOTAL_FILE_BYTES = 3 * 1024 * 1024;
+export const PREVIEW_MAX_FILES = 400;
+
+/**
+ * POST /api/preview. The client sends the practice-copy text of every loaded file (the same content
+ * `effective()` already holds in memory), not a repository reference: the server never fetches anything.
+ * Strict: unknown fields are rejected.
+ */
+export const PreviewRequestSchema = z.strictObject({
+  /** Absent when the client has no static HTML entry page: the server then tries to synthesize one from JSX/TSX/Vue/Svelte components (Phase 5 B4 follow-up). */
+  entryPath: z.string().min(1).max(250).optional(),
+  /** `path -> practice-copy text`, for every loaded text file (the `loaded` set `buildStaticPreview` reads, and the component/CSS files the synthesis path scans). */
+  files: z.record(z.string().min(1).max(250), z.string()).refine((f) => Object.keys(f).length <= PREVIEW_MAX_FILES, 'Too many files.'),
+  scripts: z.boolean(),
+  nonce: z.string().min(1).max(64).regex(/^[0-9a-f]+$/, 'nonce must be lowercase hex'),
+  previewStyles: z.array(z.object({ elementKey: z.string().min(1).max(250), property: z.string().min(1).max(60), value: z.string().min(1).max(500) })).max(500).optional(),
+  /** The component key (`path#Name`) to render when synthesizing from components; default picks `App`, else the first exported, else the first found. */
+  componentKey: z.string().min(1).max(500).optional(),
+  /** Phase 5 fix pass: the small pictures the project has loaded (the same list the Sandbox embeds), so the served page shows them too. The server re-checks every picture's bytes. */
+  media: z.array(RepoMediaSchema).max(MEDIA_HARD_MAX_COUNT).optional(),
+});
+export type PreviewRequest = z.infer<typeof PreviewRequestSchema>;
+
+export const PreviewResponseSchema = z.object({
+  html: z.string(),
+  elements: z.array(z.object({
+    id: z.number(), path: z.string(), tag: z.string(), line: z.number(), col: z.number(),
+    startOffset: z.number(), endOffset: z.number(), endLine: z.number(), key: z.string().optional(), mappable: z.boolean().optional(), reason: z.string().optional(),
+  })),
+  notes: z.array(z.string()),
+});
+export type PreviewResponse = z.infer<typeof PreviewResponseSchema>;
+
 /** Largest wait a provider hint may carry (one day), in seconds. */
 export const MAX_RETRY_AFTER_SECONDS = 86_400;
 /** Which kind of free limit a 429 looks like. Three words, never provider text. */

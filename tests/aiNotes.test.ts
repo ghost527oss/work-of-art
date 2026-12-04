@@ -82,7 +82,8 @@ describe('noticeLines', () => {
     expect(chatStatusFor(live, 'groq')).toEqual({ state: 'off', label: 'Offline', models: [], key: 'Groq key was not accepted' });
     expect(chatStatusFor({ kind: 'live', ready: true, providers: [{ id: 'groq', configured: true }] }).models).toEqual([]);
     expect(chatStatusFor({ kind: 'live', ready: false, providers: [] })).toEqual({ state: 'off', label: 'Offline', models: [], key: 'No key set' });
-    expect(chatStatusFor({ kind: 'mock' }).state).toBe('off');
+    // mock mode is working sample replies, not a fault: its own label and a gold (not red) dot
+    expect(chatStatusFor({ kind: 'mock' })).toEqual({ state: 'mock', label: 'Mock mode (sample replies)', models: [], key: 'No key needed' });
     expect(chatStatusFor({ kind: 'unknown' }).state).toBe('off');
     expect(chatStatusFor({ kind: 'checking' }).state).toBe('checking');
     // never a real key: the server sends none, and the row only ever holds dots

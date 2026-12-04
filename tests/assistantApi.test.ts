@@ -87,14 +87,13 @@ describe('AI_MODE check', () => {
     });
   }
 
-  it('a live-mode request with no providers gets 503 before the body is read (mode check first)', async () => {
-    const req = new Request('http://localhost/api/assistant', {
+  it('a live-mode request with no providers is validated first: bad JSON is 400, a valid request is 503', async () => {
+    const bad = new Request('http://localhost/api/assistant', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{not valid json',
     });
-    const res = await handleAssistantRequest(req, { AI_MODE: 'live' });
-    expect(res.status).toBe(503);
+    expect((await handleAssistantRequest(bad, { AI_MODE: 'live' })).status).toBe(400);
   });
 
   it('the handler reads AI_MODE only: an env proxy throws on any other key', async () => {

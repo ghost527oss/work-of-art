@@ -52,10 +52,13 @@ export function bannerFor(status: AIStatusState): { main: string; hint?: string;
   }
 }
 
+/** Phase 5 fix pass: mock mode is working sample replies, not a fault, so it gets its own label and a gold (not red) dot. */
+export const MOCK_LABEL = 'Mock mode (sample replies)' as const;
+
 /** The one status row of the AI Chat (Phase 5 C5): the dot, Live or Offline, the models it would try, and which key is active. */
 export interface ChatStatus {
-  state: 'on' | 'off' | 'checking';
-  label: 'Live' | 'Offline' | 'Checking';
+  state: 'on' | 'off' | 'checking' | 'mock';
+  label: 'Live' | 'Offline' | 'Checking' | typeof MOCK_LABEL;
   /** Model names, in the order they would be tried (empty when unknown or offline). */
   models: string[];
   /** A masked key line, never a real key: "Gemini key ••••• set", or why there is none. */
@@ -70,7 +73,7 @@ export function chatStatusFor(status: AIStatusState, rejected: AIProviderId | nu
   switch (status.kind) {
     case 'checking': return { state: 'checking', label: 'Checking', models: [], key: 'Checking the key' };
     case 'unknown': return { state: 'off', label: 'Offline', models: [], key: 'The server did not answer' };
-    case 'mock': return { state: 'off', label: 'Offline', models: [], key: 'No key (example answers only)' };
+    case 'mock': return { state: 'mock', label: MOCK_LABEL, models: [], key: 'No key needed' };
     case 'live': {
       const first = PROVIDER_ORDER.find((id) => status.providers.some((p) => p.id === id && p.configured));
       if (!status.ready || !first) return { state: 'off', label: 'Offline', models: [], key: 'No key set' };

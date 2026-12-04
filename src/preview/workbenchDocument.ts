@@ -44,7 +44,11 @@ export function defaultComponent(list: ReadonlyArray<WorkbenchComponent>): Workb
 }
 
 function cssFor(input: WorkbenchInput, from: string): string {
-  const edges = input.analysis?.edges ?? [];
+  const edges = input.analysis?.edges;
+  // No analysis (the server-side synthesis path, Phase 5 B4 follow-up, never sends the full edge graph over
+  // the wire): fall back to every loaded project CSS file, bounded, instead of nothing at all. The client
+  // path (real `analysis`) keeps its precise import-graph walk, unchanged.
+  if (!edges) return [...input.paths].filter((p) => /\.css$/i.test(p)).slice(0, L.maxExternalStyles).map((p) => input.effective(p) ?? '').join('\n');
   const seen = new Set<string>();
   const css: string[] = [];
   const walk = (path: string, level: number) => {

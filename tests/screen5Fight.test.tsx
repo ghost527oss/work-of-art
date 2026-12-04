@@ -5,6 +5,7 @@
 // nothing drawn while paused or hidden, the draw-call and triangle budgets with four skeletons and eight tiny spiders,
 // a kept item killing a tiny spider, the victory ending once, a lost context, dispose freeing everything); and source
 // checks on the Screen 5 hookup.
+import { FIGHT_MIN_S } from '../src/three/fightDirector';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -141,9 +142,10 @@ describe('the arena numbers (pure)', () => {
     expect(arcPlace(0, 1)).toMatchObject({ x: 0 });
     expect(arcPlace(0, 9)).toEqual(arcPlace(0, 4));
   });
-  it('the skeletons stand on the floor disc, and the boss is four times the old enemy, far behind the middle (Phase 5 E1)', () => {
+  it('the skeletons stand on the floor disc, and the boss (5.8 after the fix pass: about 2.6 times the old enemy, so its head and legs fit the view) is far behind the middle', () => {
     expect(ARENA.arcRadius + 0.5).toBeLessThan(ARENA.floorRadius);
-    expect(ARENA.bossScale).toBeCloseTo(2.2 * 4, 6);
+    expect(ARENA.bossScale).toBeCloseTo(5.8, 6);
+    expect((ARENA.bossScale * 0.93) / 2).toBeLessThan(2.75); // its legs (the model is 0.93 wide) stay inside the half-width the camera keeps in view
     expect(ARENA.bossZ).toBeLessThan(-ARENA.arcRadius / 2); // behind the middle of the floor, never between it and the skeletons
     expect(MINI.mouthZ).toBeGreaterThan(ARENA.bossZ); // the mouth is in front of the boss's middle
     expect(MINI.mouthZ).toBeLessThan(0); // and behind the arena's centre
@@ -340,12 +342,24 @@ describe('the fight scene: kept items and the victory', () => {
     expect(s.done).toBe(1);
     s.handle.dispose();
   });
-  it('the area cleared while watched plays the victory by itself', async () => {
+  it('the area cleared while watched plays the victory by itself, after the fight has been on screen for FIGHT_MIN_S', async () => {
     const s = await start();
     tick(34);
     s.ctl.phase = 'cleared';
     tick(68);
+    expect(s.ds.victory).toBeUndefined(); // a quick run: the fight is still shown, so the spiders can be seen
+    expect(s.ds.fight).toBe('fighting');
+    let t = 68;
+    for (let i = 0; i < Math.ceil((FIGHT_MIN_S + 0.5) / 0.1); i++) { t += 100; tick(t); }
     expect(s.ds.victory).toBe('on');
+    s.handle.dispose();
+  });
+  it('a Stop (idle) ends the shown fight at once', async () => {
+    const s = await start();
+    tick(34);
+    s.ctl.phase = 'idle';
+    tick(68);
+    expect(s.ds.fight).not.toBe('fighting');
     s.handle.dispose();
   });
   it('reduced motion: the victory ends on its first frame', async () => {
@@ -492,7 +506,9 @@ describe('the Screen 5 hookup (source checks)', () => {
     expect(src).toContain('const victoryThenBack = () => flow.current?.start();');
     expect(src).toContain('victoryStart.current = () => flow.current?.start();');
     expect(src).toContain('victoryDone.current = () => flow.current?.done();');
-    expect(src).toContain('if (clearedWhileWatched(lastPhase.current, phaseNow)) flow.current?.start();');
+    expect(src).toContain('if (clearedWhileWatched(lastPhase.current, phaseNow)) {');
+    expect(src).toContain('FIGHT_MIN_S * 1000'); // the victory waits for the rest of the minimum fight time
+    expect(src).toContain('flow.current?.start()');
     expect(src).toContain('useEffect(() => () => flow.current?.dispose(), []);');
     expect(src).toContain("(c === 'complete' && flow.current?.running) ? undefined : runStopChoice(");
   });

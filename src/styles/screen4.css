@@ -60,7 +60,14 @@
 .s4-root {
   position: fixed;
   inset: 0;
-  height: 100dvh;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
   background: #0b0b0c;
   isolation: isolate;
@@ -74,12 +81,17 @@
 }
 
 .s4-bg {
+  /* Full-bleed: always covers the whole screen, independent of the background map (overlays still use the map).
+     The slight crop pushes the picture's bottom-right corner mark off the visible edge. */
   position: absolute;
-  left: var(--bg-x);
-  top: var(--bg-y);
-  width: calc(1376px * var(--bg-s));
-  height: calc(768px * var(--bg-s));
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   max-width: none;
+  object-fit: cover;
+  object-position: center;
+  /* A 1.03x zoom anchored top-left, done as a crop of the picture so the element's own box stays exactly the viewport. */
+  object-view-box: inset(0 2.9126% 2.9126% 0);
   pointer-events: none;
   user-select: none;
   z-index: 0;
@@ -604,6 +616,8 @@
 .s4-3d {
   position: absolute;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
   z-index: 3;
   pointer-events: none;
 }
@@ -836,14 +850,6 @@
   margin: 0 0 0.75rem;
 }
 
-.s5-root .s5-hint {
-  margin: 0 0 0.6rem;
-  padding: 0.3rem 0.6rem;
-  border-left: 3px solid var(--s3-ember);
-  color: var(--s3-dim);
-  font-size: 0.84rem;
-}
-
 /* ---------- @node: F17.11 Phase 5 E3/E4: the compact dashboard ----------
    Order, top to bottom: the mini still preview, a hairline, the locked icon dock with its one status line, a
    hairline, then the drawer. Reuses the Screen 3 .s3-btn gold-stroke icon buttons as-is; no new colours. */
@@ -868,18 +874,31 @@
 .s5-mini-preview {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 16 / 10;
+  height: 150px;
+  max-height: 150px;
   border: 1px solid var(--s3-line);
   border-radius: 12px;
   background: #0a0a0b;
 }
 
-.s5-mini-preview-frame {
+/* Phase 5 fix pass: the page is laid out in a 1280 x 800 virtual desktop window and scaled down to the panel's width
+   (the scale is set inline by Screen5MiniPreview); the 150 px box shows the top of it, with no scrollbars. */
+.s5-mini-scale {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 800px;
+  transform-origin: 0 0;
+}
+
+.s5-mini-preview-frame {
+  display: block;
+  width: 1280px;
+  height: 800px;
   border: 0;
+  overflow: hidden;
+  background: #ffffff;
   pointer-events: none;
 }
 
@@ -913,8 +932,37 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+/* One row of seven flat charcoal circles with a thin gold outline. The generic side-panel button rule (the red pill)
+   would otherwise paint these too, so it is undone here. */
+.s5-dock-row .s3-btn {
+  flex: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  filter: none;
+}
+
+.s5-dock-row .s3-btn .s3-btn-face {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--s3-btn-edge);
+  background: #151516;
+  box-shadow: none;
+}
+
+.s5-dock-row .s3-btn:hover .s3-btn-face,
+.s5-dock-row .s3-btn.is-on .s3-btn-face,
+.s5-dock-row .s3-btn[aria-pressed='true'] .s3-btn-face {
+  border-color: var(--s3-gold-hi);
+  background: #1b1b1d;
+  box-shadow: 0 0 0 1px rgba(255, 214, 130, 0.35);
 }
 
 .s5-dock-status {
@@ -942,6 +990,45 @@
 .s5-dash-drawer {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 184, 92, 0.45) transparent;
+}
+
+/* Phase 5 fix pass: the dashboard fills the side panel and never grows past it. The preview, the dock and the status line
+   keep their size, and the drawer takes the rest and scrolls inside itself. For the AI Chat that means the message history
+   (at least 140 px) scrolls above a message bar pinned to the bottom, which can no longer be pushed below the screen. */
+.s5-side-body:has(> .s5-dash) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.s5-side-body > .s5-dash {
+  flex: 1;
+  min-height: 0;
+}
+
+.s5-dash-drawer > .ai-chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.s5-dash-drawer > .ai-chat .ai-chat-scroll {
+  flex: 1;
+  min-height: 140px;
+  overflow-y: auto;
+}
+
+.s5-dash-drawer > .ai-chat .ai-chat-status,
+.s5-dash-drawer > .ai-chat .ai-chat-bar {
+  flex: none;
 }
 
 /* The Screen 3 panel palette for the plain controls inside the side panel, the pop-ups and the menu. */
