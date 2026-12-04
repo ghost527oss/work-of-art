@@ -5,7 +5,7 @@
 // Later tasks (F17.4 to F17.14) add their limits here (windows, budgets, spiders).
 
 export const SCREEN4_ASSETS = {
-  background: 'screen4-bg.png',
+  background: 'screen4-bg.webp',
   windowFrame: 'asset/screen4/window-frame.png',
   portal: 'asset/screen4/portal.glb',
   spider: 'asset/screen4/AggressiveAnimal_Spider.fbx',

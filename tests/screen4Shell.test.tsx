@@ -107,7 +107,7 @@ describe('Screen 4 is minimal', () => {
   const m = renderToStaticMarkup(createElement(Screen4));
   it('draws the picture through the map and the hollow Return button on the painted ring', () => {
     expect(m).toContain('class="s4-root"');
-    expect(m).toContain('src="/screen4-bg.png"');
+    expect(m).toContain('src="/screen4-bg.webp"');
     expect(m).toContain('aria-label="Return to Studio"');
     expect(m).toContain('--cx:65.5;--cy:60.5;--r:25');
     expect(m).toContain('--bg-s:1.00000');
