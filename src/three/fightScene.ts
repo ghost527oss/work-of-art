@@ -132,8 +132,6 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
   let dpr = pixelRatio();
   renderer.setPixelRatio(dpr);
   host.appendChild(canvas);
-  // The Screen 4 bloom is never used here.
-  if (kit.bloom) { if (!kit.bloom.disposed) kit.bloom.dispose(); kit.bloom = null; }
 
   const scene = kit.scene;
   const camera: PerspectiveCamera = kit.camera;

@@ -21,6 +21,7 @@ const E = SCREEN4_3D.emerge;
 const K = SCREEN4_3D.skeleton;
 const L = SCREEN4_3D.look;
 const V = SCREEN4_3D.victory;
+const R = SCREEN4_3D.roam;
 
 export type Phase = 'hidden' | 'door' | 'step' | 'stairs' | 'walk' | 'idle' | 'climb' | 'sill' | 'drop' | 'drag' | 'stepOut' | 'stand' | 'leap';
 export type Clip = 'Idle_A' | 'Idle_B' | 'Walking_A' | 'Jump_Start' | 'Jump_Idle' | 'Jump_Land';
@@ -61,6 +62,11 @@ export interface SkelState {
   vLandX: number;
   /** True for the one frame its victory jump lands. */
   vLanded: boolean;
+  /** @node: F17.8 Phase 5 D2: the roam while waiting: walking to (rx, ry) or resting `rest` more seconds; its own seed. */
+  roaming: boolean;
+  rx: number; ry: number;
+  rest: number;
+  roamSeed: number;
 }
 
 /** A longer sideways leap takes a little longer (1 s straight down, at most 1.5 s). */
@@ -98,12 +104,14 @@ export interface DirectorInput {
   /** The picked skeleton's index (0 to 3): it stops looking around and faces front until the pick ends. */
   picked: number | null;
   path: PortalPath | null;
+  /** Phase 5 D2: waiting skeletons wander a little around their slot (the scene asks for it; tests leave it off). */
+  roam?: boolean;
 }
 
 export const GROUND_Z = 40;
 
 export function emergeStartMs(i: number): number {
-  return SCREEN4_3D.bloom.startMs + i * E.gapMs;
+  return E.startMs + i * E.gapMs;
 }
 
 /** Start states. On the emergence visit everyone starts hidden; without a portal (path null at that time) the hidden
@@ -116,6 +124,7 @@ export function initialStates(homes: readonly Home[], emergeVisit: boolean, redu
       clip: h.onSill ? 'Idle_B' : 'Idle_A', lookYaw: 0, lookPitch: 0,
       ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, hx: h.x, hy: h.y, hSill: h.onSill, wait: 0, seed: 101 + i * 37,
       vOrder: -1, vFrameW: 0, vLandX: h.x, vLanded: false,
+      roaming: false, rx: h.x, ry: h.y, rest: R.restMinS, roamSeed: 7001 + i * 53,
     };
     return s;
   });
@@ -168,11 +177,18 @@ export function lookAt(wait: number, seed: number): { yaw: number; pitch: number
 
 function towardHome(s: SkelState, h: Home, reduced: boolean) {
   const moved = h.x !== s.hx || h.y !== s.hy || h.onSill !== s.hSill;
+  const wasSill = s.hSill;
+  const wasY = s.hy;
   s.hx = h.x; s.hy = h.y; s.hSill = h.onSill;
   if (!moved) return;
   // A new home cancels a victory that has not started (the skeleton was moved or sent back first).
   s.vOrder = -1;
+  s.roaming = false;
   if (reduced) { s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.phase = h.onSill ? 'sill' : 'idle'; s.clip = h.onSill ? 'Idle_B' : 'Idle_A'; s.yaw = 0; return; }
+  // @node: F17.8 Phase 5 D6: the slots of one window re-spread when another skeleton joins or leaves it. A skeleton that
+  // is on (or climbing to) that same sill slides along the plank to its new slot; it no longer drops to the ground and
+  // climbs back, which looked like jumping back and forth.
+  if ((s.phase === 'sill' || s.phase === 'climb') && h.onSill && wasSill && h.y === wasY) return;
   if (s.phase === 'sill' || s.phase === 'climb') setJump(s, s.x, groundY(), GROUND_Z, 'drop');
   else if (s.phase === 'idle' || s.phase === 'walk') { s.phase = 'walk'; s.t = 0; }
 }
@@ -180,6 +196,48 @@ function towardHome(s: SkelState, h: Home, reduced: boolean) {
 /** Feet y on the ground band. */
 export function groundY(): number {
   return GROUND_FEET_Y;
+}
+
+/** A repeatable number in 0..1 from the skeleton's own roam seed (never the look-around seed). */
+function roamRand(s: SkelState): number {
+  s.roamSeed = (Math.imul(s.roamSeed, 1103515245) + 12345) & 0x7fffffff;
+  return s.roamSeed / 0x7fffffff;
+}
+
+/**
+ * @node: F17.8 Phase 5 D2: a waiting skeleton rests 2.2 to 5.5 s, then walks (Walking_A) to a spot within 34 px of its slot
+ * and 12 px in depth, and rests again; its slot stays its home, so the look-around and the walk to a window are unchanged.
+ */
+export function roamStep(s: SkelState, h: Home, dt: number, all: readonly SkelState[] = []): void {
+  if (s.roaming) {
+    const dx = s.rx - s.x;
+    const dy = s.ry - s.y;
+    const d = Math.hypot(dx, dy);
+    const stepLen = R.pxPerS * dt;
+    if (d <= Math.max(0.5, stepLen)) {
+      s.x = s.rx; s.y = s.ry; s.roaming = false; s.rest = R.restMinS + roamRand(s) * (R.restMaxS - R.restMinS);
+      s.clip = 'Idle_A'; s.yaw = 0;
+    } else {
+      s.x += (dx / d) * stepLen; s.y += (dy / d) * stepLen;
+      s.clip = 'Walking_A'; s.yaw = Math.atan2(dx, Math.abs(dy) * 0.4);
+    }
+    return;
+  }
+  s.rest -= dt;
+  if (s.rest > 0) return;
+  // Pick a spot that keeps about a body width from every other skeleton on the ground (where it stands or is heading),
+  // so two neighbours never overlap. After a few tries it rests again instead.
+  for (let tries = 0; tries < 6; tries++) {
+    const x = h.x + (roamRand(s) * 2 - 1) * R.rangePx;
+    const y = h.y + (roamRand(s) * 2 - 1) * R.depthPx;
+    let free = true;
+    for (const o of all) {
+      if (o === s || o.phase === 'hidden' || o.y < SCREEN4_3D.ground.topY) continue;
+      if (Math.abs(x - o.x) < R.minGapPx || (o.roaming && Math.abs(x - o.rx) < R.minGapPx)) { free = false; break; }
+    }
+    if (free) { s.rx = x; s.ry = y; s.roaming = true; return; }
+  }
+  s.rest = 1;
 }
 
 /** One frame for every skeleton. Mutates the states in place (no allocation) and returns how many have landed. */
@@ -268,7 +326,7 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
         if (d <= Math.max(1, stepLen)) {
           s.x = targetX; s.y = targetY;
           if (h.onSill) setJump(s, h.x, h.y, GROUND_Z, 'climb');
-          else { s.phase = 'idle'; s.t = 0; s.wait = 0; s.yaw = 0; s.clip = 'Idle_A'; }
+          else { s.phase = 'idle'; s.t = 0; s.wait = 0; s.yaw = 0; s.clip = 'Idle_A'; s.roaming = false; s.rest = R.restMinS; }
         } else {
           s.x += (dx / d) * stepLen;
           s.y += (dy / d) * stepLen;
@@ -285,7 +343,14 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
         break;
       }
       case 'sill': {
-        s.x = h.x; s.y = h.y; s.clip = 'Idle_B'; s.yaw = 0;
+        s.y = h.y;
+        const slide = h.x - s.x;
+        if (Math.abs(slide) > 0.5 && !i.reduced && s.vOrder < 0) {
+          // @node: F17.8 Phase 5 D6: a new slot on the same sill: a slow walk along the plank (facing the way it goes).
+          const stepLen = K.walkPxPerS * K.slideFactor * i.dt;
+          s.x = Math.abs(slide) <= stepLen ? h.x : s.x + Math.sign(slide) * stepLen;
+          s.clip = 'Walking_A'; s.yaw = slide > 0 ? Math.PI / 2 : -Math.PI / 2;
+        } else { s.x = h.x; s.clip = 'Idle_B'; s.yaw = 0; }
         // @node: F17.13 The victory: forward toward the camera and a little down, onto the sill's front lip.
         if (s.vOrder >= 0) {
           s.ax = s.x; s.ay = s.y; s.az = s.z;
@@ -314,7 +379,7 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
         s.clip = jumpClip(s.t, dur);
         s.yaw = 0;
         if (u >= 1) {
-          s.phase = 'idle'; s.t = 0; s.wait = 0; s.clip = 'Idle_A'; s.z = GROUND_Z;
+          s.phase = 'idle'; s.t = 0; s.wait = 0; s.clip = 'Idle_A'; s.z = GROUND_Z; s.roaming = false; s.rest = R.restMinS;
           s.vOrder = -1; s.vLanded = true;
           // Go to its home from here on the next frame (the caller has sent it back by then; if not, it climbs back).
           s.hx = Number.NaN;
@@ -326,13 +391,14 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
         s.yaw = 0;
         // Picked: the schedule starts again from the beginning once the pick ends.
         s.wait = i.picked === k ? 0 : s.wait + i.dt;
+        if (i.roam && !i.reduced && i.picked !== k && !h.onSill) roamStep(s, h, i.dt, states);
         break;
       }
       default:
         break;
     }
     // Look around only while waiting at the bottom, not while picked, and never with reduced motion.
-    if (s.phase === 'idle' && !i.reduced && i.picked !== k) {
+    if (s.phase === 'idle' && !i.reduced && i.picked !== k && !s.roaming) {
       const l = lookAt(s.wait, s.seed);
       s.lookYaw = l.yaw; s.lookPitch = l.pitch;
     } else if (s.phase === 'stand') {

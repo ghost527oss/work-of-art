@@ -1,17 +1,18 @@
 // @node: F17.7
-// The volcanic portal (portal.glb, root VolcanicPortalAltar), made light and set to the user's look:
+// The volcanic portal (portal.glb, root VolcanicPortalAltar), made light and set to the user's portal viewer look
+// (Phase 5 D3, no bloom):
 //   - its 153 mesh parts are merged once into one mesh per material (5 draw calls instead of 153): each part's world
-//     transform is applied, only position / normal / uv are kept (the unused COLOR_0 lava mask is dropped, and a
-//     missing uv is filled with zeros), and every part is made non-indexed so they all merge;
-//   - materials 0, 2 and 3 (lava channels, stair risers, white-hot cracks) glow warm orange-gold at 0.65, always;
-//   - material 1 (the basalt rock) keeps its bump map and stops using vertex colours (they would darken it);
-//   - material 4 (the vortex, BLEND) is Arcane Violet (#7c3aed, emissive #a855f7) at 0.56, and its emissive map is
-//     replaced by a spiral made in code that turns around the arch centre at 1.2x the base speed.
+//     transform is applied, only position / normal / uv are kept (the rock also keeps its COLOR_0 lava mask), and every
+//     part is made non-indexed so they all merge;
+//   - materials 0, 2 and 3 (magma bed, stair risers, white-hot cracks) glow by the viewer's multipliers times the glow v
+//     (1.9, 2.0 and 2.6 x v; v is 0.8, and 1.2 for a split second as each skeleton comes out);
+//   - material 1 (the basalt rock) keeps its bump map and its vertex colours, which glow through `applyRockGlow`;
+//   - material 4 (the vortex) is the viewer's Arcane Violet GLSL shader (0.7 speed, 0.5 intensity).
 // The source parts are disposed after the merge. Pure apart from the three.js objects it builds.
-import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshStandardMaterial, type Material, type Object3D, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type MeshStandardMaterial, type Object3D, type ShaderMaterial } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SCREEN4_3D } from '../config/screen4Limits';
-import { makeSpiralTexture } from './textures';
+import { applyRockGlow, makeLavaUniforms, makePortalUniforms, makeVortexMaterial } from './portalShaders';
 
 const P = SCREEN4_3D.portal;
 
@@ -26,21 +27,34 @@ export interface PortalKit {
   group: Group;
   /** The merged meshes, by glTF material index. */
   meshes: Map<number, Mesh>;
-  /** Turns the vortex: call with seconds since the screen showed. */
+  /** Moves the vortex and the rock's pulse on: call with seconds since the screen showed. */
   spin(seconds: number): void;
+  /** Sets the stair and lava glow `v` (0.8 normally, 1.2 at the spike) on every lava material. */
+  setGlow(v: number): void;
   /** Model width in its own units (for scaling to picture px). */
   modelWidth: number;
   dispose(): void;
 }
 
-/** One part ready to merge: world transform applied, only position / normal / uv, non-indexed. */
-export function uniformPart(mesh: Mesh): BufferGeometry {
+/**
+ * One part ready to merge: world transform applied, only position / normal / uv (and, for the rock, `color` as three
+ * floats), non-indexed.
+ */
+export function uniformPart(mesh: Mesh, keepColor = false): BufferGeometry {
   const src = mesh.geometry;
   const g = new BufferGeometry();
   g.setAttribute('position', src.getAttribute('position').clone());
   if (src.getAttribute('normal')) g.setAttribute('normal', src.getAttribute('normal').clone());
   const uv = src.getAttribute('uv');
   g.setAttribute('uv', uv ? uv.clone() : new BufferAttribute(new Float32Array(src.getAttribute('position').count * 2), 2));
+  if (keepColor) {
+    // Every rock part must carry the same attribute, so a part without colours gets none (zero lava).
+    const n = src.getAttribute('position').count;
+    const col = src.getAttribute('color');
+    const out = new Float32Array(n * 3);
+    if (col) for (let i = 0; i < n; i++) { out[i * 3] = col.getX(i); out[i * 3 + 1] = col.getY(i); out[i * 3 + 2] = col.getZ(i); }
+    g.setAttribute('color', new BufferAttribute(out, 3));
+  }
   if (src.index) g.setIndex(src.index.clone());
   g.applyMatrix4(mesh.matrixWorld);
   const flat = g.index ? g.toNonIndexed() : g;
@@ -69,7 +83,7 @@ export function mergeByMaterial(root: Object3D, indexOf: (m: Material) => number
     let k = indexOf(mat);
     if (k === undefined) { k = keyOf.get(mat) ?? unknown++; keyOf.set(mat, k); }
     const entry = parts.get(k) ?? { material: mat, geos: [] };
-    entry.geos.push(uniformPart(mesh));
+    entry.geos.push(uniformPart(mesh, k === P.rockMaterial));
     parts.set(k, entry);
   });
   const meshes = new Map<number, Mesh>();
@@ -84,50 +98,44 @@ export function mergeByMaterial(root: Object3D, indexOf: (m: Material) => number
   return { meshes, sourceGeometries, sourceMaterials };
 }
 
-/** Sets the user's look on the merged materials (see the header). Returns the spiral texture it made. */
-export function applyPortalLook(meshes: Map<number, Mesh>): Texture | null {
-  for (const i of P.glowMaterials) {
-    const m = meshes.get(i)?.material as MeshStandardMaterial | undefined;
-    if (!m) continue;
-    m.emissive = new Color(P.glowEmissive);
-    m.emissiveIntensity = P.glowIntensity;
-  }
-  const rock = meshes.get(P.rockMaterial)?.material as MeshStandardMaterial | undefined;
-  if (rock && rock.vertexColors) { rock.vertexColors = false; rock.needsUpdate = true; }
-  const vortexMesh = meshes.get(P.vortexMaterial);
-  const v = vortexMesh?.material as MeshStandardMaterial | undefined;
-  if (!vortexMesh || !v) return null;
-  v.color = new Color(P.vortexColor);
-  v.emissive = new Color(P.vortexEmissive);
-  v.emissiveIntensity = P.vortexIntensity;
-  v.transparent = true;
-  v.depthWrite = false;
-  v.vertexColors = false;
-  v.emissiveMap?.dispose();
-  const spiral = makeSpiralTexture();
-  // The vortex's uv are the arch shape's own x and y: centre the spiral on the arch and fit its height.
-  const uv = vortexMesh.geometry.getAttribute('uv');
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (let i = 0; i < uv.count; i++) { const x = uv.getX(i), y = uv.getY(i); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const cx = Number.isFinite(x0) ? (x0 + x1) / 2 : 0.5;
-  const cy = Number.isFinite(y0) ? (y0 + y1) / 2 : 0.5;
-  const span = Math.max(1e-6, Number.isFinite(y0) ? Math.max(y1 - y0, x1 - x0) : 1);
-  spiral.center.set(cx, cy);
-  spiral.repeat.set(1 / span, 1 / span);
-  spiral.offset.set(0.5 - cx, 0.5 - cy);
-  v.emissiveMap = spiral;
-  v.needsUpdate = true;
-  return spiral;
+/** What the look needs to keep moving: the shader uniforms and the lava materials. */
+export interface PortalLook {
+  vortex: ShaderMaterial | null;
+  time(seconds: number): void;
+  glow(v: number): void;
 }
 
-/** The radians the vortex has turned after `seconds`: base swirl x the asked speed (1.45 x 1.2 = 1.74 rad/s). */
-export function vortexAngle(seconds: number): number {
-  return -seconds * P.baseSwirl * P.speed;
+/** Sets the viewer's look on the merged materials (see the header). */
+export function applyPortalLook(meshes: Map<number, Mesh>): PortalLook {
+  const lava = makeLavaUniforms();
+  const portal = makePortalUniforms();
+  const G = P.glow;
+  const mat = (i: number) => meshes.get(i)?.material as MeshStandardMaterial | undefined;
+  const rock = mat(P.rockMaterial);
+  if (rock) applyRockGlow(rock, lava);
+  let vortex: ShaderMaterial | null = null;
+  const vortexMesh = meshes.get(P.vortexMaterial);
+  if (vortexMesh) {
+    // The glTF vortex (a flat baked colour and a texture) gives way to the viewer's shader.
+    const old = vortexMesh.material as MeshStandardMaterial;
+    old.emissiveMap?.dispose();
+    old.dispose();
+    vortex = makeVortexMaterial(portal);
+    vortexMesh.material = vortex;
+  }
+  const glow = (v: number) => {
+    lava.uLavaBoost.value = v;
+    const magma = mat(P.magmaMaterial); if (magma) magma.emissiveIntensity = G.magmaBed * v;
+    const riser = mat(P.riserMaterial); if (riser) riser.emissiveIntensity = G.riser * v;
+    const crack = mat(P.crackMaterial); if (crack) crack.emissiveIntensity = G.crack * v;
+  };
+  glow(P.lava.normal);
+  return { vortex, time(seconds) { portal.uTime.value = seconds; lava.uTime.value = seconds; }, glow };
 }
 
 export function buildPortalKit(sceneRoot: Object3D, indexOf: (m: Material) => number | undefined): PortalKit {
   const { meshes, sourceGeometries, sourceMaterials } = mergeByMaterial(sceneRoot, indexOf);
-  const spiral = applyPortalLook(meshes);
+  const look = applyPortalLook(meshes);
   const kept = new Set([...meshes.values()].map((m) => m.material as Material));
   for (const g of sourceGeometries) g.dispose();
   for (const m of sourceMaterials) if (!kept.has(m)) m.dispose();
@@ -150,7 +158,8 @@ export function buildPortalKit(sceneRoot: Object3D, indexOf: (m: Material) => nu
     group,
     meshes,
     modelWidth: width,
-    spin(seconds) { if (spiral) spiral.rotation = vortexAngle(seconds); },
+    spin(seconds) { look.time(seconds); },
+    setGlow(v) { look.glow(v); },
     dispose() {
       for (const m of meshes.values()) {
         m.geometry.dispose();
@@ -158,7 +167,6 @@ export function buildPortalKit(sceneRoot: Object3D, indexOf: (m: Material) => nu
         for (const t of [mat.map, mat.emissiveMap, mat.normalMap, mat.roughnessMap, mat.metalnessMap, mat.bumpMap, mat.aoMap]) t?.dispose();
         mat.dispose();
       }
-      spiral?.dispose();
       group.clear();
     },
   };

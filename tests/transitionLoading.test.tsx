@@ -68,7 +68,7 @@ describe('the parts are real', () => {
 describe('the screen (static markup)', () => {
   it('has the Screen 2 layers, the word, the # button, the pop-up and the black fade', () => {
     const m = html(toA);
-    for (const c of ['class="s1 s2 ld ld--plain"', 'class="s2-stage"', 'class="s2-shadow"', 'class="s2-warrior-host"', 'class="s2-word"', 's2-hash', 's2-pop', 'class="s2-dark"']) expect(m).toContain(c);
+    for (const c of ['class="s1 s2 ld"', 'class="s2-stage"', 'class="s2-shadow"', 'class="s2-warrior-host"', 'class="s2-word"', 's2-hash', 's2-pop', 'class="s2-dark"']) expect(m).toContain(c);
     expect(m).toContain('>Loading</p>');
     expect(m).toContain('data-screen="4"');
   });
@@ -96,9 +96,13 @@ describe('the screen (static markup)', () => {
     expect(m).toContain('>Back</button>');
     expect(m).toContain('Nothing to load for this screen yet.');
   });
-  it('no loading picture is requested while none is chosen (Q5)', () => {
-    expect(SCREEN4_ASSETS.loadingBg).toBeNull();
-    expect(html(toA)).not.toContain('<img');
+  it('Loading A and B show the Screen 2 street picture (Phase 5 L1), the same file Screen 2 uses', () => {
+    expect(SCREEN4_ASSETS.loadingBg).toBe('assets/screen2/bg-street.webp');
+    expect(existsSync(pub(`/${SCREEN4_ASSETS.loadingBg as string}`))).toBe(true);
+    for (const m of [html(toA), html(toB)]) {
+      expect(m).toContain('class="s2-bg"');
+      expect(m).toContain('assets/screen2/bg-street.webp');
+    }
   });
 });
 

@@ -12,7 +12,7 @@ import { frameBox, sillOf, windowLine, windowName } from '../src/components/scre
 import { SCREEN4_FRAMES, SCREEN4_WINDOWS, WINDOW_FRAME_PICTURE } from '../src/config/screen4Limits';
 import { initialState, studioStore } from '../src/store/useStudioStore';
 import { partsFor } from '../src/three/scenePrep';
-import { BAD_JS, scannedState } from './helpers/crewWorld';
+import { BAD_JS, FIXED_JS, scannedState } from './helpers/crewWorld';
 
 const noop = () => undefined;
 const block = (lit: boolean, line = '3 bugs') => renderToStaticMarkup(createElement(WindowBlock, {
@@ -152,6 +152,26 @@ describe('Screen 4 with its windows', () => {
     expect(windowData(studioStore.getState())).toBe(a); // cached
     studioStore.update((s) => ({ ...s, scan: { ...s.scan, result: undefined } }));
     expect(windowData(studioStore.getState())).not.toBe(a); // a new scan result is counted again
+  });
+});
+
+// @node: F17.4 Phase 5 D5: the counts follow the scan live. A fix is followed by a rescan that replaces `scan.result`;
+// the window numbers and the sill spiders are read again from it and fall as findings are resolved.
+describe('live bug counts (Phase 5 D5)', () => {
+  it('a resolved finding lowers its window count and its sill spiders at once, and the screen shows the new line', async () => {
+    studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
+    const before = windowData(studioStore.getState());
+    expect(before.bugs.backend).toBeGreaterThan(0);
+    expect(before.spiders.backend).toBeGreaterThan(0);
+    const fixed = await scannedState({ 'app.js': FIXED_JS });
+    // exactly what a fix does: the scan result is replaced (sRefresh keeps a finished scan and swaps its result)
+    studioStore.update((s) => ({ ...s, scan: { ...s.scan, result: fixed.scan.result } }));
+    const after = windowData(studioStore.getState());
+    expect(after).not.toBe(before);
+    expect(after.bugs.backend).toBeLessThan(before.bugs.backend);
+    expect(after.spiders.backend).toBeLessThanOrEqual(before.spiders.backend);
+    const m = renderToStaticMarkup(createElement(Screen4));
+    expect(m).toContain(after.bugs.backend === 0 ? 'No bugs found' : after.bugs.backend === 1 ? '>1 bug</p>' : `>${after.bugs.backend} bugs</p>`);
   });
 });
 
