@@ -151,7 +151,7 @@
 }
 
 .s4-return__mark {
-  display: none;
+  display: block;
   color: var(--s3-gold, #ffd27a);
 }
 

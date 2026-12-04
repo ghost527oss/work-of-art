@@ -1,7 +1,7 @@
 // @node: F17.3
 // The one fixed control of Screen 4: a hollow round button laid exactly over the painted top-left ring (which already
 // has an arrow drawn in it, so the button draws no second arrow). On hover and focus a thin gold ring lights up around
-// it. The inline return icon shows only when the background picture failed to load (then there is no painted arrow).
+// it. The inline gold return icon always shows, so the way back is visible even when the painted arrow is not.
 import { SCREEN4_FRAMES } from '../../config/screen4Limits';
 import { Icon } from '../screen3/icons';
 
