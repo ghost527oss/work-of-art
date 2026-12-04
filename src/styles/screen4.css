@@ -60,7 +60,14 @@
 .s4-root {
   position: fixed;
   inset: 0;
-  height: 100dvh;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
   background: #0b0b0c;
   isolation: isolate;
@@ -74,12 +81,17 @@
 }
 
 .s4-bg {
+  /* Full-bleed: always covers the whole screen, independent of the background map (overlays still use the map).
+     The slight crop pushes the picture's bottom-right corner mark off the visible edge. */
   position: absolute;
-  left: var(--bg-x);
-  top: var(--bg-y);
-  width: calc(1376px * var(--bg-s));
-  height: calc(768px * var(--bg-s));
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
   max-width: none;
+  object-fit: cover;
+  object-position: center;
+  /* A 1.03x zoom anchored top-left, done as a crop of the picture so the element's own box stays exactly the viewport. */
+  object-view-box: inset(0 2.9126% 2.9126% 0);
   pointer-events: none;
   user-select: none;
   z-index: 0;
@@ -604,6 +616,8 @@
 .s4-3d {
   position: absolute;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
   z-index: 3;
   pointer-events: none;
 }

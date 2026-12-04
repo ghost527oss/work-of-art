@@ -127,7 +127,9 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
   floor.name = 'screen4-black-floor';
   floor.frustumCulled = false;
   floor.renderOrder = -1;
-  world.add(floor);
+  // Not added to the scene: the full-bleed background paints its own floor, and a solid black band would show as a hard
+  // bar across the bottom (hiding it with `visible = false` is not enough: the bloom pass still draws it). Kept so the
+  // layout and dispose code below stay unchanged.
 
   // ---- the portal ----
   const portal = kit.portal;
