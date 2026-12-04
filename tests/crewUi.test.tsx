@@ -41,10 +41,11 @@ const render = () => html(createElement(StudioLayout, { onLoadFolders: noop, onC
 beforeEach(() => { layoutStore.setState(DEFAULT_LAYOUT); shellStore.setState(INITIAL_VIEW); });
 afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
 
-describe('Screen 4', () => {
+// F17.3: the map, worker slots, Start Crew, scan line and What was checked left Screen 4 (now a bare scene) for Screen 5.
+describe('the crew run controls (on Screen 5 since F17.3)', () => {
   it('shows the map, links, worker slots, Start Crew, the command box, and what was checked', async () => {
     await seed({ 'a.html': '<img src="a">\n<a href="x" target="_blank">x</a>\n' });
-    shellStore.setState({ screen: 'skeleton' });
+    shellStore.setState({ screen: 'domain', area: 'frontend' });
     const m = render();
     expect(m).toContain('Skeleton Crew');
     expect(m).toContain('stop-bar');
@@ -62,14 +63,14 @@ describe('Screen 4', () => {
   it('Start Crew is disabled with the reason while there is no scan', async () => {
     await seed({ 'a.html': '<p>x</p>\n' });
     studioStore.update((s) => ({ ...s, scan: idleScan() }));
-    shellStore.setState({ screen: 'skeleton' });
+    shellStore.setState({ screen: 'domain', area: 'frontend' });
     const m = render();
     expect(m).toMatch(/<button[^>]*disabled[^>]*>Start Crew<\/button>/);
     expect(m).toContain('Open Skeleton Crew and wait for the scan first.');
   });
   it('shows the stale, running, and failed scan lines', async () => {
     await seed({ 'a.html': '<p>x</p>\n' });
-    shellStore.setState({ screen: 'skeleton' });
+    shellStore.setState({ screen: 'domain', area: 'frontend' });
     studioStore.update((s) => ({ ...s, understanding: { ...s.understanding, corrections: { 'a.html': ['backend'] } } }));
     expect(render()).toContain('Out of date: labels changed.');
     studioStore.update((s) => ({ ...s, scan: { ...s.scan, status: 'running', progress: { done: 2, total: 5 } } }));

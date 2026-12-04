@@ -1,0 +1,22 @@
+// @node: F17.3
+// Memory-only state of Screen 4 that more than one part reads: the current background map (written by one
+// ResizeObserver on the root) and the live-region line. Never saved.
+import { createStore, type Store } from '../../store/useStudioStore';
+import { SCREEN4_BG } from '../../config/screen4Limits';
+import { bgMap, type BgMap } from './bgMap';
+
+export interface Screen4Ui {
+  map: BgMap;
+  /** The last polite announcement (fixed phrases only). `n` changes on every announcement so a repeat is read again. */
+  said: { text: string; n: number };
+}
+
+export const screen4Ui: Store<Screen4Ui> = createStore<Screen4Ui>({ map: bgMap(SCREEN4_BG.w, SCREEN4_BG.h), said: { text: '', n: 0 } });
+
+export function announce(text: string): void {
+  screen4Ui.update((u) => ({ ...u, said: { text, n: u.said.n + 1 } }));
+}
+
+export function setMap(m: BgMap): void {
+  screen4Ui.update((u) => (u.map.s === m.s && u.map.x === m.x && u.map.y === m.y ? u : { ...u, map: m }));
+}

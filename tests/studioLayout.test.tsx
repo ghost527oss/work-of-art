@@ -157,11 +157,13 @@ describe('Studio shell (Screen 3)', () => {
 });
 
 describe('Screens 4 and 5 inside the shell', () => {
-  it('Screen 4: sandbox placeholder and the Skeleton Crew page, no toolbar', () => {
+  // F17.3: Screen 4 is the new minimal scene, loaded lazily (its own markup is tested in screen4Shell.test.tsx);
+  // it has no Sandbox, no toolbar, and no Stop bar.
+  it('Screen 4: the lazy Skeleton Crew scene, no Sandbox, no toolbar', () => {
     setView({ screen: 'skeleton' });
     const html = render();
-    expect(html).toContain('>Skeleton Crew</h1>');
-    expect(html).toContain('Sandbox (coming in sub-phase 2E)');
+    expect(html).toContain('aria-label="Loading Skeleton Crew"');
+    expect(html).not.toContain('Sandbox (coming in sub-phase 2E)');
     expect(html).not.toContain('class="toolbar"');
     expect(html).not.toContain('Studio tools');
   });
@@ -173,8 +175,11 @@ describe('Screens 4 and 5 inside the shell', () => {
   });
   it('a remount keeps the screen because it comes from the store', () => {
     setView({ screen: 'skeleton' });
-    expect(render()).toContain('>Skeleton Crew</h1>');
-    expect(render()).toContain('>Skeleton Crew</h1>');
+    expect(render()).toContain('aria-label="Loading Skeleton Crew"');
+    expect(render()).toContain('aria-label="Loading Skeleton Crew"');
+    setView({ screen: 'domain', area: 'backend' });
+    expect(render()).toContain('>Backend</h1>');
+    expect(render()).toContain('>Backend</h1>');
   });
 });
 

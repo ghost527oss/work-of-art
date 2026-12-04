@@ -33,13 +33,21 @@ const screen = (noticeOpen: boolean, calls: string[] = []) => renderToStaticMark
 describe('first-live-request notice on the Skeleton Crew screen (A14 gate fix)', () => {
   afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
 
-  it('shows the notice with OK and Cancel above the Run panel while a request is held', async () => {
+  it('shows the notice with OK and Cancel above the Run panel while a request is held (the Run panel is on Screen 5 since F17.3)', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    shellStore.setState({ screen: 'skeleton' });
+    shellStore.setState({ screen: 'domain', area: 'frontend' });
     const m = screen(true);
     expect(m).toContain('Before the first live request');
     expect(m).toContain('Your question is on hold. It is sent only when you press OK.');
     expect(m.indexOf('Before the first live request')).toBeLessThan(m.indexOf('id="run-panel-heading"'));
+  });
+
+  it('the bare Screen 4 still shows the notice while a request is held, so a run started there never waits unseen (F17.3)', async () => {
+    studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
+    shellStore.setState({ screen: 'skeleton' });
+    const m = screen(true);
+    expect(m).toContain('class="s4-notice"');
+    expect(m).toContain('Your question is on hold. It is sent only when you press OK.');
   });
 
   it('shows no notice when none is open', async () => {

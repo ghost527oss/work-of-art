@@ -1,5 +1,6 @@
 // @node: F10.1
 // @node: F14.11 (the run bookmark is the sixth saved part; Reset session removes it, Back to Start leaves it)
+// @node: F17.1 (a loading view is saved as its target screen; the schema is unchanged)
 // The session record (patchbay.session.v1): an address and a view, never contents. Strict schema,
 // storage helpers that never throw, the record builder, and the saved-data inventory (sizes only).
 import { z } from 'zod';
@@ -7,7 +8,7 @@ import { SESSION_LIMITS as L } from '../config/sessionLimits';
 import { isSampleId } from '../data/sampleRepos';
 import { isSafeRepoPath, isValidOwner, isValidRef, isValidRepo } from '../engine/repoUrl';
 import type { PreviewState } from './previewSlice';
-import type { ShellView } from './shellView';
+import { savedScreenOf, type ShellView } from './shellView';
 import type { IngestTarget, StudioState } from './useStudioStore';
 import type { KeyValueStorage } from './layoutStorage';
 
@@ -152,10 +153,11 @@ export function buildSessionRecord({ state, view, detectedEntry, restoreStatus, 
   }
   const pv: PreviewState = state.preview;
   const run = state.work.run;
+  const shown = savedScreenOf(view);
   const body: SessionBody = {
     version: 1,
     target,
-    screen: view.screen === 'domain' ? { screen: 'domain', area: view.area } : { screen: view.screen },
+    screen: shown.screen === 'domain' ? { screen: 'domain', area: shown.area } : { screen: shown.screen },
     preview: {
       width: pv.width,
       mode: pv.chosenBy === 'user' ? pv.mode : 'auto',

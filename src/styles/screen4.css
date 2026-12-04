@@ -1,0 +1,449 @@
+/* @node: F17.2 */
+/* Loading A and B. They reuse the Screen 2 street (.s2, .s2-stage, .s2-shadow, .s2-warrior, .s2-word, the "#" button,
+   the pop-up, .s2-dark) and add only: the dark Screen 3 gradient while no loading picture is chosen, and the
+   progress bar under the word. Motion: transform only. Later tasks add Screen 4 and Screen 5 rules here. */
+
+.s2.ld--plain {
+  background: radial-gradient(ellipse at 50% 38%, #1b1b1e 0%, #0b0b0c 62%, #050506 100%);
+}
+
+/* A faint ground line where the warrior walks, so the plain stage still reads as a floor. */
+.s2.ld--plain::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 9dvh;
+  background: linear-gradient(to bottom, rgba(236, 184, 92, 0.1), rgba(236, 184, 92, 0) 2px), linear-gradient(to bottom, #111113, #070708);
+  pointer-events: none;
+}
+
+.ld-bar {
+  position: absolute;
+  top: calc(12px + clamp(1.5rem, 3.2vw, 2.3rem) * 1.45);
+  left: 50%;
+  translate: -50% 0;
+  width: min(260px, 46vw);
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ld-bar__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #c2501b, #ffd27a);
+  transition: transform 0.25s ease-out;
+}
+
+.s2-pop .ld-line {
+  margin: 0.4rem 0 0.8rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-bar__fill {
+    transition: none;
+  }
+}
+
+/* ---------- @node: F17.3 Screen 4: minimal, locked, drawn over screen4-bg.webp ----------
+   Everything on a painted shape is placed with the background map: --bg-s (scale), --bg-x and --bg-y (the
+   picture's top-left corner on screen), written on .s4-root by one ResizeObserver. */
+
+.s4-root {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0b0b0c;
+  isolation: isolate;
+  /* The Screen 3 palette (its tokens live on .s3-shell, which is not mounted here). */
+  --s3-text: #f7e6b4;
+  --s3-dim: #dcb96e;
+  --s3-gold: #ffd27a;
+  --s3-gold-hi: #ffe8b0;
+  --s3-line-hi: rgba(255, 206, 120, 0.62);
+  color: var(--s3-text);
+}
+
+.s4-bg {
+  position: absolute;
+  left: var(--bg-x);
+  top: var(--bg-y);
+  width: calc(1376px * var(--bg-s));
+  height: calc(768px * var(--bg-s));
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.s4-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The hollow Return button laid over the painted top-left ring (which carries its own arrow). */
+.s4-return {
+  position: absolute;
+  z-index: 5;
+  left: calc(var(--bg-x) + (var(--cx) - var(--r)) * var(--bg-s) * 1px);
+  top: calc(var(--bg-y) + (var(--cy) - var(--r)) * var(--bg-s) * 1px);
+  width: calc(var(--r) * 2 * var(--bg-s) * 1px);
+  height: calc(var(--r) * 2 * var(--bg-s) * 1px);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 214, 140, 0);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: color 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.s4-return__ring {
+  position: absolute;
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  pointer-events: none;
+}
+
+.s4-return__mark {
+  display: none;
+  color: var(--s3-gold, #ffd27a);
+}
+
+.s4-return:hover,
+.s4-return:focus-visible {
+  color: var(--s3-gold-hi, #ffe8b0);
+  box-shadow: 0 0 14px 2px rgba(255, 190, 90, 0.35);
+  outline: none;
+}
+
+.s4-return:focus-visible {
+  box-shadow: 0 0 0 2px var(--s3-gold-hi, #ffe8b0), 0 0 14px 2px rgba(255, 190, 90, 0.35);
+}
+
+/* Without the picture there is no painted ring or arrow: draw them. */
+.s4--nobg .s4-return {
+  color: var(--s3-gold, #ffd27a);
+}
+.s4--nobg .s4-return__mark {
+  display: block;
+}
+
+/* The first-live-request notice (A14) is the only overlay Screen 4 may show, and only while a request is held. */
+.s4-notice {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(520px, 92vw);
+  max-height: 80dvh;
+  overflow: auto;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--s3-line-hi, rgba(255, 206, 120, 0.62));
+  border-radius: 12px;
+  background: rgba(12, 12, 14, 0.96);
+  color: var(--s3-text, #f7e6b4);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s4-return {
+    transition: none;
+  }
+}
+
+/* ---------- @node: F17.4 The four broken wooden windows ----------
+   Each group box is the frame's square box in picture px (--cx, --cy, --w), mapped by --bg-*. The title sits above,
+   the count line below. Dim: darkened wood, charcoal opening. Lit: a golden-amber halo that follows the wood (drop-shadow
+   on the picture) and a golden light in the opening. Hover / focus on a lit window lifts it and shows Stop and Complete. */
+
+.s4-windows {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.s4-win {
+  position: absolute;
+  left: calc(var(--bg-x) + (var(--cx) - var(--w) / 2) * var(--bg-s) * 1px);
+  top: calc(var(--bg-y) + (var(--cy) - var(--w) / 2) * var(--bg-s) * 1px);
+  width: calc(var(--w) * var(--bg-s) * 1px);
+  height: calc(var(--w) * var(--bg-s) * 1px);
+  pointer-events: auto;
+  transition: transform 180ms ease-out;
+}
+
+.s4-win-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.s4-win-light {
+  position: absolute;
+  left: 29.7%;
+  top: 18.9%;
+  right: 29.7%;
+  bottom: 25%;
+  background: #0d0d10;
+  transition: background-color 180ms ease-out;
+}
+
+.s4-win-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  filter: brightness(0.45) saturate(0.7);
+  transition: filter 180ms ease-out;
+}
+
+.s4-win-title,
+.s4-win-count {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  /* A small dark pill keeps the words readable where they cross the bright web strands (contrast >= 4.5:1). */
+  padding: 0.08em 0.6em 0.12em;
+  border-radius: 999px;
+  background: rgba(8, 8, 10, 0.78);
+  text-shadow: 0 1px 2px #000;
+}
+
+.s4-win-title {
+  bottom: calc(100% + 2px);
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-weight: 700;
+  font-size: clamp(11px, calc(15px * var(--bg-s)), 22px);
+  letter-spacing: 0.03em;
+  color: var(--s3-dim);
+}
+
+.s4-win-count {
+  top: calc(100% + 1px);
+  font-size: clamp(10px, calc(12.5px * var(--bg-s)), 18px);
+  color: var(--s3-text);
+}
+
+.s4-win-flame {
+  color: #ffb347;
+}
+
+.s4-win-frame:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+}
+
+/* Lit: golden-amber halo along the wood, golden light inside. */
+.s4-win[data-lit='true'] .s4-win-img {
+  filter: drop-shadow(0 0 calc(14px * var(--bg-s)) rgba(255, 186, 72, 0.7)) drop-shadow(0 0 3px rgba(255, 214, 140, 0.9));
+}
+
+.s4-win[data-lit='true'] .s4-win-light {
+  background: radial-gradient(ellipse at 50% 55%, #ffe9a8 0%, #ffc24a 55%, #b86414 100%);
+}
+
+.s4-win[data-lit='true'] .s4-win-title {
+  color: var(--s3-gold-hi);
+}
+
+/* Hover or keyboard focus on a lit window: lift it a little and show Stop and Complete. */
+.s4-win[data-lit='true']:hover,
+.s4-win[data-lit='true']:focus-within {
+  transform: translateY(-6px);
+}
+
+.s4-win[data-lit='true']:hover .s4-win-img,
+.s4-win[data-lit='true']:focus-within .s4-win-img {
+  filter: drop-shadow(0 0 calc(22px * var(--bg-s)) rgba(255, 186, 72, 0.85)) drop-shadow(0 0 4px rgba(255, 220, 150, 1));
+}
+
+.s4-win-actions {
+  position: absolute;
+  left: 50%;
+  top: 27%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(6px * var(--bg-s));
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 140ms ease-out, visibility 0s linear 140ms;
+}
+
+.s4-win[data-lit='true']:hover .s4-win-actions,
+.s4-win[data-lit='true']:focus-within .s4-win-actions {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 140ms ease-out, visibility 0s;
+}
+
+.s4-win-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  min-height: 0;
+  margin: 0;
+  padding: 0.28em 0.7em;
+  border: 1px solid var(--s3-line-hi);
+  border-radius: 999px;
+  background: rgba(10, 10, 12, 0.82);
+  color: var(--s3-text);
+  font-family: inherit;
+  font-weight: 600;
+  font-size: clamp(10px, calc(12px * var(--bg-s)), 16px);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+
+.s4-win-act:hover {
+  border-color: var(--s3-gold-hi);
+  color: var(--s3-gold-hi);
+}
+
+.s4-win-act:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 2px;
+}
+
+/* Touch screens have no hover: a lit window shows its controls all the time. */
+@media (hover: none) {
+  .s4-win[data-lit='true'] .s4-win-actions {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s4-win,
+  .s4-win-img,
+  .s4-win-light,
+  .s4-win-actions {
+    transition: none;
+  }
+  .s4-win[data-lit='true']:hover,
+  .s4-win[data-lit='true']:focus-within {
+    transform: none;
+  }
+}
+
+/* ---------- @node: F17.5 The static preview card and the silk strands ---------- */
+
+/* Inside the painted gold border (inset in picture px), clipped to its rounded corners. Takes no pointer events. */
+.s4-card {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--bg-x) + var(--x0) * var(--bg-s) * 1px);
+  top: calc(var(--bg-y) + var(--y0) * var(--bg-s) * 1px);
+  width: calc(var(--iw) * var(--bg-s) * 1px);
+  height: calc(var(--ih) * var(--bg-s) * 1px);
+  border-radius: calc(var(--rad) * var(--bg-s) * 1px);
+  overflow: hidden;
+  pointer-events: none;
+  background: #0e0e11;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.s4-card-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  background: #fff;
+  transform-origin: 0 0;
+  transform: scale(calc(var(--k) * var(--bg-s)));
+  pointer-events: none;
+}
+
+.s4-card-facts {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35em;
+  height: 100%;
+  padding: 0 0.9em;
+  font-size: clamp(10px, calc(13px * var(--bg-s)), 18px);
+  color: var(--s3-dim);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.s4-card-facts strong {
+  color: var(--s3-text);
+  font-size: 1.1em;
+}
+
+.s4-strands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.s4-strand path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.s4-strand__line,
+.s4-strand__cross {
+  stroke: rgba(236, 222, 190, 0.22);
+  stroke-width: 1px;
+}
+
+.s4-strand__glow {
+  stroke: transparent;
+  stroke-width: 4px;
+}
+
+.s4-strand--lit .s4-strand__line,
+.s4-strand--lit .s4-strand__cross {
+  stroke: var(--s3-gold-hi);
+  stroke-width: 1.4px;
+}
+
+.s4-strand--lit .s4-strand__glow {
+  stroke: rgba(255, 210, 122, 0.2);
+}

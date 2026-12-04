@@ -1,318 +1,371 @@
 # Design: 17 skeleton-crew-screen4 (Phase 4, Screen 4, loading screens A and B, Screen 5 link)
 
-Implements `requirements.md` in this folder. Status: **draft for approval** (Spec Step 2 of 3, 2026-12-02). Node family **F17**, plan id `P4-S4`.
-Everything below was read from `main` (after PR #16 and PR #17). Items marked **Inspect first** are named in a task and read again before that task edits anything.
+Implements `requirements.md` in this folder. Status: **W1 and W2 built (PR #19); W3 to W5 approved** (Spec Step 2 of 3, revised again 2026-12-03: minimal Screen 4, run controls on Screen 5, per-window Stop and Complete, Loading A walks in from the left). Node family **F17**, plan id `P4-S4`.
+Everything below was read from `main` at `512cb51`. Items marked **Inspect first** are named in a task and read again before that task edits anything.
 
-## 0. Working answers to the open questions (change any of them and the design follows)
-The user asked for design and tasks before answering Q1 to Q6 in `requirements.md`. This design uses the answers below. Each one is marked in the text with its question number.
-
-| Q | Working answer | Where it matters |
+## 0. Answers to the open questions
+| Q | Answer used | Where it matters |
 |---|---|---|
-| Q1 | E1 and E2 are designed in full, but the tasks that change `useCrewRun.ts` (W10) stay **blocked** until the user writes "E1 and E2 approved". | 11.1, 11.2, task W10 |
-| Q2 | With Preview closed, the run skips page measuring and recipes with its existing plain reasons. The run does not open a hidden Sandbox. | 6.4 |
+| Q1 | **Approved by the user (2026-12-03):** E1 (area-limited run) and E2 (stop and save keeps the bookmark). W10 may change `useCrewRun.ts` and `useHarness.ts` once it gets its "Go". | 11.1, 11.2, W10 |
+| Q2 | With the live Sandbox closed, the run skips page measuring and recipes with its existing plain reasons. It never opens a hidden Sandbox. | 6.3 |
 | Q3 | The first skeleton placed starts the run at once (Review mode). | 11.3 |
 | Q4 | Loading A and B leap as soon as every part is finished **and** the warrior has reached the middle. There is no 5 s minimum. | 4.4 |
-| Q5 | One picture for both loading screens: `public/asset/screen4/loading-bg.webp`. The name is one constant, and a dark gradient is shown until the file exists. | 4.5 |
-| Q6 | After Complete, the block's spiders stay away until the next scan result. The "N left" text stays. | 13.3 |
+| Q5 | **Closed:** the dark charcoal gradient. `SCREEN4_ASSETS.loadingBg = null`, so no picture is requested. | 4.5 |
+| Q6 | After Complete, the window's spiders stay away until the next scan result. The "N left" text stays. | 13.3 |
+| Q7 | **Closed:** no control in the painted top frame. Screen 4 has no global Stop / Complete button. | 5, 12 |
+| Q8 | **Open.** Stop on one window while the run also covers other windows: stop the run, then start a new run for the other lit windows that still have work. | 11.4 |
 
 ## 1. What exists today (read from the repo)
 | Need | Existing piece | Fact that shapes the design |
 |---|---|---|
-| Screen state | `src/store/shellView.ts` (F3.2), `src/hooks/useShell.ts` | `ShellView` is `studio`, `skeleton`, or `domain` + area. A move that is not allowed returns the same object. `toolbarVisible` is true only on `studio`. |
-| Screen routing | `StudioLayout.tsx` (F3.5, F16.4) | `StudioRoot` draws the Stop bar (`HarnessBar`) on every screen except Screen 3. `StudioScreens` puts `SandboxPanel` in `.shell-left` on Screens 4 and 5. |
-| Session restore | `src/store/sessionRecord.ts` (strict zod schema, `ScreenSchema` = `studio`, `skeleton`, `domain`), `useSessionRestore.ts` lines 87 to 88 | The restore calls `openSkeleton` and then `openDomain`. The record must not get new screen values, or old records stop loading. |
-| Saved keys and Reset | `clearAllSession` and `SAVED_PARTS` in `sessionRecord.ts` | A new storage key must be added to both lists so Reset removes it and Settings lists it. |
-| Preloader | `src/three/scenePrep.ts` (F1.7) | Parts are only `model` or `image`, run one at a time with `PART_TIMEOUT_MS` (10 s), skipped with a reason on failure, and reported as real counts in `PrepView`. A decoded model is compiled with `peekRenderer()`. `takeDecoded(url)` hands it over, and `releaseScreen(screen)` frees what was not taken. |
-| Loading street | `src/components/screen2/LoadingStreet.tsx`, `warriorScene.ts`, `streetLayout.ts`, `styles/screen2.css` | One rAF loop drives the camera, the shadow, the warrior, the leap, and the fade. The loop is tied to ingestion through `finished`, `failed`, and `LoadingScene`. `streetLayout` is tied to the street picture's size (1679 x 937). `createWarrior` returns `leap()`, `frame()`, `still()`, `dispose()`. |
-| Shared renderer | `src/three/sharedRenderer.ts` | One lease at a time; a new lease revokes the old one. `resetState` resets tone mapping, shadows, and pixel ratio, but **not** `localClippingEnabled`. |
-| Skeleton model | `public/asset/screen3/Skeleton_Warrior.glb` | 5,934 triangles, 10 primitives (10 draw calls), 23 bones, 2 materials, 1 texture, no clips. |
-| Clips | `public/assets/screen1/Rig_Medium_General.glb` (828 KB), `public/assets/screen2/Rig_Medium_MovementBasic.glb` (674 KB) | Screen 2 already plays these clips on the warrior (the bone names match). The rigs also hold meshes, which this design throws away after reading the clips. |
-| Crew run | `src/hooks/useCrewRun.ts` (F14) | `drive()` builds the queue from `mergedFindings(state)` (lines 1016 to 1039), with `restrictToRemaining` for resume. `finalize()` calls `clearBookmark()` (line 498). `stop()` is line 1173. `CrewBridge` in `useHarness.ts` has `start` and `stop`. |
-| Crew items | `CrewItem` in `src/engine/crewQueue.ts` | Each item has `id` (the finding id), `area` (the finding's `primary`), and `status`. |
-| Crew panel | `CrewRunPanel.tsx` | Its consent tick lives in the panel's own state, and it starts runs through `crew.run.actions.start(o)`. |
-| Measuring | `previewHandle` in `src/edit/previewHandle.ts` | The page-measuring and recipe hooks exist only while a `SandboxPanel` is mounted. |
-| Static page | `buildStaticPreview(input)` in `src/preview/previewDocument.ts` | It builds the look-only page with scripts removed. **Inspect first:** the exact input that `SandboxPanel` passes to it. |
-| UI parts | `PopupWindow`, `AnchoredMenu`, `IconButton`, `HoverHint`, `LazyPart`, `icons.tsx` (`skull`, `stop`, `play`, `window`, `check`, `close`, `eye`, ...) | Pop-ups already stop Escape from reaching the page. New icons are added to the same `SHAPES` table. |
-| Theme | `styles/screen3.css` tokens on `.studio-root` (`--s3-bg #070708`, `--s3-panel`, `--s3-gold`, `--s3-ember`, ...), `LOCK_CLASS = 's3-locked'` | Screens 4 and 5 render inside `.studio-root`, so they get the tokens and the lock class without copying them. |
+| Screen state | `src/store/shellView.ts` (F3.2), `src/hooks/useShell.ts` | `ShellView` is `studio`, `skeleton`, or `domain` + area. A move that is not allowed returns the same object. Tests set `shellStore` directly to `skeleton` or `domain` and render with `renderToStaticMarkup`. |
+| Screen routing | `StudioLayout.tsx` (F3.5, F16.4) | `StudioRoot` draws the Stop bar on every screen except Screen 3. `StudioScreens` renders Screens 4 and 5 **statically** (not lazily); seven static-markup test files depend on that. |
+| Session | `src/store/sessionRecord.ts` (strict zod, `ScreenSchema` = `studio`, `skeleton`, `domain`), `useSessionRestore.ts` (`applyScreen`, lines 86 to 90; `finish`, line 75) | The record must not gain new screen values. Restore tests (`sessionApply`, `sessionRestore`, `refreshMatrix`, `screen5Scan`, `phase2Rapid`) expect the shell to be exactly `skeleton` or `domain` after a restore. |
+| Saved keys and Reset | `clearAllSession` and `SAVED_PARTS` in `sessionRecord.ts` | A new key must be added to both lists. |
+| Preloader | `src/three/scenePrep.ts` (F1.7) | Parts are `model` or `image`, prepared one at a time with `PART_TIMEOUT_MS` (10 s). A failure is skipped with a reason, progress is real counts in `PrepView`, and a decoded model is compiled with `peekRenderer()`. `takeDecoded`, `releaseScreen`, and `releasePictures` exist. `PREP_PARTS` has only Screen 3 parts. |
+| Loading street | `src/components/screen2/LoadingStreet.tsx`, `warriorScene.ts`, `streetLayout.ts`, `styles/screen2.css` | One rAF loop in one effect drives the camera, the shadow, the warrior, the leap, and the fade. The finish rule is `stoodLongEnough` plus `checkFinish` (`MIN_STAND_MS` 5000, `WAIT_FOR_WARRIOR_MS` 3000, `FINISH_SAFETY_MS` 9000, `STUCK_MS` 20000). `.s2-pop .stages` styles a part list, and `.s2-reveal` fades in from black. |
+| Shared renderer | `src/three/sharedRenderer.ts` | One lease at a time; a new lease revokes the old one. |
+| Crew run | `src/hooks/useCrewRun.ts` (F14) | `drive()` builds the queue from `mergedFindings(state)` (lines 1016 to 1039). `finalize()` calls `clearBookmark()` (line 498), and `stop()` is at line 1173. `CrewBridge` in `useHarness.ts` has `start` and `stop`. `CrewItem` has `id` and `area`. |
+| UI parts | `PopupWindow`, `AnchoredMenu`, `IconButton`, `HoverHint`, `LazyPart`, `icons.tsx` | Pop-ups stop Escape from reaching the page. New icons are added to `SHAPES`. |
+| Theme | `styles/screen3.css` tokens on `.studio-root`; `LOCK_CLASS = 's3-locked'` | Screens 4 and 5 render inside `.studio-root`. |
+| Tests | `vite.config.ts`: `environment: 'node'`; no jsdom and no testing library | UI tests use `renderToStaticMarkup` and source-text checks. Loops and timers are tested through pure functions with fake clocks. No DOM test library is added. |
+| Assets | `public/asset/screen4/*` (requirements 2.1) | The portal has 153 mesh parts, and the spider is one 942-triangle skinned mesh with 8 clips. Both facts shape sections 8 and 9. |
 
 ## 2. Screen flow
-### 2.1 New `ShellView` (in `shellView.ts`, still plain data)
+### 2.1 `ShellView` (in `shellView.ts`, still plain data)
 ```ts
-export type LoadTarget = { screen: 'skeleton' } | { screen: 'domain'; area: AreaId };
-export type ShellView =
-  | { screen: 'studio' }
-  | { screen: 'skeleton'; victory?: readonly AreaId[] }      // victory: areas whose skeletons jump down on arrival
-  | { screen: 'domain'; area: AreaId }
-  | { screen: 'loading'; to: LoadTarget; from: 'studio' | 'skeleton' | 'domain'; fromArea?: AreaId; victory?: readonly AreaId[] };
+type StudioView = { screen: 'studio' };
+type SkeletonView = { screen: 'skeleton'; victory?: readonly AreaId[] };   // victory: added in W13
+type DomainView = { screen: 'domain'; area: AreaId };
+export type LoadTarget = SkeletonView | DomainView;
+export type LoadingView = { screen: 'loading'; to: LoadTarget; from: StudioView | SkeletonView | DomainView };
+export type ShellView = StudioView | SkeletonView | DomainView | LoadingView;
 ```
-| Move | From | Result |
-|---|---|---|
-| `openSkeleton` | `studio` | `loading` to `skeleton` (Loading A) |
-| `openDomain(area)` | `skeleton`, `domain` (other area) | `loading` to `domain` (Loading B) |
-| `backToSkeleton(victory?)` | `domain` | `loading` to `skeleton` (Loading A), with `victory` |
-| `loadingDone` | `loading` | the target view (with `victory` for `skeleton`) |
-| `loadingBack` | `loading` | the `from` view (`domain` uses `fromArea`) |
-| `backToStudio` | any but `studio` | `studio` (no loading screen: Screen 3 loads its own lazy skeleton) |
-| `consumeVictory` | `skeleton` with `victory` | `skeleton` without `victory` |
-| `restoreTo(screen)` | `studio` | `loading` to the saved screen (used by session restore) |
-Every other move returns the same object (the current rule). `toolbarVisible` stays true only on `studio`. `viewWhenStudio` sends `loading` back to `studio` when the experience leaves the Studio.
+- **The existing pure moves keep their results:** `openSkeleton`, `openDomain`, `backToSkeleton`, and `backToStudio`. So every existing test of them stays valid. Each move also returns the same object when given a `loading` view, except `backToStudio`, which cancels to `studio`.
+- **New pure functions:**
+  - `viaLoading(from, next)`: returns `from` when `next === from`. When `next` is `skeleton` or `domain`, it returns `{ screen: 'loading', to: next, from }`. Otherwise it returns `next`.
+  - `loadingDone(v)`: returns `v.to`.
+  - `loadingBack(v)`: returns `v.from`.
+  - `savedScreenOf(v)`: returns `v.to` for a loading view, otherwise `v`.
+  - `consumeVictory(v)`: added in W13.
+- **`shellActions` (in `useShell.ts`) wrap the moves:**
+  - `openSkeleton()` is `update((v) => viaLoading(v, openSkeleton(v)))`;
+  - `openDomain(area)` and `backToSkeleton()` work the same way;
+  - `backToStudio()` stays instant (Screen 3 loads its own lazy skeleton);
+  - `loadingDone()` and `loadingBack()` are new;
+  - `loadRestored()` turns a restored `skeleton` or `domain` view into `viaLoading(STUDIO, view)`.
+- `toolbarVisible` stays true only on `studio`. `viewWhenStudio` already returns `studio` for a `loading` view when the experience leaves the Studio.
 
-### 2.2 Session record
-- `buildSessionRecord` writes the **target** of a `loading` view (`skeleton`, or `domain` + area). It drops `victory`. The schema does not change, so old records still load.
-- `useSessionRestore` lines 87 to 88 call `restoreTo(r.screen)` instead of `openSkeleton` then `openDomain`. So a restore straight to Screen 4 or Screen 5 passes through its loading screen too (R1.4).
+### 2.2 Session
+- `buildSessionRecord` saves `savedScreenOf(view)`. The schema does not change, so old records still load.
+- `useSessionRestore.finish` counts the screen number from `savedScreenOf(view)`.
+- **Restore through loading without changing the restore tests:** `SessionDeps` gains an optional `screenRestored?(): void`, which `applyScreen` calls after it sets the shell. Only the app's instance (`useSessionRestore`) passes `() => shellActions.loadRestored()`. Test harnesses do not pass it, so their shell stays exactly `skeleton` or `domain` as their assertions expect. In the app, a refresh that restores Screen 4 or 5 shows its loading screen first (R1.4), and Back from it returns to Screen 3 (R2.9).
 
 ### 2.3 What `StudioLayout` draws
 - `studio`: Screen 3, unchanged.
-- `loading`: `<TransitionLoading view={view} />`, lazy (section 4).
-- `skeleton`: `<LazyPart load={() => import('./screen4/Screen4')} />`. The chunk is already in memory because Loading A imported it.
-- `domain`: `<LazyPart load={() => import('./screen5/Screen5')} />`.
-- `StudioRoot` no longer draws `HarnessBar` on `skeleton`, `domain`, or `loading` (R3.1). Stop lives in the Stop / Complete menu instead (section 12).
-- Screens 4 and 5 call the existing `useScreenLock` (exported from `StudioLayout.tsx` and shared).
-- Unmount order gives the memory order of R2.6. When the view changes, React runs the old screen's unmount cleanups (its scene disposes and frees its lease) **before** the effects of `TransitionLoading` start preparing the next screen.
+- `loading`: `<TransitionLoading view={view} />` (section 4).
+- `skeleton`: from W3, `<LazyPart name="Skeleton Crew" load={() => import('./screen4/Screen4')} />`. The chunk is already in memory, because the "Screen 4 code" part of Loading A imported it. There is no Stop bar. The first-live-request notice is drawn next to it, outside the lazy part, only while a request is held (R3.5).
+- `domain`: the existing `DomainScreen` page until W11, with the Stop bar. From W3 it also carries the run controls that leave Screen 4 (`CrewControls`, section 15.1). It becomes the lazy `screen5/Screen5` in W11.
+- **Fade in:** when the view changes from `loading` to its target, `StudioScreens` shows `.s2-reveal` for 360 ms.
+- **Pictures:** after arriving on Screen 4, `releasePictures(4)` closes the decoded pictures, because the page shows them from the HTTP cache.
+- **Unmount order (R2.6):** when the view changes, React runs the old screen's unmount cleanups before `TransitionLoading`'s effects start. `TransitionLoading` also waits one animation frame before preparing.
 
 ## 3. Return to Studio and Escape (R1.2, R1.3)
-- `screen4/ReturnButton.tsx`: a translucent round `IconButton` (new `return` icon: an arrow bending back to the left), with `aria-label="Return to Studio"`. It calls `leave(shellActions.backToStudio)`.
-- `leave(fn)` runs `saveNowInBrowser()` (the existing Save, F16.12) and then `fn()`. Every way off Screens 4 and 5 uses it.
-- `useEscapeToStudio(enabled)` adds one `keydown` listener on `window` and removes it on unmount. It acts only when all of these hold:
-  - `e.key === 'Escape'` and `!e.defaultPrevented`;
-  - the target is not an `input`, `textarea`, `select`, or `[contenteditable]`;
-  - no `dialog[open]` or `[role="menu"]` is in the document;
-  - no skeleton is being picked or dragged (Escape cancels the pick first, R8.3).
-- `PopupWindow` and `AnchoredMenu` already stop Escape themselves, so they close first.
+- **`screen4/ReturnButton.tsx`:** a hollow round button, transparent inside, with a thin gold ring on hover and focus and the inline `return` icon (an arrow bending left). It is centred in the painted ring through the background map (5.1), and its diameter is `2 x r x s`. It calls `leave(shellActions.backToStudio)`. It is the only fixed control on Screen 4.
+- **`leave(fn)`** runs `saveNowInBrowser()` and then `fn()`. Every way off Screens 4 and 5 uses it.
+- **`useEscapeToStudio(enabled)`** adds one `keydown` listener on `window` and removes it on unmount. It acts only when:
+  - the key is Escape and `!e.defaultPrevented`;
+  - the target is not a text field;
+  - no `dialog[open]` and no `[role="menu"]` is open;
+  - no skeleton is picked.
+
+  The decision is the pure `escapeLeaves({ key, defaultPrevented, targetTag, editable, dialogOpen, menuOpen, picked })`, so it can be tested.
 
 ## 4. Loading screens A and B (R2)
+### 4.0 Loading A walks in from the left (R2.1)
+- `WarriorAssets` gains `enterFrom?: 'left' | 'right'` (default `'right'`, the Screen 2 behaviour).
+- With `'left'`, the warrior starts at `stageX = -0.4 x unit`, faces `+PI/2`, and walks right until `stageX >= mid`.
+- `useStreetStage` gains `opts.enterFrom` and passes it on. The follow camera starts at the left end (`cam = 0`) instead of `camMax`, and while the warrior is still loading it aims at 0.
+- `TransitionLoading` passes `'left'` when the target is Screen 4 (Loading A), and `'right'` for Loading B. Screen 2 passes nothing.
+
 ### 4.1 Sharing the Screen 2 stage without changing Screen 2
-The loop in `LoadingStreet` (layout, follow camera, shadow, warrior, leap, fade, safety timers) moves into `src/components/screen2/useStreetStage.ts`. The hook takes:
-```ts
-interface StreetStageOptions {
-  background: { url: string; width: number; height: number } | null;   // null = gradient, no picture
-  minStandMs: number;            // Screen 2: 5000 (unchanged). Loading A and B: 0 (Q4)
-  isDone(): boolean;             // read every frame
-  isFailed(): boolean;
-  onDark(): void;
-}
-```
-- `LoadingStreet` calls it with its current values, so its behaviour stays the same. The existing Screen 2 tests are the regression check.
-- `streetLayout.computeStreet` gets an optional picture size. Without it, the Screen 2 numbers `STREET_W` and `STREET_H` are used as now.
+- **Pure finish rule:** `src/components/screen2/streetTimeline.ts` holds the finish logic of `LoadingStreet` as it is today, as pure functions with the same constants:
+  ```ts
+  stoodLongEnough({ now, reduced, warriorState, hasWarrior, shownAt, standSince, minStandMs }): boolean
+  finishStep({ now, allDone, readyAt, reduced, warriorState, hasWarrior, stood, leapDone, leapAt }): { readyAt: number; dark: boolean }
+  ```
+  `tests/screen2Timeline.test.ts` pins Screen 2's numbers: the 5 s stand, the 3 s wait for the warrior, the 9 s leap safety, the 20 s stuck limit, and the reduced-motion and no-WebGL paths.
+- **Shared hook:** the effect body of `LoadingStreet` (layout, follow camera, shadow, warrior, leap, fade, listeners, dispose) moves into `src/components/screen2/useStreetStage.ts`:
+  ```ts
+  useStreetStage(refs: { root; stage; shadow; host; bg?: RefObject<HTMLImageElement | null> },
+                 live: RefObject<{ isDone(): boolean; isFailed(): boolean; onDark(): void }>,
+                 opts: { minStandMs: number })
+  ```
+  It calls the pure functions above. `LoadingStreet` passes `isDone = finished && scenesDone && !failed` and `minStandMs: 5000`. Its markup, classes, and assets do not change.
+- `streetLayout.ts` does not change in W2. Without a picture, the stage uses the Screen 2 street numbers for its camera and foot line.
 
 ### 4.2 `TransitionLoading.tsx` (new, `src/components/loading/`)
-- It uses the same DOM and CSS classes as `LoadingStreet`: `.s2-root`, the stage, the background `<img>`, the shadow, the warrior host, the italic "Loading" word, the `#` button, the `<dialog>` pop-up, and `.s2-dark`.
-- Under the word it adds a thin progress bar: `.ld-bar`, with `role="progressbar"`, `aria-valuemin=0`, `aria-valuemax=total`, `aria-valuenow=finished`.
-- The fill is `transform: scaleX(finished / total)`. The value only goes up: the component keeps the highest value seen.
-- The pop-up lists every part from `PrepView.parts` with its status and reason, and the line "X of Y parts" (reusing `describeScenes`). It has a **Back** button.
+- It uses the same DOM and classes as `LoadingStreet`: root `s1 s2 ld`, `.s2-stage` (no `<img>` while `loadingBg` is null), `.s2-shadow`, `.s2-warrior-host`, `.s2-word`, the `#` button, the `dialog.s1-pop.s2-pop`, and `.s2-dark`.
+- `.ld` sets the background gradient `radial-gradient(ellipse at 50% 38%, #1b1b1e 0%, #0b0b0c 62%, #050506 100%)`, in the Screen 3 colours.
+- **Progress bar:** under the word, `.ld-bar` with `role="progressbar"`, `aria-label="Loading Screen 4"` (or 5), `aria-valuemin=0`, `aria-valuemax=total`, and `aria-valuenow=finished`.
+  - The fill is `transform: scaleX(f)` with `transform-origin: left`. `f` comes from the pure `progressShare(view, highest)`, which never decreases.
+  - When there are 0 parts, the bar is full.
+- **Pop-up:**
+  - a heading, "Loading Screen 4" or "Loading Screen 5";
+  - one line, "X of Y parts ready", or "Nothing to load for this screen yet." when there are 0 parts;
+  - the part list (`ol.stages`, the same markup as `LoadingScene`, with each status in plain words and the skipped reason);
+  - a **Back** button.
 - The red number on `#` is the count of skipped parts.
+- **Back:** aborts the preparation, releases the target screen's parts, and calls `shellActions.loadingBack()`.
 
-### 4.3 Real progress: task parts in `scenePrep.ts`
-- `PrepKind` gains `'task'`, and `PrepPart` gains an optional `run(signal: AbortSignal): Promise<void>`.
-- `prepareScreen` handles a task part by awaiting `run(signal)` under the same timeout, and marks it `done` or `skipped` with the reason. It caches nothing for a task; the task stores its own result.
-- Model and image parts work as now.
-- The screen 4 and 5 part lists are built by `src/three/crewPrep.ts`, which imports nothing heavy at load time. Each part's work is real: the part is finished only when its thing is in memory and ready to draw.
+### 4.3 Real progress: the part lists
+- `PREP_PARTS` gains parts with `screen: 4` and `screen: 5` as their tasks build them (requirements R2.3).
+- **W2 adds:**
+  - `s4-bg` (image, `asset/screen4/screen4-bg.webp`, "Screen 4 background");
+  - `s4-window` (image, `asset/screen4/window-frame.png`, "Window frame picture").
+  - Screen 5 has no parts in W2: its loading screen says "Nothing to load for this screen yet." and the bar is full.
+- **Later tasks add:**
+  - task parts, as a new `PrepKind` `'task'` with `run(signal)`, added in W3;
+  - the portal, skeleton, clips, spider, and shader parts, added in W7.
+- **Order in `TransitionLoading`:**
+  1. the mount effect calls `releaseScreen` for every other screen (3, 4, 5 except the target);
+  2. it waits one animation frame;
+  3. it calls `prepareScreen(target, { signal, onUpdate })`.
 
-**Screen 4 parts (Loading A), in order:**
-| # | Label | Work |
-|---|---|---|
-| 1 | Screen 4 code | `await import('../components/screen4/Screen4')` |
-| 2 | 3D scene code | `await import('./crewScene')` (also imports three.js and the loaders) |
-| 3 | Skeleton model | fetch and parse `asset/screen3/Skeleton_Warrior.glb` into the kit |
-| 4 | Skeleton moves | parse `Rig_Medium_General.glb`, keep `Spawn_Ground`, `Idle_A`, `Idle_B`, `Interact`; dispose the rig's meshes at once |
-| 5 | Walk and jump moves | parse `Rig_Medium_MovementBasic.glb`, keep `Walking_A`, `Jump_Start`, `Jump_Idle`, `Jump_Land`; dispose the rig's meshes |
-| 6 | Spider | try `asset/screen4/Spider.glb` (section 8.5), otherwise build the procedural spider (section 8) |
-| 7 | 3D shaders | build the real scene off screen and run `renderer.compileAsync(scene, camera)`; skipped with a reason when there is no WebGL |
-| 8 | Window data | compute the bug counts and the Security set (section 7) and keep them in the kit |
-| 9 | Preview card | build the look-only page text for the card once (section 6.1), or the fallback card data |
-
-**Screen 5 parts (Loading B):** Screen 5 code, 3D scene code, skeleton model, fight moves (General rig: `Idle_A`, `Idle_B`, `Throw`, `Interact`, `Hit_A`, `Hit_B`), spider, 3D shaders, area data (the findings of the area and the run items of the area). The Movement rig is not loaded on Screen 5, which saves its 674 KB file and its decoded copy.
-
-- **Kit hand-off.** `crewPrep.ts` keeps one module-level slot `{ screen, kit }`. `takeCrewKit(screen)` gives the kit to the screen, which then owns it and disposes it. `releaseCrewKit()` disposes a kit nobody took (Back on the loading screen, or a new loading started).
-- Only one kit exists at a time (R6.3). Preparing a new kit first releases the old one.
-- **Leaving screen frees first (R2.6).** `TransitionLoading` starts with `releaseCrewKit()` and `releaseScreen(previous)`. It then waits one animation frame, so the unmount cleanups from 2.3 have run, and then calls `prepareScreen`.
+  The abort signal is cancelled on unmount.
 
 ### 4.4 Ending (R2.7, Q4)
-`isDone()` is true when `PrepView.status === 'done'`. The warrior leaps once he has reached the middle (as in Screen 2), with `minStandMs = 0`. After the fade to black, `shellActions.loadingDone()` shows the target screen under the existing `s2-reveal` fade from black. Safety timers: the existing `FINISH_SAFETY_MS` and `STUCK_MS`.
+- `isDone()` is `view.status === 'done'`, and `minStandMs` is 0.
+- After the fade to black, `onDark` calls `shellActions.loadingDone()`. The target screen then shows under the `.s2-reveal` fade.
+- The safety timers are the same as on Screen 2.
 
 ### 4.5 Background (R2.2, Q5)
-`SCREEN4_ASSETS.loadingBg = 'asset/screen4/loading-bg.webp'` lives in `src/config/screen4Limits.ts`. Its size is read from the loaded `<img>` (`naturalWidth`, `naturalHeight`). If the picture fails or is missing, `.ld-root` shows a CSS gradient from `--s3-bg` to `--s3-panel` and the street layout uses the Screen 2 numbers.
+- `SCREEN4_ASSETS.loadingBg` (in `src/config/screen4Limits.ts`) is `null`, so no `<img>` is rendered and no request is made.
+- When the user names a picture, the constant becomes its path, and `TransitionLoading` passes its size to `computeStreet`. That needs a small optional-size change in `streetLayout.ts`, made in that later task.
 
-### 4.6 Back, failure, reduced motion
-- **Back:** aborts `prepareScreen`, calls `releaseCrewKit()`, then `loadingBack()`.
-- **Every part skipped:** the screen still opens and uses its fallbacks (section 14).
-- **Reduced motion or no WebGL:** handled the same way as Screen 2.
-- **Hidden tab:** the loop pauses (`document.hidden`) and preparing continues.
+### 4.6 Reduced motion, no WebGL, hidden tab
+These behave exactly as on Screen 2, because the stage hook is the same code.
 
-## 5. Screen 4 layout (R3)
+## 5. Screen 4 layout (R3): minimal and faithful to the picture
+### 5.1 Background map (`src/components/screen4/bgMap.ts`, pure)
+- The picture is `BG = { w: 1376, h: 768 }`.
+- `bgMap(vw, vh)` returns `{ s, x, y }`:
+  - landscape (`vw / vh >= 1.2`): cover fit and centred, so `s = max(vw / 1376, vh / 768)`, `x = (vw - 1376 s) / 2`, and `y = (vh - 768 s) / 2`;
+  - narrower windows: `s = vh / 768`, anchored left (`x = 0`, `y = 0`). W14 rearranges the windows for these.
+- `toScreen(m, px, py) = (m.x + px * m.s, m.y + py * m.s)`, and `rectOf(m, r)` maps a picture rect.
+- **`useBgMap(root)`:** one `ResizeObserver` on the root (removed on unmount). It writes `--bg-s`, `--bg-x`, and `--bg-y` on the root and keeps the map in a tiny store (`screen4Ui`) for the strands and, later, the 3D scene. Elements use `left: calc(var(--bg-x) + <px> * var(--bg-s))`, so nothing measures the page every frame.
+- **Painted frames** (`SCREEN4_FRAMES` in `screen4Limits.ts`, picture pixels, tuned on screenshots):
+  - `ret`: centre (65, 61), r 24;
+  - `preview`: (140, 296) to (342, 472), radius 14;
+  - `portal`: the area under the preview box, (60, 500) to (420, 768);
+  - `ground`: y 700 to 768;
+  - `watcher`: centre (1290, 70);
+  - `topFrame`: (866, 66), r 24, a painting only (Q7).
+
+### 5.2 Layers
 ```
-.s4-root  (fixed, inset 0, 100dvh, overflow hidden, background: --s3-bg -> --s3-panel radial gradient)
- |- z1  .s4-strands   <svg> full screen: four web strands, card -> blocks (pointer-events none)
- |- z2  .s4-left      preview card + [Preview] [Crew] buttons
- |- z2  .s4-blocks    2 x 2 grid of WindowBlock buttons (Frontend, Backend / APIs & Data, Security)
- |- z2  .s4-ground    bottom strip (18dvh): ground line + hole (inline SVG ellipse with a radial gradient)
- |- z3  canvas        the shared WebGL canvas, full screen, pointer-events none, aria-hidden
- |- z4  .s4-hits      one transparent <button> per skeleton, moved over it every frame
- |- z5  ReturnButton (top-left), StopMenu button (top-right), the watcher spider's corner is kept clear
- '- z6  .s3-layer     pop-ups (Preview, Crew, approval) and hover help (existing layer)
+.s4-root  (fixed, inset 0, 100dvh, overflow hidden, background #0b0b0c)
+ |- z0  img.s4-bg       screen4-bg.webp, placed by the map (left/top/width/height from --bg-*)
+ |- z1  svg.s4-strands  four silk strands, card -> windows (pointer-events none)
+ |- z2  .s4-card        the static preview card inside the painted box (no buttons)
+ |- z2  .s4-windows     four window groups, absolutely placed (section 7)
+ |- z3  canvas          (W9) the shared WebGL canvas: portal, skeletons, spiders, watcher; pointer-events none
+ |- z4  .s4-hits        (W9) one transparent <button> per skeleton
+ |- z5  ReturnButton    inside the painted top-left ring
+ '- z6  .s4-live        one polite live region; the A14 notice when a request is held (R3.5)
 ```
-- **Grid:** `grid-template-columns: clamp(160px, 22vw, 300px) 1fr`. Rows: `1fr` for the blocks, then `18dvh` for the ground. The block grid leaves a `min(120px, 14vw)` square free in the top-right corner for the Stop button and the watcher spider.
-- **Narrow screens (below 768 px, R3.5):** the card becomes a 96 x 64 px tile in the top-left under the Return button. The blocks take the full width (2 x 2). The ground is 16dvh. There is still no scroll down to 320 px, because every size uses `dvh`, `vw`, and `clamp` and nothing overflows.
-- **Geometry for the 3D scene and the strands:** `screen4/useBlockRects.ts` keeps the four block rects, the card rect, the hole centre, and the ground line. It updates them with one `ResizeObserver` (removed on unmount) and publishes them in a tiny store that the scene reads. Nothing measures the page every frame.
+- There are no other controls, pop-up buttons, or menus on Screen 4.
+- `useScreenLock()` (exported from `StudioLayout.tsx`) locks the page.
 
-## 6. Preview card, Preview pop-up, strands (R4)
-### 6.1 Card (`screen4/PreviewCard.tsx`)
-- Part 9 of Loading A builds the look-only page once. It calls `buildStaticPreview` with the same input as `SandboxPanel` (**Inspect first**) and keeps the HTML only when the build is `ok` and under `PREVIEW_CARD_MAX_CHARS` (300,000).
-- The card draws it in `<iframe sandbox="" srcdoc=… loading="lazy" tabIndex={-1} aria-hidden>`. An empty `sandbox` blocks scripts, forms, and pop-ups. The iframe is drawn at 1280 x 800 and scaled with `transform: scale(cardWidth / 1280)`, with `pointer-events: none`.
-- There are no timers, no layout checks, and no `previewHandle` hooks (R4.2).
-- **Fallback card:** a small window frame with the repository name, the entry page title (from `<title>`, or the entry path), and the file count.
-- The card has the accessible name "Preview of {repository}" and a caption under it.
+## 6. Preview card and strands (R4)
+### 6.1 Card (`screen4/PreviewCard.tsx`, data from `src/preview/previewCard.ts`)
+- **Building** (`buildPreviewCard(state)`, pure, run once by the Loading A part "Preview card"):
+  - when the preview mode is `static` with an entry page (or, before the Sandbox has run, the page the same detection rule finds), it calls `buildStaticPreview` with the `SandboxPanel` input (`effective` from `practiceContent`, the loaded paths, `scripts: false`, and no Preview Only styles). Pictures are not inlined: the builder shows its small placeholders, so the picture bytes stay readable only by the loader, the Sandbox, and the preview builder (the 3B-1 rule);
+  - it keeps the HTML only when the build is `ok` and both the page source and the HTML are under 300,000 characters (the source is checked first, so no work is done for an oversized page);
+  - it inserts a stricter content policy right after `<head>`: `default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:`. The page's own policy stays as well, and the browser applies both, so the stricter one wins: no network request is possible from the card;
+  - otherwise it returns the fallback data: the repository name, the entry page title (from `<title>`, else the entry path, else "No start page"), and the file count.
+- **The result is kept in memory** in a one-entry cache, keyed by the snapshot id, the applied-change ids, and the chosen page. It is rebuilt only when that key changes, and freed when Screen 4 closes (Loading A builds it again).
+- **Drawing:**
+  - the iframe is `<iframe sandbox="" srcdoc tabIndex={-1} aria-hidden title="">`, laid out 720 px wide (readable once scaled; tuned on screenshots) with the box's own shape, and scaled with `transform: scale(k)` into the painted box's inner area (inset 7 picture px from the gold border);
+  - the wrapper has `overflow: hidden`, the box radius, and `pointer-events: none`;
+  - the card's accessible name is "Preview of {repository}" (`role="img"` on the wrapper).
+- The fallback is drawn as text in `--s3-text` and `--s3-dim` inside the box. For a component app it uses the detected start page's `<title>`.
+- The card never mounts `SandboxPanel`, never publishes `previewHandle` hooks, and runs no layout check.
 
-### 6.2 Preview pop-up (`screen4/PreviewPopup.tsx`, shared with Screen 5)
-- The **Preview** button (new `eye`-style icon `preview` and the word Preview) opens `PopupWindow size="wide"` holding `<SandboxPanel preview={preview} variant="stage" />`.
-- Closing the pop-up unmounts the Sandbox. Its existing unmount code clears the `previewHandle` hooks and calls `onSandboxGone`.
-- `screen4Ui.previewOpen` (a memory store) tells the scene to pause (R4.4).
+### 6.2 Strands (`screen4/WebStrands.tsx`)
+- One `<svg>` draws one strand per window. Each runs from four anchor points spread down the preview box's right edge to the left end of that window's sill.
+- The curve is quadratic with a sag of `0.06 x length`, and has two short cross threads at 35% and 70%.
+- **Dim:** `rgba(236, 222, 190, 0.22)` at 1 px.
+- **Lit:** `--s3-gold-hi` at 1.4 px, plus a 4 px stroke at 0.2 opacity. There is no SVG filter.
+- The paths are pure (`strandPath(from, to)`) and are rebuilt only when the map changes.
 
-### 6.3 Strands (`screen4/WebStrands.tsx`)
-- One `<svg>` covers the screen. For each block there is one main strand from the card's right edge (four anchor points spread over the card height) to the block's left-centre.
-- Each strand is a quadratic curve that sags `0.08 x length` downward, plus three short cross threads at 30, 55, and 80 percent of its length.
-- Strokes: dim `rgba(220, 220, 230, 0.18)` at 1 px. Lit: `--s3-gold-hi` at 1.4 px, plus a second 4 px stroke at 0.18 opacity for the glow (no SVG filter, so it stays cheap).
-- Paths are rebuilt only when the rects store changes.
+### 6.3 Measuring while the live Sandbox is closed (R4.5, Q2)
+No change to the run. Screen 5 shows "Open Preview to let the crew measure the page." while `previewHandle.canMeasureNow === null`.
 
-### 6.4 Measuring while Preview is closed (R4.6, Q2)
-Nothing changes in the run. When the run's measuring or recipe step finds no Sandbox, it uses its existing notes (`measureNoPage`, `measureFailed`). The Crew pop-up shows one line when `previewHandle.canMeasureNow === null`: "Open Preview to let the crew measure the page."
+## 7. Windows and counts (R5)
+### 7.1 Structure (`screen4/WindowBlock.tsx`)
+A window is a group, not one button, because the Stop and Complete buttons cannot sit inside another button:
+```
+div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Frontend window, active"]  (placed by the map)
+ |- p.s4-win-title          "Frontend" (+ inline SVG flame mark when lit)
+ |- button.s4-win-frame     the frame: opens Screen 5 when lit; hint when dim; drop target (W6)
+ |    |- span.s4-win-light  the opening (dark when dim, golden radial light when lit)
+ |    '- img                window-frame.png, alt=""
+ |- div.s4-win-actions      only when lit: [Stop] [Complete] (inline SVG icons + words)
+ '- p.s4-win-count          "{n} bugs" | "1 bug" | "No bugs found" | "Scanning" | "No scan result" | state lines
+```
+- **Placement** (`SCREEN4_WINDOWS` in `screen4Limits.ts`, picture pixels): `{ area, cx, cy, w }` per window, starting with the values in requirement R5.1. The frame is square (`w x w`), as the picture is 512 x 512.
+- **The opening:** inset `29.3%` left, `18.6%` top, `29.3%` right, `24.8%` bottom, from the picture's opening at (150, 95) to (362, 385) out of 512.
+- **The sill line** (for W9's skeletons and spiders): y = `cy - w/2 + w x 392/512`, from x `cx - w x 0.44` to `cx + w x 0.44`. It is published by the pure `sillOf(window)`.
 
-## 7. Window blocks and counts (R5)
-- **`screen4/WindowBlock.tsx`** is a `<button>` holding:
-  - the title text above the window;
-  - an inline SVG window (viewBox `0 0 200 160`): outer frame, four panes, a sill (the skeletons stand on its top edge), and two shutters as open parallelograms;
-  - the bug count line;
-  - `data-lit`.
-- **Dim:** the panes are filled `#0d0d10`, the frame is `rgba(220,184,110,0.25)`, and the button has `opacity: 0.55`.
+### 7.2 Look
+- **Dim:** the frame has `filter: brightness(0.45) saturate(0.7)`, the opening is `#0d0d10`, and the title is `--s3-dim`.
 - **Lit:**
-  - the panes use a radial gradient `#ffe9a8 -> #ffc24a -> #d27a18`;
-  - the frame is `--s3-gold-hi`;
-  - the wrapper has `box-shadow: 0 0 32px 6px rgba(255,190,80,0.45)`, set once with no animation;
-  - the frame stroke becomes 3 px, solid instead of dashed (it can be told apart without colour), and the button's name adds ", active" (R5.3).
-- **Count line** (R5.4): `"{n} bugs"`, `"No bugs found"`, `"Scanning"`, or `"No scan result"`. After Complete it reads `"Complete"` plus `"N left"` when findings remain (section 13).
-- **Counts** come from `src/engine/areaBugs.ts` (new, pure, in the engine folder, reads only):
-  - `areaBugCounts(findings, files): Record<AreaId, number>`;
-  - Frontend, Backend, and APIs & Data are the unique findings with that `primary`;
-  - Security is `securityFindingIds(findings, files)`.
-- **Security set** (R5.5): `src/config/securityMatch.ts` holds the path-part list (`auth`, `login`, `logout`, `session`, `token`, `password`, `secret`, `credential`, `jwt`, `oauth`, `permission`), the `.env` rule (`/(^|\/)\.env(\.[^/]+)?$/`), and the `configuration` label. `isSecurityFile(path, labels)` matches path parts split on `/`, `.`, `-`, `_`, case-insensitive. The set is the union of findings with `primary === 'security'` and findings whose path is a security file.
-- **Clicks** (R5.6): a lit block calls `leave(() => shellActions.openDomain(area))`. A dim block shows the hover hint "Place a skeleton here first" and says it in the live region.
-- **Drop target:** each block button has `data-area`. The drop test uses the rects store.
+  - the frame has `filter: drop-shadow(0 0 16px rgba(255, 186, 72, 0.7)) drop-shadow(0 0 3px rgba(255, 214, 140, 0.9))`, so the halo follows the wood's outline;
+  - the opening is `radial-gradient(#ffe9a8, #ffc24a 55%, #b86414)`;
+  - the title is `--s3-gold-hi`, with the flame mark.
+- **Hover lift (R5.7):** `.s4-win[data-lit='true']:hover` and `:focus-within` get `transform: translateY(-6px)`, a slightly wider halo (`drop-shadow(0 0 24px ...)`), and the actions fade in (`opacity` 0 to 1, `visibility`). The transition is `transform 180ms ease-out, filter 180ms ease-out, opacity 140ms`. With `prefers-reduced-motion: reduce` there is no transform and no transition, and only the halo changes. With `@media (hover: none)` the actions are always visible on lit windows.
+- **Actions:** two small rounded buttons on the frame's top edge, `rgba(10, 10, 12, 0.78)` with a 1 px `--s3-line-hi` border and `--s3-text` words. Stop uses the existing `stop` icon and Complete uses the existing `check` icon, both inline SVG.
+- **Text** has `text-shadow: 0 1px 3px #000, 0 0 8px #000`, so the labels read on the bright web strands. W4 measures the contrast on screenshots.
 
-## 8. The 3D spider (R6)
-### 8.1 One spider kit per screen visit
-`src/three/spiderKit.ts` builds, once:
-- **Two levels of detail:** `hi` for the watcher and the enemy (at most 3,000 triangles), `lo` for the tiny spiders (at most 800).
-- **For each level, one `InstancedMesh` per part:**
-  - cephalothorax (scaled sphere);
-  - abdomen (scaled sphere, slightly pointed at the back);
-  - leg segment (tapered unit cylinder, scaled per instance);
-  - joint knuckle (`hi` only, small sphere);
-  - fangs (`hi` only, small cones);
-  - eyes (spheres, 2 large and 6 small per spider).
-- **Instance counts:** `lo` is sized for 32 spiders (24 leg segments each, 768 instances). `hi` is sized for 2 spiders (watcher plus enemy).
-- **Materials, shared by every copy:**
-  - body: `MeshStandardMaterial` color `#141012`, roughness 0.28, metalness 0.15, so it looks dark and glossy under the key and rim lights;
-  - a 64 x 64 `CanvasTexture` for a faint reddish hourglass on the abdomen (`hi` only);
-  - legs: the same material, roughness 0.4;
-  - eyes: `MeshStandardMaterial` color `#2a0000`, emissive `#ff2a1a`, intensity 2.4.
-- **Eye glow:** one `Points` object for all eyes, with additive blending and a 32 x 32 radial texture. One draw call covers every spider's glow, so no point light per spider is needed.
-- **Draw calls:** `lo` = 4, `hi` = 6, glow = 1. All 33 spiders on Screen 4 use **11 draw calls**.
-- **Rough triangle counts:**
-  - `hi`: abdomen 768, head 384, 24 segments x 16 = 384, 16 knuckles x 48 = 768, eyes 256, fangs 40, about 2,600 in total;
-  - `lo`: abdomen 192, head 120, 24 segments x 10 = 240, eyes 64, about 620 in total;
-  - a unit test checks both caps.
+### 7.3 Data
+- **Counts** come from `src/engine/areaBugs.ts` (pure, reads only): `areaBugCounts(findings, files)`, `securityFindingIds`, `findingsInAreas`, `spiderCount`, and `spiderCounts`. A finding counts in every area in its `areas` list (as Screen 5's table lists it). The result is cached once per input change (`windowData`), and the Loading A part "Window data" fills the cache.
+- **Measured from the picture** (alpha channel): the opening is x 152 to 359 and y 97 to 383, and the sill plank's top is y 411, spanning x 35 to 477 (of 512).
+- **Security matching** lives in `src/config/securityMatch.ts`, as in requirement R5.5. `isSecurityFile(path, labels)` splits the path on `/`, `.`, `-`, and `_`, and matches case-insensitively.
+- **Count line:** the pure `windowLine({ scanStatus, count, state })` turns the state into words. The state is `null`, `'waiting'`, `'stopped'`, `'pending'`, or `{ complete, left }`.
+- **Lit:** `litAreas` comes from the assignment store (W6). In W4 and W5 Screen 4 has no assignments yet, so every window is dim in the live app. The lit look and the hover controls are checked on a static-markup page in the browser (section 19).
+- **Click:** a lit frame calls `leave(() => shellActions.openDomain(area))`. A dim frame announces "Place a skeleton here first" in the live region and shows it as hover help.
+- **Stop and Complete** call `onStop(area)` and `onComplete(area)`. W10 connects them (section 12).
 
-### 8.2 Legs and gait (pure math in `src/three/spiderMotion.ts`)
-- Each leg has three segments: coxa (fixed), femur, and tibia with tarsus. That gives three joints per leg (R6.1).
-- **Two-bone IK, solved analytically:**
-  - the femur and the tibia reach the foot target;
-  - the knee bends upward, away from the body;
-  - the coxa angle is fixed per leg.
-- **Gait:**
-  - legs L1, R2, L3, R4 form group A, and R1, L2, R3, L4 form group B;
-  - a foot steps when its rest point moves more than `stride` (0.55 x body length) from where it stands, and only when its group is allowed to step;
-  - the two groups take turns;
-  - a step lifts the foot along a small arc over 0.12 s.
-- **Per frame:** about 8 IK solves per spider, 280 for 35 spiders. That is plain number work with no allocation; scratch vectors are reused.
-- **Output:** the instance matrices of each spider's parts, written into the shared `InstancedMesh` arrays with `instanceMatrix.needsUpdate` set once per frame.
+## 8. The 3D spider (R6): one FBX, many copies, flames
+### 8.1 Spider kit (`src/three/spiderKit.ts`)
+- **Load once per visit:**
+  - fetch `AggressiveAnimal_Spider.fbx`, then `new FBXLoader(manager).parse(bytes, ASSET4)`;
+  - the `LoadingManager` has a URL modifier that maps any texture the FBX names to `asset/screen4/spider_fur.png`, so no unknown file is requested (no 404). **Inspect first** in W7: the texture name stored in the FBX;
+  - the fur texture gets `colorSpace = SRGBColorSpace` and anisotropy 2.
+- **Source object:** the parsed group, scale 1.5, 0.64 x 0.16 x 0.68 units. The helper groups that carry no mesh (`DamageTextPosition`, `PerimeterDetection`, `StunEffect`, `CFXM2_*`) are removed.
+- **Copies:** `SkeletonUtils.clone(source)` per spider. Every copy shares `geometry`, `material`, and the texture. Each copy that moves gets an `AnimationMixer` that uses the shared `AnimationClip` objects (`idle`, `walk`, `attack1`, `attack2`, `dodge`, `hit`, `die`).
+- **Material:** the FBX `MeshPhongMaterial` is kept, with shininess raised for a glossy body, unless W9 screenshots show `MeshStandardMaterial` (roughness 0.45, metalness 0.1) reads better. Either way there is one material per visit.
+- **Watcher (R6.5):**
+  - it is placed at `SCREEN4_FRAMES.watcher`, about 110 px across;
+  - it is rotated so its back tilts toward the viewer and its head points down-left at the screen (about x +1.15 rad, y -0.5 rad);
+  - its pose is `idle` at time 0, set with a temporary mixer that is then dropped;
+  - after `updateMatrixWorld(true)`, `matrixAutoUpdate = false` on the copy and all its bones, so it is never updated again.
+- **Dispose:** stop and uncache each mixer; dispose the shared geometry, material, and texture once; remove every copy.
 
-### 8.3 Behaviours (also in `spiderMotion.ts`, pure state plus `step(dt)`)
-- **Crawl** (tiny spiders): the spider wanders inside its block's rect inset by 6 percent. It picks a new target point when it is close to the old one or every 2 to 5 s, turns at no more than 3 rad/s, and moves at 18 to 30 px/s, scaled to the screen. Its body lies on the wall plane (z = 0) with its back toward the camera.
-- **Watch** (watcher): it perches at the top-right corner rect. The cephalothorax turns toward the cursor or the last touch point (within ±1.1 rad) and the abdomen follows by 40 percent. Every 3 to 6 s two legs shift slightly. One `pointermove` listener on the root, `passive`, is removed on unmount.
-- **Fight** (enemy, Screen 5): it stands on the floor plane. It has three moves: lunge (forward 0.4 body length and back), rear up (the front two leg pairs lift, the abdomen drops), and strike (the front legs swing down). It recoils when hit.
-- **Play dead:** over 0.6 s the body rolls onto its back and the feet are pulled to the body centre (legs curl). Then it shrinks to scale 0 over 0.5 s and its instance is removed.
-- Each move is a small time-based state. Tests step the state with fixed `dt` and check positions, caps, and end states.
+### 8.2 Crawling on the sills (`src/three/spiderMotion.ts`, pure)
+- `sillCrawl(state, dt, sill)`: the position moves along the sill line between `sill.x0 + margin` and `sill.x1 - margin` at 18 to 30 px/s (seeded per spider, scaled by the map).
+  - At an end the spider plays `idle` for 0.4 to 0.9 s, turns 180 degrees over 0.35 s, then plays `walk` again.
+  - The `walk` time scale matches the speed, so the feet do not slide.
+- Several spiders on one sill start spread out, with seeded starting points and directions.
+- The spider lies on the sill top, tilted about +0.45 rad toward the viewer, so its back and legs read from the front.
+- Tiny spider size is about 26 px across at map scale 1.
+- The state is plain numbers, with no allocation per step. Tests step it with fixed `dt`.
 
-### 8.4 Count rule (R6.4)
-`spiderCount(bugs) = bugs <= 0 ? 0 : Math.min(8, 1 + Math.floor(Math.log2(bugs)))`. It lives in `src/engine/areaBugs.ts` with the caps from `screen4Limits.ts`.
+### 8.3 Fire (`src/three/flameField.ts`)
+- **One `InstancedMesh`** of a 1 x 1.6 plane with one `ShaderMaterial`:
+  - additive blending, `depthWrite: false`, `transparent: true`;
+  - the vertex shader billboards each quad toward the camera;
+  - per-instance attributes: `aPhase`, `aSpeed` (flicker 6 to 14 Hz), `aTilt` (-0.35 to 0.35 rad), `aScale` (0.7 to 1.3);
+  - the fragment shader shapes a teardrop flame from a 64 x 128 `CanvasTexture` made in code (white-yellow core to orange to red edge). It flickers with `sin` of time, phase, and speed, and wobbles the tip.
+- **Two to three flames per crawling spider**, at seeded offsets on its back and legs. With 32 spiders that is at most 96 instances.
+- **Each frame**, the spider's world position plus its offset is written into the instance matrices, and `instanceMatrix.needsUpdate` is set once.
+- **Limits:** 1 draw call and 2 triangles per flame.
+- **Reduced motion:** the time is frozen at 0, so the flames are still.
+- **Victory:** a dying spider's flames shrink to 0 over 0.3 s.
 
-### 8.5 Optional `Spider.glb` (R6.2, R14.5)
-- `HEAD` with `cache: 'force-cache'` first. A 404 means the procedural spider is used, with no error.
-- If the file exists, its size from `content-length` must be at most 2 MB, and once parsed its triangles must be at most 15,000.
-- Because a skinned glTF cannot be instanced, each copy is a `SkeletonUtils.clone` that shares geometry and materials. The per-block tiny cap then becomes `floor((DRAW_BUDGET - otherDraws) / (meshesPerSpider x 4))`, between 1 and 8. The count text still shows the exact number.
-- If the file fails any check, the procedural spider is used and the reason goes to the app log (`spider_model_skipped`).
+### 8.4 Count rule (R6.3)
+`spiderCount(bugs) = bugs <= 0 ? 0 : Math.min(8, 1 + Math.floor(Math.log2(bugs)))`, in `areaBugs.ts`. The sum over the windows is capped at `tinyTotal` (32): when the sum is over the cap, each window keeps `floor(cap x share)`, at least 1 when it has bugs.
 
-## 9. The skeletons on Screen 4 (R7, R8)
-### 9.1 Skeleton kit (`src/three/crewKit.ts`)
-- The source is the parsed warrior scene. Four copies are made with `SkeletonUtils.clone` (from `three/examples/jsm/utils/SkeletonUtils.js`, already in the `three` package). The copies share geometry, materials, and texture.
-- Each copy gets its own `AnimationMixer`. The clips are shared `AnimationClip` objects.
-- The head and chest bones are found by name, as in `studioSkeleton.ts`. The "looking up" turn is added after the mixer update each frame (pitch +0.45 rad, with yaw toward the block the skeleton is facing).
-- **Draw budget:** 4 x 10 = 40 calls and about 24,000 triangles. With the spiders (11 calls, about 25,000 triangles) Screen 4 is about 51 calls and 50,000 triangles, under R14.4 (80 and 200,000).
+## 9. Portal, bloom, and skeletons on Screen 4 (R7, R8)
+### 9.1 Portal kit (`src/three/portalKit.ts`)
+- `GLTFLoader` parses `portal.glb`.
+- **Merge by material (R7.3):**
+  1. `updateMatrixWorld(true)`, then walk the meshes;
+  2. group them by the glTF material index, read from `parser.associations.get(mesh.material)`. A clone made for `COLOR_0` maps back to its source index. **Inspect first:** that the association survives the vertex-colour clone;
+  3. for each part: clone the geometry, apply `matrixWorld`, delete `color`, add a zero `uv` attribute when it is missing, and convert to non-indexed when the group mixes indexed and non-indexed parts;
+  4. `mergeGeometries(parts, false)` gives one `Mesh` per material, 5 in total;
+  5. dispose the source geometries.
+- **Material settings (R7.2):**
+  - materials 0, 2, and 3: `emissive = #ff9a3c`, `emissiveIntensity = 0.65`;
+  - material 1 (basalt rock): `vertexColors = false`;
+  - material 4 (vortex): `color = #7c3aed`, `emissive = #a855f7`, `emissiveIntensity = 0.56`, `transparent: true`, `depthWrite: false`, `side: DoubleSide`. Its `emissiveMap` is replaced by a 256 x 256 `CanvasTexture` with three spiral arms (made once). `map.center = (0.5, 0.5)` and `map.rotation` advances at `1.45 x 1.2 = 1.74 rad/s`. The map's `repeat` and `offset` are set from the vortex geometry's UV range (**Inspect first:** the ShapeGeometry UVs are the shape's x and y, about -0.70 to 0.70 and 0.02 to 1.84), so the spiral fills the arch. The old baked map is disposed.
+- **Placement (R7.1):**
+  - the portal's foot sits on the ground band under the preview box, centred at picture (240, 745), about 380 picture px wide;
+  - it is turned with yaw +0.55 rad, so the stairs face the bottom centre, and pitch +0.30 rad, so the steps read from above;
+  - W9 tunes the numbers on screenshots.
+- **The vortex point and the stair path** (top step, bottom step, ground point) are kept in world space for the emergence.
 
-### 9.2 Screen-space mapping (`src/three/crewSceneLayout.ts`, pure)
-- One `PerspectiveCamera` with fov 30 sits on the z axis at distance `d = (H / 2) / tan(15°)`. The plane z = 0 then shows exactly W x H CSS pixels.
-- `toWorld(px, py) = (px - W/2, H/2 - py, 0)` and `toScreen` is its inverse. Block rects, the hole, and the ground line from the rects store map directly onto it.
-- Skeleton height is `clamp(90, 0.2 x H, 190)` px, and the scale is computed from the model's `Box3` once.
-- Skeletons stand at z = +40, so they are in front of the window glass. Spiders on the blocks are at z = +2.
+### 9.2 Bloom controller (`src/three/bloomControl.ts`)
+- **Pure timeline:** `bloomWanted({ msSinceShown, landed, emergeVisit, reduced })` returns `emergeVisit && !reduced && msSinceShown >= 1000 && landed < 4`.
+- **`createBloom(renderer, scene, camera)`:**
+  - it builds `EffectComposer(renderer, new WebGLRenderTarget(64, 64, { type: UnsignedByteType }))`, `RenderPass`, `UnrealBloomPass(new Vector2(32, 32), 0.85, 0.4, 0.62)`, and `OutputPass`;
+  - during Loading A ("3D shaders" part) it renders once with `renderToScreen = false` to compile every bloom program, then keeps the composer at 64 x 64. Its memory is tiny.
+- **`on(w, h)`:** sets the pixel ratio to 1, `composer.setSize(w, h)`, and the bloom resolution to `w/2 x h/2`.
+- **`off()`:** sets `composer.setSize(1, 1)` and restores the pixel ratio. Once the fourth skeleton has landed, `dispose()` frees every render target and pass. On a 1920 x 1080 screen: 2 x 8.3 MB composer targets + about 4 MB of bloom mips, about 21 MB, for about 3.4 s.
+- **Frame:** `bloomOn ? composer.render(dt) : renderer.render(scene, camera)`. The canvas stays transparent over the CSS background, because RenderPass clears to alpha 0 and the bloom composite writes alpha from brightness. W9 checks this on a screenshot.
 
-### 9.3 Skeleton states (`src/three/skeletonDirector.ts`, pure state machine plus clip names)
+### 9.3 Skeleton kit (`src/three/crewKit.ts`)
+- The source is the parsed warrior. Four copies are made with `SkeletonUtils.clone` and share geometry, materials, and texture.
+- **Clips:**
+  - from `Rig_Medium_General.glb`: `Idle_A`, `Idle_B`, `Interact`, `Throw`, `Hit_A`, `Hit_B`;
+  - from `Rig_Medium_MovementBasic.glb` (Screen 4 only): `Walking_A`, `Jump_Start`, `Jump_Idle`, `Jump_Land`;
+  - the rigs' meshes are disposed as soon as the clips are read.
+- The head and chest bones are found by name, as in `studioSkeleton.ts`.
+- The height is `clamp(80, 132 x mapScale, 170)` px.
+
+### 9.4 Screen space (`src/three/crewSceneLayout.ts`, pure)
+- One `PerspectiveCamera` with fov 30 sits at `d = (H / 2) / tan(15°)`, so the plane z = 0 shows W x H CSS pixels.
+- `toWorld(px, py) = (px - W/2, H/2 - py, 0)`, used together with the background map.
+- Depths:
+  - the portal at z = -40, so it is behind the skeletons;
+  - the skeletons at z = +40;
+  - the sill spiders at z = +46, in front of the skeletons' feet on the same sill;
+  - the watcher at z = +20.
+
+### 9.5 Skeleton states (`src/three/skeletonDirector.ts`, pure)
 ```
-hidden -> emerging -> walking -> standing(looking up) <-> picked/dragging -> walking|jumping -> onSill
-onSill -> (send back) walking -> standing
-onSill -> (victory) jumpDown -> standing
+waiting(hidden) -> inPortal -> stepOut -> jumpDown -> walking -> standing(look-around) <-> picked/dragging -> walking -> jumpUp -> onSill
+onSill -> (send back) jumpDown -> walking -> standing
+onSill -> (victory) jumpDown -> walking -> standing
 ```
-- **Emerging** (R7.2): the four skeletons start 0.8 s apart. Each starts at the hole centre with `Spawn_Ground`.
-  - To hide the part below the ground, every skeleton material is given one clipping plane at the ground line **from the start**, so the shader never recompiles. The plane moves 10,000 px down once all four have emerged.
-  - The lease sets `renderer.localClippingEnabled = true`. `sharedRenderer.resetState` is changed to set it back to `false` for the next owner (a one-line change to F1.7).
-- **Walking:** `Walking_A` at a ground speed matched to the clip's stride, to slots at the bottom centre (four slots 0.9 skeleton-heights apart).
-- **Standing:** `Idle_A` with the look-up turn.
-- **Placement** (R8.4): the skeleton walks under the block, then jumps (`Jump_Start` 0.25 s, `Jump_Idle` along a parabola, `Jump_Land`) to the sill.
-  - Sill slots for one to four skeletons sit at `[-0.3, -0.1, 0.1, 0.3] x block width` from the sill centre.
-  - On the sill it plays `Idle_B` and looks into the window.
-- **Send back:** it jumps down, then walks to its free bottom slot.
-- **Returning from Screen 5** (R7.3): assigned skeletons start in `onSill`, the others in `standing`, with no emerge.
-- **Victory** (section 13): `jumpDown` from the sill to the ground in front of the block, then it walks to its slot.
-- **Reduced motion** (R7.5, R12.5): every move ends at once and the skeleton is placed in its final pose (`still` frame).
+- **Emergence timeline (R7.5):** skeleton `i` (0 to 3) starts at `1000 + 800 i` ms.
+  - **inPortal (0.45 s):** it stands at the vortex point at 0.75 scale, behind the vortex, playing `Walking_A`.
+  - **stepOut (0.35 s):** it walks forward through the vortex plane to the top step while its scale goes to 1.
+  - **jumpDown (about 0.9 s):** `Jump_Start` 0.25 s, then `Jump_Idle` along a parabola from the top step to the ground point, then `Jump_Land` 0.3 s.
+  - **walking:** `Walking_A` to its bottom-centre slot (four slots, 0.9 skeleton-heights apart, on the ground band).
+  - `landed` counts the skeletons past `Jump_Land`. It drives the bloom (9.2).
+- **Look-around (R7.6):**
+  - in `standing`, the skeleton plays `Idle_A`, and `lookSchedule(seed)` gives the targets left (yaw -0.6), right (yaw +0.6), up (pitch +0.45 toward the windows), and centre;
+  - each look eases over 0.6 s, with seeded gaps of 2.5 to 4 s;
+  - the chest takes 35% of the turn, and the head takes the rest;
+  - the turn is added after the mixer update;
+  - picking or dragging stops it.
+- **Placement (R8.4):** the skeleton walks under the window, then jumps (`Jump_Start`, a parabola, `Jump_Land`) onto the sill. Sill slots for one to four skeletons sit at `[-0.27, -0.09, 0.09, 0.27] x frame width`. On the sill it plays `Idle_B`.
+- **Returning from Screen 5 (R7.7):** the assigned skeletons start in `onSill` and the others in `standing`. There is no emergence and no bloom.
+- **Reduced motion (R7.9):** every state ends at once in its final pose.
 
-### 9.4 Input: DOM hit targets (R8, R15.2)
-- `.s4-hits` holds four `<button>`s named "Skeleton 1" to "Skeleton 4". Each has `aria-describedby` for its state ("At the bottom", "On Frontend", "Picked").
-- Every frame the scene projects each skeleton's feet and head bones to the screen. It writes `transform: translate3d()`, `width`, and `height` on that skeleton's button directly, not through React.
-- **Drag (R8.1):**
-  - `pointerdown` calls `setPointerCapture`. Movement over 6 px starts a drag.
-  - The scene moves the skeleton to the pointer (`dragging` state, `Idle_A`, feet under the pointer).
-  - On `pointerup`, the drop is tested against the block rects: a block means `assign`, nothing means it goes back.
-  - `pointercancel` also sends it back.
-  - Every listener belongs to the button and goes away with it.
-- **Tap (R8.2):** `pointerup` without a drag toggles "picked". The skeleton gets a gold ring drawn on the canvas as a flat ring mesh. The next block click places it.
-- **Keyboard (R8.3):** Enter or Space on a skeleton button picks it. Enter or Space on a block places it. Escape cancels the pick.
-- **Small menu:** a long press (500 ms), or the context-menu key, on a skeleton that is on a sill opens `AnchoredMenu` with "Send back".
-- Every action goes through the assignment actions (section 10). The scene only reads the resulting store.
+### 9.6 Input: DOM hit targets (R8, R15.2)
+- `.s4-hits` holds four `<button>`s, "Skeleton 1" to "Skeleton 4", with a state description.
+- Each frame, the scene projects each skeleton's feet and head and writes `transform`, `width`, and `height` on that skeleton's button directly.
+- **Drag:** `pointerdown` with pointer capture; a move over 6 px starts the drag; the drop is tested against the window rects (from the map); `pointercancel` sends the skeleton back.
+- **Tap:** a release without a drag toggles the pick, which draws a gold ring under the feet as a flat ring mesh.
+- **Keyboard:** Enter or Space picks or places, and Escape cancels.
+- **Send back:** a long press (500 ms) or the context-menu key opens `AnchoredMenu` with "Send back".
+- All actions go through the assignment store (section 10).
 
-### 9.5 The scene loop (`src/three/crewScene.ts`, `createCrewScene(host, kit, mode)`)
-- It borrows the shared renderer through `acquireRenderer('s4-canvas', onRevoke)`. Pixel ratio is `min(devicePixelRatio, 1.25)`, or 1 on small or coarse-pointer screens (under R14.1's 1.5).
-- Lights: one hemisphere light, one warm key light from the top-left, and one cool rim light from behind. No shadows.
-- One rAF loop draws at most 30 frames a second. It does not draw while `document.hidden` is true or the Preview pop-up is open (R14.2), and it starts again with `last = 0` so the time step does not jump.
-- **Context loss** (R13.3):
-  - `webglcontextlost` stops the loop.
-  - On the next frame the scene asks for a new lease. The kit's geometry and textures are uploaded again on their own.
-  - If the lease fails twice, the scene reports `lost`, and the screen switches to the fallback (section 14).
-- **Dispose:**
-  - cancels the rAF and removes every listener;
-  - stops and uncaches the mixers;
-  - disposes each geometry, material, and texture of the kit once;
-  - disposes the `InstancedMesh` and `Points` objects;
-  - releases the lease.
-- **Dev check for R14.7:** in the dev build the scene writes `renderer.info.memory` before and after into the app log (`scene_memory`).
+### 9.7 Scene loop (`src/three/crewScene.ts`, `createCrewScene(host, kits, mode)`)
+- **Lease:** `acquireRenderer('s4-canvas', onRevoke)`. The pixel ratio is `min(devicePixelRatio, 1.25)`, or 1 on small or coarse-pointer screens and while bloom is on.
+- **Lights:** one hemisphere light, a warm key light from the top-left, a cool rim light from behind, and one violet point light at the vortex (intensity follows the vortex glow). There are no shadows.
+- **Loop:** at most 30 frames a second. It does not draw while `document.hidden` is true (and, on Screen 5, while the Preview pop-up is open), and it restarts with `last = 0`.
+- **Each frame:**
+  - mixers advance only for skeletons and crawling or fighting spiders;
+  - the watcher is skipped;
+  - the vortex map rotation and the flames advance;
+  - the hit buttons are moved.
+- **Context loss:** the loop stops, and the next frame takes a new lease. After a second failure the scene reports `lost`, and the screen shows the skull tray (section 14).
+- **Dispose:** cancel the rAF and remove every listener; stop and uncache the mixers; dispose each kit (skeleton, spider, portal, flames, bloom) once; release the lease.
+- **Dev check:** the `scene_memory` log line records `renderer.info.memory` before and after.
 
 ## 10. Assignments (R8.5 to R8.7)
 ### 10.1 Pure store (`src/store/crewAssign.ts`)
@@ -324,207 +377,200 @@ interface AssignState {
   pending: readonly AreaId[];            // lit but not in the active run (R9.3)
   autoStart: boolean;                    // false after any stop until the next placement
   completed: Partial<Record<AreaId, { left: number; scanRef: object | null }>>;   // memory only
-  consent: boolean;                      // code-lines consent for auto-started runs, memory only (never saved)
+  consent: boolean;                      // memory only, never saved
 }
 ```
-Functions:
-- `assign(s, id, area, runAreas)`;
-- `sendBack(s, id, runAreas)`, which refuses with `"Stop the run first"` when the run covers that area;
-- `pick`, `cancelPick`, `markPending`, `clearPending`, `complete(s, areas, counts, scanRef)`;
-- `litAreas(s)` (areas with at least one skeleton).
-
-Each refusal returns `{ state, reason }` and the state is the same object.
+- Functions: `assign`, `sendBack` (refused with "Stop the run first" while the run covers that area), `pick`, `cancelPick`, `markPending`, `clearPending`, `complete`, and `litAreas`.
+- A refusal returns `{ state, reason }`, where the state is the same object.
 
 ### 10.2 Saving (`src/store/crewAssignStorage.ts`)
-- The key is `patchbay.crew4.v1`, a strict zod object `{ version: 1, repoKey, place: { "1".."4": AreaId | null } }`, using the run bookmark's `repoKey`.
-- It is written when `place` changes, with a 300 ms debounce.
-- It is read when the Studio opens for the same `repoKey`. A record for another repository is ignored.
-- It is added to `clearAllSession` and `SAVED_PARTS` ("Skeleton places on Screen 4"). It never holds file text.
-- `pending`, `completed`, `consent`, and `picked` are memory only.
-- The live region text comes from a fixed phrase table (R8.7).
+- The key is `patchbay.crew4.v1`: `{ version: 1, repoKey, place }`, a strict zod object with a 300 ms debounce.
+- A record with a different `repoKey` is ignored.
+- The key is added to `clearAllSession` and `SAVED_PARTS` ("Skeleton places on Screen 4").
 
-## 11. Automation only on lit blocks (R9, exceptions E1 and E2)
-### 11.1 E1: `areas` start option (blocked until approved, Q1)
-- `StartOptions` gets `areas?: readonly AreaId[]`.
-- In `drive()`, right after `const findings = mergedFindings(state)`, one line is added:
+## 11. Automation only on lit windows (R9, E1 and E2, approved)
+### 11.1 E1: `areas` start option
+- `StartOptions.areas?: readonly AreaId[]`. In `drive()`, right after `const findings = mergedFindings(state)`:
   ```ts
   const scoped = opts.areas ? findingsInAreas(findings, opts.areas, filesOf(state)) : findings;
   ```
-  `scoped` then replaces `findings` in the `allFindings` line. `setQueue(..., findings.map(f => f.id))` keeps all ids, so the "known ids" logic is unchanged.
-- `findingsInAreas` lives in `areaBugs.ts`. It uses `primary`, and for Security the R5.5 set.
+  `scoped` replaces `findings` in the `allFindings` line, and the known ids stay `findings`.
 - The Design upgrade item is kept only when `frontend` is in `areas`.
-- `start` refuses `areas: []` with "Place a skeleton on a window first."
-- A resumed run (Resume run) needs no area: its saved `remainingIds` were already area-limited.
-- Nothing else in `useCrewRun.ts` changes: steps, gates, approval, quota pause, the per-error try cap, Undo run, and the AI adapter.
+- `areas: []` is refused with "Place a skeleton on a window first."
+- A resumed run needs no `areas`.
+- Nothing else in the loop changes.
 
-### 11.2 E2: `stop({ keepBookmark: true })` (blocked until approved, Q1)
-- `stop(opts?: { keepBookmark?: boolean })`. `finalize()` skips `clearBookmark()` when `keepBookmark` is set and logs "Run {id} stopped and saved."
-- The bookmark already exists, because `saveBookmark()` runs after each item and each wait. The item in progress is marked skipped in memory but stays in the bookmark's remaining ids, so "Resume run" offers it again.
-- `CrewRunActions.stop` and `CrewBridge.stop` get the same optional argument. Plain `stop()` and the harness Stop behave exactly as now.
+### 11.2 E2: `stop({ keepBookmark: true })`
+- `finalize()` skips `clearBookmark()` when `keepBookmark` is set, and logs "Run {id} stopped and saved."
+- `CrewRunActions.stop` and `CrewBridge.stop` get the same optional argument.
+- Plain `stop()` is unchanged.
 
-### 11.3 `useAreaCrew` (new hook, mounted once in `App`, `src/hooks/useAreaCrew.ts`)
-It reads `crewAssign`, the studio store's `crewRun`, and `scan.status`. It owns no run.
-- **`runAreas(state)`:** the areas of the items in the current `crewRun` (each item's `area`, plus `security` when its finding is in the Security set). It is empty when there is no active run.
-- **`place(id, area)`:** assigns the skeleton and sets `autoStart = true`, then:
-  - if a run is active and its areas do not include `area`, it calls `markPending(area)` and the block shows "Waiting for the current run";
-  - if no run is active and the scan is done, it calls `crew.start({ mode: 'review', codeConsent: s.consent, areas: litAreas })`. A refusal reason (for example the existing "self-editing" refusal from `crewStartState`) is announced and shown on the block (Q3);
-  - if the scan is not done, the area becomes pending and the hook starts the run when the scan finishes, if `autoStart` is still true.
-- **Run finishes by itself** (status `finished`): if `pending` is not empty and `autoStart` is true, the hook starts a new run for `pending` and clears it (R9.3).
-- **Any stop** (status `stopped`): sets `autoStart = false`. Nothing starts by itself until the next placement.
-- **Manual Start:** the Crew pop-up's `CrewRunPanel` gets a wrapped `CrewRunLive` whose `actions.start(o)` calls `start({ ...o, areas: litAreas })`. So a manual Start is area-limited too, and `CrewRunPanel` itself does not change.
+### 11.3 `useAreaCrew` (`src/hooks/useAreaCrew.ts`, mounted once in `App`)
+- **`place(id, area)`:**
+  - when no run is active and the scan is done, it starts `{ mode: 'review', codeConsent, areas: activeAreas }`;
+  - while a run is active, the area waits (`pending`);
+  - while the scan is running, the area waits until the scan finishes.
+- `activeAreas` = the lit areas that are not stopped and not complete.
+- When a run reaches `finished`, the waiting areas start a new run.
+- When a run reaches `stopped` through the Screen 5 menu or the Run panel, `autoStart` is set to false.
+- A manual Start on Screen 5 uses a wrapped `CrewRunLive` that adds `areas: activeAreas`.
 
-## 12. Stop / Complete menu (R11)
-- **`screen4/StopMenu.tsx`** (shared with Screen 5): a translucent round `IconButton` (new `stopMenu` icon: a square inside a ring) in the top-right corner. It opens `AnchoredMenu` with `role="menu"` and three `menuitem`s:
-  1. **Stop and Save Automation:** `crew.stop({ keepBookmark: true })`, then `saveNowInBrowser()`.
-  2. **Normal Stop:** `harness.stop()`, the same as the old Stop bar.
-  3. **Complete:** `harness.stop()` when a run is active, then `complete(areas, counts, state.scan.result)`, then the victory. On Screen 5, `areas = [area]`. On Screen 4, `areas = litAreas`.
-- Items 1 and 2 are `aria-disabled` with the hint "No run is active" when no run is active. Complete is disabled only when there is no lit block (on Screen 4) or no skeleton on this area (on Screen 5).
-- `AnchoredMenu` already closes on Escape and on an outside click and gives focus back to the button (R11.7).
+### 11.4 Stop and Complete on one window (R11.2, R11.3)
+- **`stopWindow(area)`:**
+  1. mark `area` as `stopped` in the assignment store;
+  2. if the active run covers `area`, call the plain `harness.stop()`;
+  3. if the run also covered other active areas that still have findings, start a new run for exactly those areas once the stop has ended the run (`crewRun.status === 'stopped'`).
+
+  `autoStart` stays true for those areas.
+- **`completeWindow(area)`:** runs `stopWindow(area)`, then `complete([area], counts, scanRef)`, then the Screen 4 victory for that window (13.2).
+- Both are pure transitions plus one effect, tested with the existing fake crew deps.
+
+## 12. Stop and Complete controls (R11)
+- **Screen 4:** only the per-window Stop and Complete (7.1, 11.4). There is no menu and no global button.
+- **Screen 5** (W11): `screen5/StopMenu.tsx`, a translucent round `IconButton` (new `stopMenu` icon) in the top-right corner. It opens `AnchoredMenu role="menu"` with three items:
+  1. **Stop and Save Automation:** `crew.stop({ keepBookmark: true })`, then `saveNowInBrowser()`;
+  2. **Normal Stop:** `harness.stop()`;
+  3. **Complete:** stop, then `complete([area])`, then the Screen 5 victory.
+- Items 1 and 2 are `aria-disabled` with the hint "No run is active" when no run is active.
 
 ## 13. Victory (R10.7, R12)
 ### 13.1 On Screen 5
-- `victory` starts when the user picks Complete, or when `fightState` (section 15.3) becomes `won`.
-- Order of events:
-  1. all Screen 5 spiders play dead (0.6 s), then shrink away (0.5 s);
-  2. the skeletons play `Interact` once and then `Idle_B` (1.2 s);
-  3. the app calls `complete([area], …)`, then `leave(() => shellActions.backToSkeleton([area]))`.
+1. The enemy and the tiny spiders play `die` (1.33 s) and then shrink to 0 over 0.4 s.
+2. The skeletons play `Interact`, then `Idle_B`.
+3. The app calls `complete([area])`, then `leave(() => shellActions.backToSkeleton([area]))`.
 
-### 13.2 On Screen 4 (arriving with `view.victory`, or after Complete on Screen 4)
-For each area in the victory list:
-1. its skeletons start in `onSill`;
-2. at 0.4 s they `jumpDown`, 0.25 s apart;
-3. when each one lands, the block's tiny spiders play dead and are removed;
-4. the block turns dim with a `check` icon and the text "Complete" (plus "N left");
-5. `sendBack` runs for its skeletons, which is allowed because the run has stopped.
+### 13.2 On Screen 4 (Complete on a window, or arriving with `view.victory`)
+For that window only:
+1. **Step out:** each skeleton on the sill walks 0.15 x frame width toward the front edge of the sill (`Walking_A`, 0.4 s).
+2. **Stand on the window:** each straightens with `Idle_B` for 0.6 s, with the spine straight, the arms down, and the head turned down toward the ground (pitch -0.35 rad, chest 35% of it).
+3. **Jump down:** 0.25 s apart, `Jump_Start` (0.25 s), then `Jump_Idle` along a parabola from the sill to the ground in front of the window, then `Jump_Land` (0.3 s).
+4. **As each one lands:** the window's sill spiders play `die`, their flames shrink to 0 over 0.3 s, and they are removed.
+5. **The window** turns dim with the `check` icon, "Complete", and "N left".
+6. **The skeletons** are unassigned (`sendBack`, allowed because the run no longer covers the area) and walk to their bottom-centre slots.
 
-Then `consumeVictory()` clears the flag, so a refresh or a later visit does not replay it.
+Then `consumeVictory()` clears the flag when the victory came from Screen 5.
 
-### 13.3 Spiders after Complete (R12.4, Q6)
-A block with `completed[area]` shows no tiny spiders while `completed[area].scanRef === state.scan.result`. A new scan result, or a new placement on that block (which deletes `completed[area]`), brings them back to the R6.4 count.
+### 13.3 Spiders after Complete (Q6)
+A completed window shows no spiders while `completed[area].scanRef === state.scan.result`.
 
 ## 14. Failure and fallback (R13)
 | Failure | What the user sees |
 |---|---|
-| No WebGL, the lease is lost twice, or the skeleton model is skipped | `Screen4` renders `.s4-tray`: four `<button>`s with the inline `skull` icon at the bottom centre, using the same pick, drag (HTML pointer events on the buttons themselves), and keyboard handling. Assigned skeletons show as small skull badges on their block. There are no spiders; the counts stay. |
-| Spider (GLB and procedural) failed | No spiders; counts stay; the reason is logged. |
-| A clip set is skipped | Skeletons appear in place (no rise, walk, or jump), using `Idle_A` if present, or the bind pose. |
-| Preview card build failed | Fallback card (6.1). |
-| A Screen 4 or 5 chunk failed to load | The existing `LazyPart` error boundary with "Return to Studio". |
-- Every case writes one log line with a plain reason (`screen4_fallback`, `spider_model_skipped`, ...). No `catch` is left empty: each `catch` logs or returns the reason (R13.4).
+| No WebGL, the lease lost twice, or the skeleton model skipped | Four `<button>`s with the inline `skull` icon at the bottom centre (`.s4-tray`), with the same pick, drag, and keyboard handling. No portal and no spiders; the background, windows, counts, and strands stay. |
+| Portal skipped | No portal and no bloom. The skeletons appear at the bottom centre (no emergence). |
+| Spider model or fur skipped | No spiders. The counts stay. |
+| A clip set skipped | The skeletons appear in place, using `Idle_A` if present, or the bind pose. |
+| Preview card build failed | The fallback card (6.1). |
+| A Screen 4 or 5 chunk failed | The `LazyPart` error boundary with "Return to Studio". |
+Every case writes one log line with a plain reason (`screen4_fallback`, `portal_skipped`, `spider_skipped`, ...).
 
 ## 15. Screen 5 (R10)
-### 15.1 Layout (`src/components/screen5/Screen5.tsx`)
+### 15.1 Layout (`src/components/screen5/Screen5.tsx`, W11), and the controls moved in W3
+- **W3 (before the new Screen 5 exists):** `CrewControls` (new, `src/components/CrewControls.tsx`) holds the scan status line, the area map with its links, the worker slots and Start Crew, the first-live-request notice, the Run panel, and What was checked. These are the parts of today's `LiveScreen4` that are not already on Screen 5. `SkeletonCrewScreen` keeps using it, so its older tests still pass, and the existing `DomainScreen` renders it under its own content when given `live.crew`. With the command bar, narration, and approval card already on Screen 5, every R17 row is reachable there.
+- **W11:**
 ```
 .s5-root (fixed, inset 0, 100dvh, overflow hidden, Screen 3 gradient, no lava bar, no toolbar)
  |- top row: [Return to Studio] [Back to Skeleton Crew]   title "{Area}"   [Preview] [StopMenu]
- |- .s5-arena  (left, 62% width; narrow screens: top 45%) : canvas host for the fight scene
- '- .s5-side   (right, 38%; narrow: below) : scrolls inside itself (overflow: auto)
+ |- .s5-arena  (left, 62% width; narrow: top 45%) : canvas host for the fight scene
+ '- .s5-side   (right, 38%; narrow: below) : scrolls inside itself; every R10.2 control
 ```
-- `.s5-side` holds the existing `LiveScreen5` content, moved as is from `DomainScreen.tsx`: counts, `FindingsTable`, `FindingDetail` with Learn more, `CrewNarration`, `ChangesMade`, and `RequestTrace` for APIs & Data. The `ProposalCard` moves into the auto-opening approval pop-up shared with Screen 4.
-- "Back to Skeleton Crew" calls `leave(() => shellActions.backToSkeleton())`.
-- Screen 5 starts the scan with `scan.ensure()`, as `DomainScreen` does now (F10.5).
-- **Opened with no skeleton on this area** (for example a restore after the assignments were cleared): the arena shows the spider alone and the text "No skeleton is working here". The side panel works as before.
+- **Preview** opens `PopupWindow size="wide"` holding `<SandboxPanel variant="stage" />`. Closing it unmounts the Sandbox, and the scene pauses while it is open.
+- The scan starts on open (F10.5).
+- With no skeleton on this area, the arena shows the spider alone and the text "No skeleton is working here".
 
-### 15.2 Fight scene (`createCrewScene(host, kit, 'fight')`)
-- The arena canvas is sized to `.s5-arena` with a `ResizeObserver`. The camera looks slightly down at a floor plane, and a dark radial floor disc is drawn as one mesh.
-- The enemy spider (`hi` level, 2.2 x the skeleton's height in length) stands at the centre. The skeletons stand on an arc in front of it at `[-40°, -14°, 14°, 40°]`, using only as many slots as there are skeletons. Up to 8 tiny spiders (`lo`) crawl in a ring behind it.
-- **Draw budget:** 4 x 10 skeletons, 6 enemy, 4 tiny, 1 glow, 1 floor, about 52 calls (under 80).
+### 15.2 Fight scene (W12)
+- The enemy is the FBX spider at 2.2 x the skeleton height in length. The skeletons stand on an arc in front of it at `[-40°, -14°, 14°, 40°]`, and up to 8 tiny burning spiders crawl in a ring behind it.
+- **Draw budget:** 40 + 1 + 8 + 1 flames + 1 floor, about 51 calls.
 
 ### 15.3 Fight director (`src/three/fightDirector.ts`, pure)
-`fightState(state, area)` reads the crew run:
-- `won`: there is a run, it has at least one item of this area, and every item of this area has a finished status;
-- `fighting`: the current item's area is this area, and the status is `measuring`, `auditing`, or `running`;
-- `standoff`: a run is active but waiting, paused for quota, or working on another area;
-- `idle`: there is no run;
-- `completed[area]` set: `won`.
+- `fightState`:
+  - `won`: every item of this area is finished, or the area is completed;
+  - `fighting`: the current item is in this area and the status is measuring, auditing, or running;
+  - `standoff`: a run is active but waiting, paused, or on another area;
+  - `idle`: no run.
+- **While fighting:**
+  - the skeletons attack every 1.6 to 2.4 s (`Throw` or `Interact`);
+  - the spider answers every 2.5 s with `attack1`, `attack2`, or `dodge`, and the target skeleton plays `Hit_A` or `Hit_B`;
+  - the same seed gives the same moves.
+- **When an item is kept:** the spider plays `hit`, and one tiny spider plays `die` and is removed.
 
-`directorStep(dt, fightState, seed)` returns the move to play:
-- **Fighting:**
-  - each skeleton attacks every 1.6 to 2.4 s, offset per skeleton, with `Throw` or `Interact`;
-  - the spider answers every 2.5 s with a lunge, rear-up, or strike at one skeleton, and that skeleton plays `Hit_A` or `Hit_B`;
-  - the same seed always gives the same moves, so tests are repeatable.
-- **Standoff and idle:** both sides idle and face each other.
-- **A newly kept item of this area** (the count of `kept` items goes up): the spider recoils, and one tiny spider plays dead and is removed (R10.6).
-
-## 16. Memory and speed budget (R14), all in `src/config/screen4Limits.ts`
+## 16. Memory and speed budget (R14), in `src/config/screen4Limits.ts`
 ```ts
+export const SCREEN4_ASSETS = {
+  background: 'asset/screen4/screen4-bg.webp', windowFrame: 'asset/screen4/window-frame.png',
+  portal: 'asset/screen4/portal.glb', spider: 'asset/screen4/AggressiveAnimal_Spider.fbx', spiderFur: 'asset/screen4/spider_fur.png',
+  loadingBg: null as string | null,   // Q5: no loading picture yet, so nothing is requested
+} as const;
 export const SCREEN4_LIMITS = {
-  maxFps: 30, maxPixelRatio: 1.25, drawCallBudget: 80, triangleBudget: 200_000,
-  spiderHiMaxTris: 3_000, spiderLoMaxTris: 800, tinyPerBlock: 8, tinyTotal: 32, tinyOnScreen5: 8,
-  spiderGlbMaxBytes: 2 * 1024 * 1024, spiderGlbMaxTris: 15_000,
-  emergeGapMs: 800, previewCardMaxChars: 300_000, assignSaveDebounceMs: 300,
+  maxFps: 30, maxPixelRatio: 1.25, drawCallBudget: 100, triangleBudget: 200_000,
+  tinyPerBlock: 8, tinyTotal: 32, tinyOnScreen5: 8, flamesPerSpider: 3,
+  emergeStartMs: 1000, emergeGapMs: 800, bloomStrength: 0.85, bloomRadius: 0.4, bloomThreshold: 0.62,
+  portalIntensity: 0.56, portalSpeed: 1.2, portalBaseSwirl: 1.45, lavaGlow: 0.65,
+  previewCardMaxChars: 300_000, assignSaveDebounceMs: 300,
 } as const;
 ```
-- **No new runtime dependency.** `SkeletonUtils` and the loaders are part of `three`.
-- **Lazy loading:** `crewScene.ts`, `crewKit.ts`, `spiderKit.ts`, and `spiderMotion.ts` are imported only through dynamic `import()` from `crewPrep.ts`, so three.js stays out of the main bundle. A build check in W15 confirms the main chunk does not grow by more than 15 KB gzip.
-- **Peak memory at a loading screen:** the loading warrior (Screen 2 assets) plus one screen's kit. The leaving screen's kit is already freed (4.3).
+- **Screen 4 estimate:** 33 spider draws, 40 skeleton draws, 5 portal draws, 1 flame mesh, and 1 pick ring, 80 in total, under 100. About 66,000 triangles, under 200,000. W14 adds a dev-only check of `renderer.info.render`.
+- **Peak memory at a loading screen:** the loading warrior plus one screen's kits. The leaving screen's kits are already freed.
+- **No new dependency:** `FBXLoader`, `SkeletonUtils`, `BufferGeometryUtils`, `EffectComposer`, `RenderPass`, `UnrealBloomPass`, and `OutputPass` come from `three/examples/jsm`. They are dynamic imports only, so the main bundle does not grow by more than 15 KB gzip (checked in W15).
 
 ## 17. Accessibility (R15)
-- Every control is a real `<button>` with a name. Focus outlines use `outline: 2px solid var(--s3-gold-hi)`.
-- Both canvases have `aria-hidden="true"` and `pointer-events: none`.
-- One polite live region per screen (`screen4/Announcer.tsx`) speaks fixed phrases. The fixed phrases cover: placement, refusal, "Run started for Frontend and Security", run stopped, "Frontend complete, 3 left", and victory.
-- One `matchMedia('(prefers-reduced-motion: reduce)')` listener per screen sets `reduced` on the scene and on the strands (no CSS animation). It is removed on unmount.
-- Contrast: gold `#ffd27a` on `#070708` is above 12:1. The dim block's title uses `--s3-dim` `#dcb96e` on `#070708` (about 10:1). Both meet 4.5:1 for text and 3:1 for icons.
+- Every control is a real `<button>` with a name and the outline `2px solid var(--s3-gold-hi)`.
+- The canvases are `aria-hidden` and take no pointer events.
+- One polite live region per screen speaks fixed phrases.
+- One `matchMedia('(prefers-reduced-motion: reduce)')` listener per screen sets `reduced` on the scene, the bloom, and the flames, and is removed on unmount.
+- The window titles and counts use `--s3-text` (`#f7e6b4`) with a dark text shadow on the web picture. W4 checks the contrast against the brightest web strands behind each label.
 
 ## 18. Files
-**New**
-- `src/components/loading/TransitionLoading.tsx`, `src/components/screen2/useStreetStage.ts`
-- `src/components/screen4/{Screen4,PreviewCard,PreviewPopup,WebStrands,WindowBlock,StopMenu,ReturnButton,CrewPopup,ApprovalPopup,SkeletonHits,SkullTray,Announcer}.tsx`, `src/components/screen4/{useBlockRects,useEscapeToStudio,leave,screen4Ui}.ts`
-- `src/components/screen5/Screen5.tsx`
-- `src/three/{crewPrep,crewKit,crewScene,crewSceneLayout,spiderKit,spiderMotion,skeletonDirector,fightDirector}.ts`
-- `src/engine/areaBugs.ts`, `src/config/{securityMatch,screen4Limits}.ts`
-- `src/store/{crewAssign,crewAssignStorage}.ts`, `src/hooks/useAreaCrew.ts`
-- `src/styles/screen4.css` (imported in `main.tsx` like `screen3.css`)
-- Tests listed per task in `tasks.md`
+**W1 and W2 (built, PR #19):** listed in `tasks.md`.
 
-**Changed**
-- `src/store/shellView.ts`, `src/hooks/useShell.ts` (F3.2)
-- `src/components/StudioLayout.tsx` (F3.5, F16.4): routing, no Stop bar on 4, 5, and loading, export `useScreenLock`
-- `src/components/screen2/LoadingStreet.tsx`, `streetLayout.ts` (F1.7): use the shared stage hook; optional picture size
-- `src/three/scenePrep.ts` (F1.7): `task` parts. `src/three/sharedRenderer.ts` (F1.7): reset `localClippingEnabled`
-- `src/store/sessionRecord.ts` (F10): save the loading target; new key in `clearAllSession` and `SAVED_PARTS`. `src/hooks/useSessionRestore.ts` (F10): `restoreTo`
-- `src/hooks/useCrewRun.ts`, `src/hooks/useHarness.ts` (F14, exceptions E1 and E2 only)
-- `src/App.tsx`: mount `useAreaCrew` once
-- `src/components/screen3/icons.tsx` (F16.1): new icons `return`, `preview`, `stopMenu`, `web`, `crew`
-- `src/components/SkeletonCrewScreen.tsx`, `DomainScreen.tsx`: their content moves into `CrewPopup` and `Screen5`. The old files are kept as thin re-exports while existing tests import them, then removed in W15 **only with the user's permission**.
+**W3 to W5 (this "Go")**
+- **New:**
+  - `src/components/screen4/{Screen4,ReturnButton,WindowBlock,PreviewCard,WebStrands}.tsx`;
+  - `src/components/screen4/{bgMap,leave,useEscapeToStudio,screen4Ui}.ts`;
+  - `src/components/CrewControls.tsx`;
+  - `src/engine/areaBugs.ts`, `src/config/securityMatch.ts`, `src/preview/previewCard.ts`;
+  - tests `tests/screen4Shell.test.tsx`, `tests/scenePrepTasks.test.ts`, `tests/areaBugs.test.ts`, `tests/windowBlock.test.tsx`, `tests/previewCard.test.tsx`.
+- **Changed:**
+  - `src/components/StudioLayout.tsx` (lazy Screen 4, no Stop bar on Screen 4, the notice beside it, `crew` passed to Screen 5, `useScreenLock` exported);
+  - `src/components/SkeletonCrewScreen.tsx` (uses `CrewControls`) and `src/components/DomainScreen.tsx` (renders `CrewControls`; the stale line no longer says "Open Skeleton Crew");
+  - `src/three/scenePrep.ts` (`task` parts: Screen 4 code, window data, preview card);
+  - `src/config/screen4Limits.ts` (frames, windows), `src/styles/screen4.css`;
+  - `src/components/screen3/icons.tsx` (the `return` icon);
+  - `src/components/screen2/{warriorScene,useStreetStage}.ts` and `src/components/loading/TransitionLoading.tsx` (Loading A walks in from the left).
+- **Tests edited because their behaviour moved** (each listed in the report): `crewUi`, `crewRunUi`, `crewNoticeOnSkeleton`, and `harnessUi`. The run controls and the Stop bar are now looked for on Screen 5.
 
-**Untouched:** `api/*`, the AI adapter, `src/types/contracts.ts`, the scan engine, the Skillbook, Screens 1 to 3 (apart from the Skeleton Crew button now opening Loading A).
+**Untouched:** `api/*`, the AI adapter, `src/types/contracts.ts`, the scan engine, the Skillbook, `useCrewRun.ts`, Screen 1, and Screen 3.
 
 ## 19. Test strategy
-- **Pure modules** run in Node with fixed `dt` and seeds: `shellView`, `areaBugs` (counts, Security set, `spiderCount`), `securityMatch`, `crewAssign`, `crewAssignStorage`, `spiderMotion`, `skeletonDirector`, `fightDirector`, and `crewSceneLayout`.
-- **`spiderKit`:** builds in Node (three.js geometry needs no WebGL). Tests check the triangle caps, the shared materials, the instance counts, and that `dispose` calls `dispose()` on every geometry, material, and texture it made (spied on the prototypes).
-- **`scenePrep`:** task parts complete, time out, and are skipped with a reason. Progress never goes backward.
-- **`TransitionLoading`:** the progress bar values, Back, and the order release, then wait one frame, then prepare (the 3D scene is mocked).
-- **Screen tests (jsdom):**
-  - the 3D scene is mocked;
-  - no Stop bar or toolbar on 4 and 5;
-  - the lock class;
-  - Escape rules;
-  - Preview mounts only on click and unmounts on close;
-  - block dim, lit, and click;
-  - the fallback tray with pick, place, and keyboard;
-  - the Stop / Complete menu states;
-  - the approval pop-up.
-- **Crew (E1 and E2), with the existing fake deps of `crewRunController.test.ts`:**
-  - `areas: ['frontend']` queues only frontend items;
-  - Security includes `.env` and `auth` files;
-  - `areas: []` is refused;
-  - `stop({ keepBookmark: true })` keeps `patchbay.run.v1`;
-  - plain `stop()` clears it;
-  - every existing `crew*` test still passes.
-- **`useAreaCrew`:** start on the first placement, pending while a run is active, start the pending areas after `finished`, no automatic start after `stopped`.
-- **Manual (Unverified until the user runs it):**
-  - the look of the spiders, windows, skeletons, and strands;
-  - 30 fps on the 4 GB laptop;
-  - the Chrome task manager memory stays flat across five loops of Screen 3 -> 4 -> 5 -> 4 -> 3;
-  - the `scene_memory` log lines match before and after;
-  - zero console errors.
+- **Node only:** pure modules are tested with fixed `dt`, seeds, and fake clocks. UI is tested with `renderToStaticMarkup` and source-text checks. No DOM library is added.
+- **W1 and W2:** as built (see `tasks.md`).
+- **W3:**
+  - the map maths and frame placement;
+  - Escape rules (`escapeLeaves`);
+  - Screen 4 markup: only the Return button, the card, the windows, and the strands; no Crew, Preview, approval, Stop / Complete, Resume, narration, or What was checked;
+  - every R17 row present on Screen 5;
+  - `task` parts: done, skipped with a reason, timed out;
+  - Loading A walks in from the left (source check plus the pure start position).
+- **W4:**
+  - counts and the Security union;
+  - the `spiderCount` table;
+  - window markup when dim and lit (name, flame mark, actions only when lit, count lines);
+  - the CSS rules for the lift, reduced motion, and `hover: none`.
+- **W5:**
+  - the card build (stricter policy inserted, the size limit, the fallback);
+  - `iframe sandbox=""`, no `SandboxPanel` on Screen 4, and strand paths.
+- **Browser (Playwright, headless Chromium):**
+  - the live Screen 4 at 1376 x 768, 1920 x 1080, and 1280 x 720 (frames aligned, card in the box, windows staggered, nothing scrolls);
+  - a static-markup page of lit windows with the built CSS, to see the halo, the hover lift, and the Stop and Complete controls, because lit windows need W6's assignments in the live app;
+  - Loading A walking in from the left;
+  - console errors.
 
 ## 20. Risks
 | Risk | Mitigation |
 |---|---|
-| `Spawn_Ground` may not start below the ground in this rig | W9 checks the clip's root track first (**Inspect first**). If it does not rise from below, the skeleton's root is moved up from 1.2 heights below the ground over 1.1 s while the clip plays, with the same clipping plane. |
-| Clipping on skinned materials costs a little more GPU time | Only one plane, and it is moved out of view after the emerge. |
-| Extracting `useStreetStage` could change Screen 2 | It is a move, not a rewrite. The existing Screen 2 tests and a manual check of Screen 2 are part of W2's verify step. |
-| E1 and E2 touch the crew loop in Phase 4 | Both are one-option additions, blocked until the user approves, and every existing crew test must pass. |
-| A static page with heavy CSS in the card iframe | It is limited to 300,000 characters, has no scripts, and is one document only. Otherwise the fallback card is used. |
+| Moving the Screen 2 loop changes Screen 2 | Its finish rule is pinned by tests first. The DOM loop is moved without edits, and a Screen 2 screenshot is compared. |
+| Portal merge: mixed attributes (`COLOR_0`, missing `uv`, non-indexed parts) | The steps in 9.1 make the attributes uniform before `mergeGeometries`. W7 tests that the result is 5 meshes, with the triangle total unchanged. |
+| Bloom on a transparent canvas loses alpha or darkens the picture | `OutputPass` keeps alpha, and the bloom composite writes alpha from brightness. W9 compares screenshots with bloom on and off. If it fails, bloom is limited to a box around the portal with a scissor test. |
+| FBX texture name points to another file | The URL modifier maps any requested image to `spider_fur.png`. |
+| 33 skinned spiders cost CPU | Mixers run at 30 fps only for crawling spiders, the watcher never updates, and each spider is 942 triangles. W9 measures the frame time in the browser. |
+| The painted frames move if the picture is replaced | All frame positions are in one config table. |

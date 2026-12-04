@@ -772,7 +772,8 @@ describe('the harness and the controller: one crew experience', () => {
   });
 });
 
-describe('Screen 4 mounts the Run panel when the crew controller is passed', () => {
+// F17.3: the Run panel left Screen 4 (now a bare scene) for Screen 5, together with Start Crew, the worker slots and the narration.
+describe('Screen 5 mounts the Run panel when the crew controller is passed', () => {
   afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
   const live = (kind: 'none' | 'offer') => ({
     run: {
@@ -788,7 +789,7 @@ describe('Screen 4 mounts the Run panel when the crew controller is passed', () 
 
   it('shows the Run panel with Start, the ticks, and Stop; the existing Start Crew button and narration stay', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    shellStore.setState({ screen: 'skeleton' });
+    shellStore.setState({ screen: 'domain', area: 'frontend' });
     const m = screen(live('none'));
     expect(m).toContain('id="run-panel-heading"');
     expect(buttonTexts(m)).toEqual(expect.arrayContaining(['Start crew run', 'Start Crew', 'Stop', 'Undo this run']));
@@ -800,7 +801,7 @@ describe('Screen 4 mounts the Run panel when the crew controller is passed', () 
 
   it('without the crew controller the screen has no Run panel (as before)', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    shellStore.setState({ screen: 'skeleton' });
+    shellStore.setState({ screen: 'domain', area: 'frontend' });
     expect(screen()).not.toContain('run-panel-heading');
   });
 });

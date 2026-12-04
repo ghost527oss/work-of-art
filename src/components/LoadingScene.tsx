@@ -31,7 +31,8 @@ const STATUS_TEXT: Record<StageStatus, string> = {
   not_available: 'not available yet',
 };
 
-const PART_TEXT: Record<PartStatus, string> = {
+/** @node: F17.2 Also used by Loading A and B for their part lists. */
+export const PART_TEXT: Record<PartStatus, string> = {
   pending: 'pending',
   active: 'in progress',
   done: 'ready',
