@@ -17,7 +17,11 @@ export const AREAS: ReadonlyArray<{ id: AreaId; label: string }> = [
 ];
 
 export type StudioView = { screen: 'studio' };
-export type SkeletonView = { screen: 'skeleton' };
+/**
+ * @node: F17.13 `victory`: the windows won on Screen 5, for Screen 4 to play their victory once on arrival
+ * (`consumeVictory` clears it). Memory only: the session record saves just `{ screen: 'skeleton' }`.
+ */
+export type SkeletonView = { screen: 'skeleton'; victory?: readonly AreaId[] };
 export type DomainView = { screen: 'domain'; area: AreaId };
 /** A screen that is reached through a loading screen. */
 export type LoadTarget = SkeletonView | DomainView;
@@ -48,9 +52,21 @@ export function openDomain(view: ShellView, area: AreaId): ShellView {
   return { screen: 'domain', area };
 }
 
-/** Allowed from a domain screen only. */
-export function backToSkeleton(view: ShellView): ShellView {
-  return view.screen === 'domain' ? { screen: 'skeleton' } : view;
+/** Allowed from a domain screen only. `victory` (F17.13): the windows just won there, for Screen 4 to play. */
+export function backToSkeleton(view: ShellView, victory?: readonly AreaId[]): ShellView {
+  if (view.screen !== 'domain') return view;
+  const won = victory ? AREAS.map((a) => a.id).filter((a) => victory.includes(a)) : [];
+  return won.length > 0 ? { screen: 'skeleton', victory: won } : { screen: 'skeleton' };
+}
+
+/** @node: F17.13 Screen 4 has taken the victory: drop it, so nothing replays it. The same object when there is none. */
+export function consumeVictory(view: ShellView): ShellView {
+  return view.screen === 'skeleton' && view.victory ? { screen: 'skeleton' } : view;
+}
+
+/** @node: F17.13 The windows Screen 4 should play a victory for on arrival (none while loading or elsewhere). */
+export function victoryOf(view: ShellView): readonly AreaId[] {
+  return view.screen === 'skeleton' ? view.victory ?? [] : [];
 }
 
 /** Allowed from Skeleton Crew, a domain screen, and a loading screen (which it cancels). */

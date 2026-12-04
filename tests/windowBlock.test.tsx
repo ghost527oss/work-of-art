@@ -12,7 +12,7 @@ import { frameBox, sillOf, windowLine, windowName } from '../src/components/scre
 import { SCREEN4_FRAMES, SCREEN4_WINDOWS, WINDOW_FRAME_PICTURE } from '../src/config/screen4Limits';
 import { initialState, studioStore } from '../src/store/useStudioStore';
 import { partsFor } from '../src/three/scenePrep';
-import { BAD_JS, scannedState } from './helpers/crewWorld';
+import { BAD_JS, FIXED_JS, scannedState } from './helpers/crewWorld';
 
 const noop = () => undefined;
 const block = (lit: boolean, line = '3 bugs') => renderToStaticMarkup(createElement(WindowBlock, {
@@ -111,14 +111,18 @@ describe('the look (CSS rules)', () => {
     expect(css).toMatch(/\.s4-win\[data-lit='true'\] \.s4-win-light \{\s*background: radial-gradient\(ellipse at 50% 55%, #ffe9a8/);
   });
   it('hover and keyboard focus lift a lit window and show its controls; never a dim one', () => {
-    expect(css).toMatch(/\.s4-win\[data-lit='true'\]:hover,\s*\.s4-win\[data-lit='true'\]:focus-within \{\s*transform: translateY\(-6px\);/);
-    expect(rule('.s4-win')).toContain('transition: transform 180ms ease-out');
+    // A margin lift, not a transform: a transform would make a stacking context and trap Stop and Complete under the 3D layer.
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]:hover,\s*\.s4-win\[data-lit='true'\]:focus-within \{\s*margin-top: -6px;/);
+    expect(rule('.s4-win')).toContain('transition: margin-top 180ms ease-out');
+    expect(rule('.s4-win')).not.toMatch(/transform|z-index/);
+    expect(rule('.s4-windows')).not.toContain('z-index');
     expect(rule('.s4-win-actions')).toContain('visibility: hidden');
     expect(css).not.toMatch(/\.s4-win:hover/);
   });
   it('reduced motion: no lift and no transition; touch screens: the controls always show', () => {
-    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(reduced).toContain('transform: none');
+    const blocks = css.split('@media (prefers-reduced-motion: reduce)').slice(1);
+    const reduced = blocks.find((b) => b.includes('.s4-win,')) ?? '';
+    expect(reduced).toContain('margin-top: 0');
     expect(reduced).toContain('transition: none');
     expect(css).toMatch(/@media \(hover: none\) \{\s*\.s4-win\[data-lit='true'\] \.s4-win-actions \{\s*opacity: 1;\s*visibility: visible;/);
   });
@@ -148,5 +152,73 @@ describe('Screen 4 with its windows', () => {
     expect(windowData(studioStore.getState())).toBe(a); // cached
     studioStore.update((s) => ({ ...s, scan: { ...s.scan, result: undefined } }));
     expect(windowData(studioStore.getState())).not.toBe(a); // a new scan result is counted again
+  });
+});
+
+// @node: F17.4 Phase 5 D5: the counts follow the scan live. A fix is followed by a rescan that replaces `scan.result`;
+// the window numbers and the sill spiders are read again from it and fall as findings are resolved.
+describe('live bug counts (Phase 5 D5)', () => {
+  it('a resolved finding lowers its window count and its sill spiders at once, and the screen shows the new line', async () => {
+    studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
+    const before = windowData(studioStore.getState());
+    expect(before.bugs.backend).toBeGreaterThan(0);
+    expect(before.spiders.backend).toBeGreaterThan(0);
+    const fixed = await scannedState({ 'app.js': FIXED_JS });
+    // exactly what a fix does: the scan result is replaced (sRefresh keeps a finished scan and swaps its result)
+    studioStore.update((s) => ({ ...s, scan: { ...s.scan, result: fixed.scan.result } }));
+    const after = windowData(studioStore.getState());
+    expect(after).not.toBe(before);
+    expect(after.bugs.backend).toBeLessThan(before.bugs.backend);
+    expect(after.spiders.backend).toBeLessThanOrEqual(before.spiders.backend);
+    const m = renderToStaticMarkup(createElement(Screen4));
+    expect(m).toContain(after.bugs.backend === 0 ? 'No bugs found' : after.bugs.backend === 1 ? '>1 bug</p>' : `>${after.bugs.backend} bugs</p>`);
+  });
+});
+
+// @node: F17.10 The window's crew state on Screen 4.
+describe('stopped and complete windows (F17.10)', () => {
+  const withState = (state: Parameters<typeof WindowBlock>[0]['state'], lit = true) => renderToStaticMarkup(createElement(WindowBlock, {
+    place: SCREEN4_WINDOWS[0]!, lit, line: 'x', onOpen: noop, onDim: noop, onStop: noop, onComplete: noop, state,
+  }));
+  it('working (no state): Stop and Complete, the flame mark, no mode', () => {
+    const m = withState(null);
+    expect(m).toContain('aria-label="Stop Frontend"');
+    expect(m).toContain('aria-label="Complete Frontend"');
+    expect(m).toContain('s4-win-flame');
+    expect(m).not.toContain('data-mode');
+    expect(withState('pending')).not.toContain('data-mode');
+    expect(withState('waiting')).not.toContain('data-mode');
+  });
+  it('stopped: only Complete, a stop mark instead of the flame', () => {
+    const m = withState('stopped');
+    expect(m).toContain('data-mode="stopped"');
+    expect(m).not.toContain('aria-label="Stop Frontend"');
+    expect(m).toContain('aria-label="Complete Frontend"');
+    expect(m).not.toContain('s4-win-flame');
+    expect(m).toContain('s4-win-mark');
+  });
+  it('complete: neither control, a check mark', () => {
+    const m = withState({ complete: true, left: 2 });
+    expect(m).toContain('data-mode="complete"');
+    expect(m).not.toContain('s4-win-actions');
+    expect(m).toContain('s4-win-mark');
+  });
+  it('a dim window never shows a mode', () => {
+    expect(withState('stopped', false)).not.toContain('data-mode');
+  });
+  it('the CSS: a banked light when stopped, a quiet charcoal opening when complete, and a complete window does not lift', () => {
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]\[data-mode='stopped'\] \.s4-win-light \{\s*background: radial-gradient/);
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]\[data-mode='complete'\] \.s4-win-light \{\s*background: radial-gradient/);
+    expect(css).toMatch(/\.s4-win\[data-lit='true'\]\[data-mode='complete'\]:hover,\s*\.s4-win\[data-lit='true'\]\[data-mode='complete'\]:focus-within \{\s*margin-top: 0;/);
+  });
+});
+
+describe('the spoken line after Stop (review fix)', () => {
+  it('says what really happened', async () => {
+    const { stopLine } = await import('../src/components/screen4/Screen4');
+    expect(stopLine('Frontend', 'window')).toBe('Frontend stopped. The other windows keep working.');
+    expect(stopLine('Frontend', 'run')).toBe('Frontend stopped. The run stopped: no other window was in it.');
+    expect(stopLine('Frontend', 'none')).toBe('Frontend stopped.');
+    expect(stopLine('Frontend', undefined)).toBe('Frontend stopped.');
   });
 });

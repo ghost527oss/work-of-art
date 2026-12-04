@@ -1475,7 +1475,7 @@ Known limits (Unverified or not done): text buttons *inside* panel content (AI C
 - verify: `npx vitest run tests/shapeModel.test.ts tests/editDock.test.tsx tests/screen3Polish.test.tsx && npm run typecheck`
 
 ## F17 — Screen 4 Skeleton Crew, loading screens A and B, Screen 5 link (Phase 4)
-plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 and F17.2 built (PR #19). F17.3 to F17.5 approved for modification** ("Go W3 to W5", after the minimal Screen 4 revision of 2026-12-03). Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
+plan_id: `P4-S4` (spec `.kiro/specs/17-skeleton-crew-screen4/`, revised 2026-12-03 for the final Screen 4 assets). Status: **F17.1 to F17.5 built (PR #19). F17.6 to F17.9 built (PR #20). F17.10 and F17.11 built (PR #21). F17.12 built (PR #22). F17.13 to the F17 gate approved for modification** ("Go W13 to end", 2026-12-03; branch `feat/phase4-screen4-victory`, stacked on PR #22). Earlier: ("Go W12", 2026-12-03; branch `feat/phase4-screen5-fight`, stacked on PR #21). Earlier: ("Go W10 to W11", 2026-12-03, option (a) for Q8). Earlier: ("Go W6 to W9", 2026-12-03; branch `feat/phase4-screen4-3d`, stacked on PR #19). Q8 answered: Stop on one window stops only that window. Exceptions E1 and E2 are approved for F17.10. Every other node waits for its own "Go".
 Contract: A full-screen dark Screen 4 on the user's spider-web picture.
 - Screen 4 is minimal: the Return ring, a static preview card, the portal, the skeletons, the windows, and the spiders. Every run control lives on Screen 5.
 - Four 3D skeletons come out of a violet 3D portal at the bottom-left, under a timed bloom.
@@ -1550,9 +1550,9 @@ Shared invariants:
   - a bloom composer with its shaders compiled during loading;
   - the Loading A and B parts.
 - Invariants: each asset is loaded once per visit; one kit set at a time; `dispose` frees each resource once
-- Files: `src/three/{portalKit,crewKit,spiderKit,flameField,bloomControl,crewPrep,scenePrep}.ts`, `src/config/screen4Limits.ts`
+- Files: `src/three/{portalKit,crewKit,spiderKit,flameField,bloomControl,crewPrep,scenePrep,textures}.ts`, `src/config/screen4Limits.ts`
 - Depends on: F17.2, F17.3, F1.7
-- verify: `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
+- verify: `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/bloomControl.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
 
 ### F17.8 — Motion and timing
 - Outputs: emergence timeline (1000 ms start, 800 ms gap); bloom timeline; look-around schedule; sill crawl (pure)
@@ -1563,41 +1563,50 @@ Shared invariants:
 
 ### F17.9 — Screen 4 3D scene
 - Outputs: the portal at the bottom-left; direct render with timed bloom; emergence; look-around; drag in 3D; sills; burning sill spiders; still watcher; DOM hit targets
-- Invariants: one lease; at most 30 fps; paused while hidden or while Preview is open; a context lost twice falls back to the tray; every resource freed on unmount
-- Files: `src/three/{crewScene,crewSceneLayout}.ts`, `src/components/screen4/{SkeletonHits,Screen4}.tsx`
+- Invariants: one lease; at most 30 fps; pixel ratio at most 1.25 (1 while bloom is on); paused while hidden; a lost context falls back to the tray; at most 100 draw calls and 200k triangles; Stop and Complete stay above the 3D layer; every resource freed on unmount
+- Files: `src/three/{crewScene,crewSceneLayout,crewLights}.ts`, `src/components/screen4/{SkeletonHits,Screen4,screen4Ui,crewSceneEffect}.ts(x)`, `src/components/loading/TransitionLoading.tsx`, `src/styles/screen4.css`
 - Depends on: F17.6, F17.7, F17.8, F1.7
-- verify: `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
+- verify: `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/crewSceneEffect.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 
 ### F17.10 — Automation only on lit blocks (E1 and E2, approved)
 - Outputs: `StartOptions.areas`; `stop({ keepBookmark })`; `useAreaCrew`; per-window Stop and Complete on Screen 4 (`stopWindow`, `completeWindow`)
 - Invariants: only the listed areas are queued; plain `stop()` is unchanged; loop steps, gates, approval, quota pause, try cap, Undo run, and the AI adapter are unchanged; every crew test passes
-- Files: `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{WindowBlock,Screen4}.tsx`, `src/store/crewAssign.ts`
+- Files: `src/hooks/{useCrewRun,useHarness,useAreaCrew}.ts`, `src/App.tsx`, `src/components/screen4/{WindowBlock,Screen4}.tsx`, `src/store/{areaCrew,crewRunState}.ts`, `src/engine/areaBugs.ts`, `src/styles/screen4.css`
+- As built: Q8 option (a), with no E3. A stopped window's items are skipped per item (`areasNow`), and its waiting item is rejected. Runs started from Screen 4 have no code consent. A finished window does not restart until a skeleton is placed again.
 - Depends on: F17.6, F17.3, F14
 - verify: `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
 
 ### F17.11 — Screen 5 shell with every run control
 - Outputs: a full-screen Screen 5 on the Screen 3 gradient; a top row (Return, Back through Loading A, title, Preview, Stop / Complete menu); the arena; a side panel that scrolls inside itself, with every R10.2 control; the approval pop-up; the Preview pop-up (mounted only on click); the lazy code part
-- Invariants: the Sandbox is unmounted when Preview closes; the stop items are disabled when no run is active
-- Files: `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/{DomainScreen,CrewControls,StudioLayout}.tsx`, `screen4.css`
+- Invariants: the Sandbox is unmounted when Preview closes; the stop items are disabled when no run is active; the page never scrolls (the side panel scrolls inside itself); Escape on a pop-up or the menu never leaves the screen; no Stop bar on any screen
+- As built: the side panel holds `LiveScreen5`; the approval card is in a pop-up; Complete is the per-window Complete (the other windows keep working); a start from the Run panel works on the lit windows; the pop-ups use the screen's own `.s3-layer`
+- Files: `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/{DomainScreen,StudioLayout}.tsx`, `src/components/screen3/icons.tsx` (`stopMenu`), `src/three/scenePrep.ts` (`s5-code`), `screen4.css`
 - Depends on: F17.1, F17.3
 - verify: `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
 ### F17.12 — Screen 5 fight and victory
-- Outputs: `fightState`; the fight director with FBX clips (`attack1`, `attack2`, `dodge`, `hit`, `die`); the arena scene; the victory, then Loading A with `victory`
-- Files: `src/three/{fightDirector,crewScene}.ts`, `src/components/screen5/Screen5.tsx`
+- Outputs: `fightPhase` and `keptIn`; the fight director with FBX clips (`attack1`, `attack2`, `dodge`, `hit`, `die`) and skeleton clips (`Throw`, `Interact`, `Hit_A`, `Hit_B`, `Idle_B`); the arena scene; crewPrep's Screen 5 kit slot and Loading B's fight-kit parts; the victory, then the window complete and Loading A back to Screen 4
+- Invariants: the director has no three.js import and the same seed gives the same moves; one `s5-canvas` lease, at most 30 fps, pixel ratio at most 1.25, nothing drawn while the Preview is open or the tab is hidden; under 100 draw calls and 200k triangles with four skeletons and eight tiny spiders; dispose frees the kit, the lease, and every listener and clears `data-fight` and `data-victory`; three.js reaches Screen 5 only through dynamic import; `?fightDemo` is development-only; reduced motion has no attacks and ends the victory at once; a Stop is never a win; the victory completes the window and goes back exactly once, with or without 3D
+- As built: a separate `fightScene.ts` instead of a `fight` mode in `crewScene.ts`; `seeded.ts` split out of `flameField.ts`; `crewSceneEffect.ts` generic per slot. The `view.victory` hand-off to Screen 4 (`backToSkeleton([area])`) is left to F17.13, which owns its reader `consumeVictory`.
+- Files: `src/three/{fightDirector,fightScene,seeded,crewPrep,scenePrep,textures,flameField,skeletonDirector,spiderMotion}.ts`, `src/components/screen4/crewSceneEffect.ts`, `src/components/screen5/{Screen5.tsx,victoryFlow.ts}`, `src/styles/screen4.css`
 - Depends on: F17.9, F17.10, F17.11
-- verify: `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.ts && npm run typecheck && npm run build`
+- verify: `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.tsx && npm run typecheck && npm run build`
 
 ### F17.13 — Victory on Screen 4
-- Outputs: for one window, the skeletons step out onto the sill, stand with natural poses, and jump down; that sill's spiders play `die`, their flames go out, and they are removed; the window shows Complete and "N left"
-- Files: `src/three/{skeletonDirector,crewScene}.ts`, `src/components/screen4/{Screen4,WindowBlock}.tsx`, `src/store/crewAssign.ts`
+- Outputs: for one window, the skeletons step out onto the sill, stand with natural poses, and jump down; that sill's spiders play `die`, their flames go out, and they are removed; the window shows Complete and "N left"; the Screen 5 -> Loading A -> Screen 4 `victory` signal (`backToSkeleton(view, [area])`, `consumeVictory`)
+- Invariants: the victory plays once per Complete or arrival, never on a refresh (the session record saves `{ screen: 'skeleton' }` only); each skeleton is sent back exactly once, and only if it is still on that window; without 3D or with reduced motion they are sent back at once; other sills' spiders never move; the draw-call and triangle budgets hold during a victory
+- As built: controller `src/components/screen4/victory4.ts`; each skeleton lands on its own bottom slot; `crewAssign.ts` unchanged
+- Files: `src/three/{skeletonDirector,crewScene}.ts`, `src/components/screen4/{Screen4,WindowBlock,victory4,crewSceneEffect}.ts(x)`, `src/store/shellView.ts`, `src/hooks/useShell.ts`, `src/components/screen5/Screen5.tsx`, `src/config/screen4Limits.ts`, `src/styles/screen4.css`
 - Depends on: F17.9, F17.10, F17.12
-- verify: `npx vitest run tests/victory4.test.ts tests/emergeTimeline.test.ts && npm run typecheck`
+- verify: `npx vitest run tests/victory4.test.tsx tests/skeletonDirector.test.ts tests/shellView.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 
 ### F17.14 — Narrow screens, reduced motion, accessibility, budgets
-- Files: `src/styles/screen4.css`, `src/components/screen4/*`, `src/components/screen5/Screen5.tsx`, `src/config/screen4Limits.ts`
+- Outputs: `SCREEN4_SAFE` and the capped `bgMap`; the 44 px Return tap; the dev-only `budgetCheck`; every asset path in `SCREEN4_ASSETS`; Screen 5's phone pills
+- Invariants: the safe box (every painted frame, every window and label, the ground band) is on screen from 320 x 640 to 3440 x 1440 and nothing scrolls; plain cover on screens shaped like the picture; every transition stops under reduced motion; labels keep 4.5:1
+- Files: `src/styles/screen4.css`, `src/components/screen4/{bgMap.ts}`, `src/config/screen4Limits.ts`, `src/three/{budgetCheck,crewScene,fightScene,crewPrep}.ts`
 - Depends on: F17.13
-- verify: `npx vitest run tests/screen4A11y.test.tsx tests/screen4Limits.test.ts && npm run typecheck`
+- verify: `npx vitest run tests/screen4A11y.test.tsx tests/screen4Limits.test.ts tests/screen4Shell.test.tsx && npm run typecheck && npm run build`
 
 ### F17 gate
 - verify: `npm test && npm run typecheck && npm run build`, a main chunk growth of 15 KB gzip or less, and the manual checklist in `tasks.md` W15 (Unverified until the user runs it).
+- Result (2026-12-03): 255 files and 9,865 tests passed; typecheck and build exit 0; main chunk 219.13 KB gzip against 275.31 KB on `main`. The manual checklist is Unverified.

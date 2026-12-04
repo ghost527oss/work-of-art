@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
+import { renderScreen5 } from './helpers/screen5Render';
 import { bgMap, bgVars, circleOf, rectOf, toScreen } from '../src/components/screen4/bgMap';
 import { leave } from '../src/components/screen4/leave';
 import Screen4 from '../src/components/screen4/Screen4';
@@ -47,16 +48,17 @@ describe('background map (picture px -> screen px)', () => {
   it('landscape windows are cover-fitted and centred', () => {
     const m = bgMap(1920, 1080);
     expect(m.s).toBeCloseTo(1080 / 768, 6);
-    expect(m.x).toBeCloseTo((1920 - 1376 * m.s) / 2, 6);
+    // Centred, then moved 7.5 px so the picture's right edge (the Security count) stays on screen (F17.14).
+    expect(m.x).toBeCloseTo(1920 - 1376 * m.s, 6);
     expect(m.y).toBe(0);
+    // @node: F17.14 A very wide screen fits the safe box's height (the Return ring is never cut off the top).
     const w = bgMap(2560, 1080);
-    expect(w.s).toBeCloseTo(2560 / 1376, 6);
-    expect(w.x).toBe(0);
-    expect(w.y).toBeLessThan(0);
+    expect(w.s).toBeCloseTo(1080 / (768 - 24), 6);
+    expect(w.x).toBeGreaterThan(0);
   });
-  it('narrow windows fit the height and anchor left (the card stays visible)', () => {
+  it('narrow windows show the whole scene, smaller (F17.14: the card and every window stay on screen)', () => {
     const m = bgMap(375, 812);
-    expect(m).toEqual({ s: 812 / 768, x: 0, y: 0 });
+    expect(m.s).toBeCloseTo(375 / (1376 - 30), 6);
     const card = rectOf(m, SCREEN4_FRAMES.preview);
     expect(card.x).toBeGreaterThan(0);
     expect(card.x + card.w).toBeLessThan(375);
@@ -113,9 +115,9 @@ describe('Screen 4 is minimal', () => {
     expect(m).toContain('--bg-s:1.00000');
   });
   it('has nothing else: no run controls, pop-up buttons, Stop bar, or global Stop / Complete', () => {
-    // Only the Return button and the four window frames (F17.4); Stop and Complete appear only on a lit window.
+    // Only the four window frames (F17.4), the four skeletons (F17.6) and the Return button; Stop and Complete appear only on a lit window.
     const names = [...m.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((x) => x[1]);
-    expect(names).toEqual(['Frontend: place a skeleton here first', 'Backend: place a skeleton here first', 'APIs &amp; Data: place a skeleton here first', 'Security: place a skeleton here first', 'Return to Studio']);
+    expect(names).toEqual(['Frontend: place a skeleton here first', 'Backend: place a skeleton here first', 'APIs &amp; Data: place a skeleton here first', 'Security: place a skeleton here first', 'Skeleton 1', 'Skeleton 2', 'Skeleton 3', 'Skeleton 4', 'Return to Studio']);
     for (const t of ['stop-bar', 'run-panel-heading', 'Crew narration', 'Resume', 'What was', 'Approve', 'Complete', 'Command', 'Worker slots', 'class="sandbox']) expect(m).not.toContain(t);
     expect(m).not.toMatch(/>Preview</); // the card is labelled "Preview of ...", but there is no Preview button
   });
@@ -144,9 +146,10 @@ describe('the Studio shell: Screen 4 lazy and bare, the run controls on Screen 5
   });
   it('Screen 5 carries every run control that left Screen 4 (R17)', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
-    shellStore.setState({ screen: 'domain', area: 'frontend' });
-    const m = layout();
-    expect(m).toContain('stop-bar');
+    // F17.11: the new Screen 5 (rendered with the props the shell passes); its Stop / Complete menu replaces the Stop bar.
+    const m = renderScreen5('frontend', { harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew: crew as never });
+    expect(m).not.toContain('stop-bar');
+    expect(m).toContain('aria-label="Stop or Complete"');
     expect(m).toMatch(/Scan is up to date: \d+ findings/); // scan line
     expect(m).toContain('id="run-panel-heading"'); // Run panel: Resume run, Review / Autopilot, consent, Deep Audit
     expect(buttons(m)).toEqual(expect.arrayContaining(['Start crew run', 'Start Crew', 'Stop', 'Undo this run']));
@@ -166,10 +169,10 @@ describe('loading the Screen 4 code, and Loading A from the left', () => {
     expect(typeof code?.run).toBe('function');
     expect(read('src/components/StudioLayout.tsx')).toContain("load={() => import('./screen4/Screen4')}");
   });
-  it('the warrior enters from the left on Loading A only', () => {
+  it('the warrior enters from the left only when asked; Loading A and B both ask for the right (Phase 5 L1)', () => {
     expect(entryOf('left', 1376, 200)).toEqual({ stageX: -80, yaw: Math.PI / 2, step: 1 });
     expect(entryOf('right', 1376, 200)).toEqual({ stageX: 1456, yaw: -Math.PI / 2, step: -1 });
-    expect(read('src/components/loading/TransitionLoading.tsx')).toContain("enterFrom: target === 4 ? 'left' : 'right'");
+    expect(read('src/components/loading/TransitionLoading.tsx')).toContain("enterFrom: 'right'");
     expect(read('src/components/screen2/LoadingStreet.tsx')).not.toContain('enterFrom');
   });
 });

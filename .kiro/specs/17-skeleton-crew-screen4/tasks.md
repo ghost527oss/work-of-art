@@ -1,7 +1,7 @@
 # Tasks: 17 skeleton-crew-screen4 (Phase 4)
 
 These tasks build `design.md` to meet `requirements.md`; both are in this folder. Every task uses `plan_id: P4-S4` and the F17 nodes in `traceability/PLAN.md`. Active product phase: **Phase 4**.
-Status: **W1 and W2 built (PR #19). W3 to W5 approved ("Go W3 to W5", 2026-12-03)** after the minimal Screen 4 revision. E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
+Status: **W1 to W5 built (PR #19). W6 to W9 approved ("Go W6 to W9", 2026-12-03).** E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
 
 ## How each task runs
 1. **Wait for your explicit "Go" naming the task**, or a group such as "Go W3 to W5". A "Go" covers only the tasks it names.
@@ -26,7 +26,7 @@ Rules for every task:
 - Later sub-phases use `feat/phase4-screen4-*` branches. Nothing is committed directly to `main`.
 
 ## Assets (supplied in `public/asset/screen4/`)
-`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Q5 and Q7 are closed. Q8 (Stop on one window of a multi-window run) is open.
+`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Q5, Q7, and Q8 are closed (Q8: Stop on one window stops only that window; the others keep working).
 
 ## Task index
 | # | Node | Sub-phase | Goal | Depends on |
@@ -161,7 +161,8 @@ Rules for every task:
   - `tests/flameField.test.ts`: one draw object, capacity 96, and the per-instance attributes vary.
 
   All of these run in Node: three.js geometry and FBX parsing need no WebGL, and fake textures stand in for images.
-- **Verify:** `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
+- **As built:** `src/three/textures.ts` (spiral and flame as pixel arrays) and `onReleaseScreen` in `scenePrep.ts`. Six Loading A parts: Portal, Skeleton model, Skeleton moves, Walk and jump moves, Spider and fur, 3D shaders (Screen 4 has 11 parts). The FBX's picture names go to a blank image, and the fur is loaded once on its own. The kit tests parse the shipped files in Node through `tests/helpers/crewAssets.ts`.
+- **Verify:** `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/bloomControl.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
 
 ## W8 (F17.8) Motion and timing (pure)
 - **Scope:** `src/three/{spiderMotion,skeletonDirector,bloomControl}.ts` (the pure parts).
@@ -169,6 +170,7 @@ Rules for every task:
   - `tests/emergeTimeline.test.ts`: the starts are 1000, 1800, 2600, and 3400 ms; bloom is off before 1000 ms, on from 1000 ms, and off after the fourth landing; it is never on for the return visit or with reduced motion;
   - `tests/lookAround.test.ts`: the order is left, right, up, centre; the gaps are 2.5 to 4 s; it is seeded and stops when picked;
   - `tests/spiderMotion.test.ts`: crawling stays on the sill for 10,000 steps, turns at the ends, has no allocation, and is seeded.
+- **As built:** `stepDirector` takes the picked index, so picking stops the look-around and restarts its schedule afterwards.
 - **Verify:** `npx vitest run tests/emergeTimeline.test.ts tests/lookAround.test.ts tests/spiderMotion.test.ts && npm run typecheck`
 
 ## W9 (F17.9) Screen 4 3D scene
@@ -182,7 +184,12 @@ Rules for every task:
   6. Handle context loss and fall back to the skull tray.
   7. Dispose, and write the `scene_memory` log line.
 - **Tests:** `tests/crewSceneLayout.test.ts` and `tests/screen4Scene.test.ts` (fake renderer and kits: one lease, bloom on and off calls at the right times, the watcher never updated, the pause rules, and dispose counts).
-- **Verify:** `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
+- **As built:**
+  - also changed: `screen4Ui.ts` (`arrivedFrom`), `TransitionLoading.tsx` (sets it in `onDark`), and `screen4.css` (the 3D layer, Stop and Complete above it);
+  - there is no Preview pop-up on Screen 4, so only the hidden tab pauses the loop;
+  - a lost context goes to the skull tray at once;
+  - after review: `crewLights.ts` (one light rig for compiling and drawing), `crewSceneEffect.ts` (kit ownership while Screen 4 starts and stops), `tapAction` in `SkeletonHits.tsx`; tests `tests/bloomControl.test.ts` and `tests/crewSceneEffect.test.ts`.
+- **Verify:** `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/crewSceneEffect.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 - **Screenshots:**
   - at 0.5 s: no bloom, the portal violet and glowing at 0.65;
   - at 1.5 s and 3.0 s: bloom on, skeletons coming out;
@@ -195,23 +202,43 @@ Rules for every task:
   1. Make the E1 and E2 changes (design 11.1, 11.2).
   2. Write `useAreaCrew` (design 11.3), and `stopWindow` and `completeWindow` (design 11.4, open question Q8).
 - **Tests:** `tests/crewAreas.test.ts`, `tests/crewStopSave.test.ts`, `tests/areaCrew.test.ts` (including stopping one window of a multi-window run), and every existing `tests/crew*` file, plus `tests/runResume.test.ts` and `tests/harnessUi.test.tsx`.
+- **As built (option (a) chosen, design 11.5):**
+  - files: `src/store/areaCrew.ts` (memory-only window state); `windowsOfFindings` in `src/engine/areaBugs.ts`; the note key `skippedWindowStopped` in `src/store/crewRunState.ts`; and the stopped and complete looks in `WindowBlock.tsx` and `screen4.css`;
+  - `crewAssign.ts` is unchanged: its last-skeleton refusal reads the run's live windows through `setRunAreasSource`.
 - **Verify:** `npx vitest run tests/crewAreas.test.ts tests/crewStopSave.test.ts tests/areaCrew.test.ts tests/crew tests/runResume.test.ts tests/harnessUi.test.tsx && npm run typecheck`
 
 ## W11 (F17.11) Screen 5 shell with every run control
 - **Scope:** `src/components/screen5/{Screen5,StopMenu,PreviewPopup,ApprovalPopup}.tsx`, `src/components/DomainScreen.tsx`, `src/components/CrewControls.tsx`, `src/components/StudioLayout.tsx` (lazy Screen 5, the Screen 5 code part, the Stop bar removed), `screen4.css` (`.s5-*`).
 - **Tests:** `tests/screen5Shell.test.tsx` (every R10.2 control; Preview mounts only on click and unmounts on close; the menu order and disabled states), `tests/screen5Scan.test.ts`, `tests/screens.test.tsx`, and `tests/crewUi.test.tsx` (edited where it reads the old Screen 5 page).
+- **As built (design 15.1):**
+  - the `stopMenu` icon is in `screen3/icons.tsx`; `LiveScreen5` is exported from `DomainScreen.tsx` with `inlineApproval` and `narrationInControls`;
+  - `CrewControls.tsx` is unchanged;
+  - `tests/helpers/screen5Render.ts` renders the lazy screen directly, and the old Screen 5 tests (`crewUi`, `crewRunUi`, `crewNoticeOnSkeleton`, `harnessUi`, `screen4Shell`, `studioLayout`, `screen5Scan`, `transitionLoading`) were moved to the new screen.
 - **Verify:** `npx vitest run tests/screen5Shell.test.tsx tests/screen5Scan.test.ts tests/screens.test.tsx tests/crewUi.test.tsx && npm run typecheck`
 
 ## W12 (F17.12) Screen 5 fight and victory
 - **Scope:** `src/three/fightDirector.ts`, `src/three/crewScene.ts` (`fight` mode), `Screen5.tsx`, and the Screen 5 kit parts.
-- **Tests:** `tests/fightDirector.test.ts` and `tests/screen5Fight.test.ts`.
-- **Verify:** `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.ts && npm run typecheck && npm run build`
-- **Screenshots:** one skeleton and then four skeletons fighting; the spider playing dead.
+- **Tests:** `tests/fightDirector.test.ts` and `tests/screen5Fight.test.tsx`.
+- **As built (design 15.2, 15.3, 13.1):**
+  - the fight is its own scene, `src/three/fightScene.ts` (not a `fight` mode in `crewScene.ts`); `seeded` moved to `src/three/seeded.ts` (no three.js) so the pure director can use it;
+  - `crewPrep.ts` keeps one kit slot per screen (`takeCrewKit(5)`, `releaseCrewKit(5)`; Screen 5 needs one rig and has no portal or bloom); Loading B gained `s5-skeleton`, `s5-moves`, `s5-spider`, `s5-shaders`;
+  - `crewSceneEffect.ts` is generic over the scene's options and handle, counts mounts per slot, passes the handle back (`onHandle`), and never releases a slot after it took the kit (the slot may hold the next visit's kit);
+  - `src/components/screen5/victoryFlow.ts` holds the victory: one start (menu, scene, or the area cleared while watched), then complete-if-needed and back once; 6 s safety timer; a Stop is never a win;
+  - `makeFloorTexture` in `textures.ts`; `.s5-arena:has(.s5-3d canvas)::after` hides the still picture once the canvas is in;
+  - `tests/screen5Shell.test.tsx` and `tests/transitionLoading.test.tsx` now expect the five Screen 5 parts;
+  - not in W12: the `view.victory` hand-off to Screen 4 (`backToSkeleton([area])`); its reader `consumeVictory` is W13, so W13 adds both ends.
+- **Verify:** `npx vitest run tests/fightDirector.test.ts tests/screen5Fight.test.tsx && npm run typecheck && npm run build`
+- **Screenshots:** four skeletons fighting; the spider playing dead; back on Screen 4 with the window complete.
 
 ## W13 (F17.13) Victory on Screen 4
 - **Scope:** `skeletonDirector.ts` (`jumpDown` from the sill), `crewScene.ts`, `Screen4.tsx`, `WindowBlock.tsx`, `crewAssign.ts`.
-- **Tests:** `tests/victory4.test.ts`.
-- **Verify:** `npx vitest run tests/victory4.test.ts tests/emergeTimeline.test.ts && npm run typecheck`
+- **Tests:** `tests/victory4.test.tsx`, `tests/skeletonDirector.test.ts`, `tests/shellView.test.ts`.
+- **As built (design 13.2):**
+  - the victory controller is `src/components/screen4/victory4.ts`; `crewAssign.ts` is unchanged (the controller sends each skeleton back through `crewAssignActions.sendBack`);
+  - both ends of the `victory` signal are in `shellView.ts` / `useShell.ts` (`backToSkeleton(view, [area])`, `consumeVictory`, `victoryOf`); Screen 5's victory flow leaves with `backToSkeleton([area])`;
+  - `SCREEN4_3D.victory` holds the timings; the scene keeps eight spider slots per window and exposes `info().sillSpiders`;
+  - `crewSceneEffect.ts` reports only real handle changes.
+- **Verify:** `npx vitest run tests/victory4.test.tsx tests/skeletonDirector.test.ts tests/shellView.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 - **Screenshots:** a skeleton on the sill, the jump down, and the sill cleared.
 
 ## W14 (F17.14) Narrow screens, reduced motion, accessibility, budgets
@@ -219,9 +246,23 @@ Rules for every task:
 - **Tests:** `tests/screen4A11y.test.tsx` and `tests/screen4Limits.test.ts`.
 - **Verify:** `npx vitest run tests/screen4A11y.test.tsx tests/screen4Limits.test.ts && npm run typecheck`
 - **Screenshots:** 1280 x 720, 1024 x 768, 768 x 1024, and 375 x 812.
+- **As built (design 5.1, 16, 17):**
+  - `bgMap` keeps the safe box `SCREEN4_SAFE` on screen at every shape, from 320 x 640 to 3440 x 1440;
+  - the Return ring keeps a 44 px tap target;
+  - `src/three/budgetCheck.ts` is the dev-only budget check;
+  - the skeleton and rig paths moved into `SCREEN4_ASSETS`;
+  - Screen 5's top pills become icon buttons on phones;
+  - `tests/screen4Shell.test.tsx` was updated for the new map.
 
 ## W15 (F17 gate)
 - **Verify:** `npm test && npm run typecheck && npm run build`, and the main chunk grows by no more than 15 KB gzip.
+- **Gate result (2026-12-03, branch `feat/phase4-screen4-victory`):**
+  - `npm test`: 255 files, 9,865 tests passed;
+  - `npm run typecheck` and `npm run build`: exit 0;
+  - main chunk 219.13 KB gzip against 275.31 KB on `main` (56 KB smaller: Screens 4 and 5 are lazy chunks);
+  - three.js is not in the main chunk's static imports; `package.json` is unchanged;
+  - `?fightDemo`, the budget warnings and `scene_memory` are not in the production build.
+  - The manual checklist below is still **Unverified**: it needs a real browser, a live AI run and the 4 GB laptop.
 - **Manual checklist (Unverified until you run it):**
   - [ ] Screen 3 -> Loading A (the warrior walks in from the left; real parts; leap) -> Screen 4 on the spider-web picture. The Return button is centred in the painted ring, and Screen 4 shows nothing but the card, the portal, the skeletons, the windows, and the spiders.
   - [ ] The portal is bottom-left and violet. The stairs and lava glow at 0.65. Bloom is off, comes on at 1 s while four skeletons come out 0.8 s apart, and goes off after the last one lands.

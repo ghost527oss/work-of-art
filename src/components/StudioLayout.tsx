@@ -9,10 +9,13 @@
 // @node: F17.1 (the loading view between screens; no Stop bar on it)
 // @node: F17.2 (Loading A and B draw the loading view; the target fades in from black; Screen 4 closes its decoded pictures)
 // @node: F17.3 (the new minimal Screen 4, lazy and without the Stop bar; the run controls go to Screen 5)
+// @node: F17.6 (the Screen 4 skeleton places are loaded and saved while the Studio is shown)
+// @node: F17.11 (the new full-screen Screen 5, lazy; no Stop bar on any screen: Screen 5 has its Stop / Complete menu)
 // The Studio shell. Screen 3 is the locked, non-scrolling Halloween studio: the lava oval bar on top (Project icon
 // and the Start/Stop toggle), the Sandbox stage on the left, one right-hand panel, and the round icon toolbar on the
 // far right edge, with the ground layer and the sitting skeleton drawn on top (they never take a click).
-// Screens 4 and 5 keep their earlier look and the Stop bar. The screen comes from the screen store and the layout
+// Screens 4 and 5 are full-screen and lazy, with no Stop bar (Screen 4 stops per window, Screen 5 has its menu). The
+// screen comes from the screen store and the layout
 // from the layout store; this component owns no screen state of its own apart from which pop-up is open. The AI
 // panel is always rendered (hidden when another panel is open) so its form and request survive switching.
 import { layoutStore, useLayout } from '../hooks/useLayout';
@@ -31,17 +34,14 @@ import type { WorkState } from '../store/workSlice';
 import type { RepoSnapshot } from '../types/contracts';
 import { AIAssistantPanel } from './AIAssistantPanel';
 import { AINotice } from './AINotice';
-import { DomainScreen } from './DomainScreen';
 import { EditPanel } from './EditPanel';
 import { HistoryPanel } from './HistoryPanel';
-import { StopBar } from './StopBar';
 import { LogPanel } from './LogPanel';
 import { PanelFrame } from './PanelFrame';
 import { JournalPanel } from './JournalPanel';
 import { useJournalModel, useJournalState, type ExportActions, type JournalActions } from '../hooks/useJournal';
 import { requestViewer } from '../edit/previewHandle';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { SandboxPlaceholder } from './SandboxPlaceholder';
 import type { CrewRunLive } from './CrewRunPanel';
 import { StudioToolbar } from './StudioToolbar';
 import { GroundLayer } from './screen3/GroundLayer';
@@ -56,6 +56,7 @@ import { closePopup, openPopup, setSplit } from '../store/screen3Ui';
 import { SplitDivider } from './screen3/SplitDivider';
 import { LazyPart } from './screen3/LazyPart';
 import { releasePictures } from '../three/scenePrep';
+import { useCrewAssignPersistence } from '../hooks/useCrewAssign';
 import { TransitionLoading } from './loading/TransitionLoading';
 
 export interface StudioLayoutProps {
@@ -115,22 +116,6 @@ function PanelTabs({ open }: { open: PanelId | null }) {
   );
 }
 
-function HarnessBar({ harness }: { harness: HarnessActions }) {
-  const run = useStudioStore((s) => s.work.run);
-  const waiting = useStudioStore((s) => s.work.proposal !== null);
-  const aiPending = useStudioStore((s) => s.ai.status === 'pending');
-  const selfEditing = useLayout((l) => l.openPanel === 'edit');
-  return (
-    <StopBar
-      mode={selfEditing ? 'self_editing' : 'automation'}
-      run={run ? { kind: run.kind, status: run.status, position: run.position, total: run.steps.length, autoAdvance: run.autoAdvance } : null}
-      waiting={waiting}
-      aiPending={aiPending}
-      onStop={harness.stop}
-    />
-  );
-}
-
 export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session, crew }: StudioLayoutProps) {
   const hasSnapshot = useStudioStore((s) => s.snapshot !== undefined);
   if (!hasSnapshot) return null;
@@ -156,18 +141,13 @@ export function StudioLayout({ onLoadFolders, onCancel, onRetry, onDismissError,
   );
 }
 
-/** Screen 3 gets the locked Halloween root; Screens 4 and 5 keep the Stop bar above their page. */
-function StudioRoot({ harness, children }: { harness?: HarnessActions; children: ReactNode }) {
+/** Screen 3 gets the locked Halloween root; Screens 4 and 5 are full-screen pages of their own (no Stop bar, F17.11). */
+function StudioRoot({ children }: { harness?: HarnessActions; children: ReactNode }) {
   const view = useShellView();
+  useCrewAssignPersistence();
   const studio = view.screen === 'studio';
-  // F17.3: Screen 4 has no Stop bar (each lit window has its own Stop); Screen 5 keeps it until F17.11.
-  const withBar = view.screen === 'domain';
-  return (
-    <div className={studio ? 'studio-root s3-root' : view.screen === 'skeleton' ? 'studio-root s4-host' : 'studio-root'}>
-      {harness && withBar && <HarnessBar harness={harness} />}
-      {children}
-    </div>
-  );
+  const host = studio ? 'studio-root s3-root' : view.screen === 'skeleton' ? 'studio-root s4-host' : view.screen === 'domain' ? 'studio-root s5-host' : 'studio-root';
+  return <div className={host}>{children}</div>;
 }
 
 function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBack, assistant, harness, understanding, scan, preview, editPad, journal, session, crew }: StudioLayoutProps) {
@@ -207,14 +187,17 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
   }
 
   if (view.screen === 'domain') {
+    // F17.11: the full-screen Screen 5 with every run control in its side panel.
     return (
-      <main className="shell">
+      <>
         {fade}
-        <div className="shell-left">
-          {preview ? <SandboxPanel preview={preview} /> : <SandboxPlaceholder />}
-        </div>
-        <DomainScreen area={view.area} onBackToSkeleton={shellActions.backToSkeleton} onBackToStudio={shellActions.backToStudio} live={harness ? { controls: scan ? { harness, scan, crew, notice } : undefined, harness, onOpened: shellActions.backToStudio, onLearnMore: journal?.actions.openLesson, scan } : undefined} />
-      </main>
+        <LazyPart
+          key={view.area}
+          name="Domain Debugging"
+          load={() => import('./screen5/Screen5')}
+          props={{ area: view.area, live: harness ? { harness, scan, crew, preview, notice, onLearnMore: journal?.actions.openLesson } : undefined }}
+        />
+      </>
     );
   }
 

@@ -57,18 +57,18 @@ describe('progress share (real parts only)', () => {
 });
 
 describe('the parts are real', () => {
-  it('Screen 4 decodes its two pictures, loads its code (F17.3) and computes its window data (F17.4) and the preview card (F17.5); the files exist; Screen 5 has no parts until its tasks add them', () => {
+  it('Screen 4 decodes its two pictures, loads its code (F17.3), computes its window data (F17.4) and the preview card (F17.5), and prepares the 3D kit (F17.7); the files exist; Screen 5 loads its code (F17.11) and the fight kit (F17.12)', () => {
     const four = partsFor(4);
-    expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image'], ['s4-code', 'task'], ['s4-data', 'task'], ['s4-card', 'task']]);
+    expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image'], ['s4-code', 'task'], ['s4-data', 'task'], ['s4-card', 'task'], ['s4-portal', 'task'], ['s4-skeleton', 'task'], ['s4-moves', 'task'], ['s4-walk', 'task'], ['s4-spider', 'task'], ['s4-shaders', 'task']]);
     for (const p of four.filter((x) => x.kind !== 'task')) expect(existsSync(pub(p.url))).toBe(true);
-    expect(partsFor(5)).toEqual([]);
+    expect(partsFor(5).map((p) => [p.id, p.kind, p.label])).toEqual([['s5-code', 'task', 'Screen 5 code'], ['s5-skeleton', 'task', 'Skeleton model'], ['s5-moves', 'task', 'Fight moves'], ['s5-spider', 'task', 'Spider and fur'], ['s5-shaders', 'task', '3D shaders']]);
   });
 });
 
 describe('the screen (static markup)', () => {
   it('has the Screen 2 layers, the word, the # button, the pop-up and the black fade', () => {
     const m = html(toA);
-    for (const c of ['class="s1 s2 ld ld--plain"', 'class="s2-stage"', 'class="s2-shadow"', 'class="s2-warrior-host"', 'class="s2-word"', 's2-hash', 's2-pop', 'class="s2-dark"']) expect(m).toContain(c);
+    for (const c of ['class="s1 s2 ld"', 'class="s2-stage"', 'class="s2-shadow"', 'class="s2-warrior-host"', 'class="s2-word"', 's2-hash', 's2-pop', 'class="s2-dark"']) expect(m).toContain(c);
     expect(m).toContain('>Loading</p>');
     expect(m).toContain('data-screen="4"');
   });
@@ -96,9 +96,13 @@ describe('the screen (static markup)', () => {
     expect(m).toContain('>Back</button>');
     expect(m).toContain('Nothing to load for this screen yet.');
   });
-  it('no loading picture is requested while none is chosen (Q5)', () => {
-    expect(SCREEN4_ASSETS.loadingBg).toBeNull();
-    expect(html(toA)).not.toContain('<img');
+  it('Loading A and B show the Screen 2 street picture (Phase 5 L1), the same file Screen 2 uses', () => {
+    expect(SCREEN4_ASSETS.loadingBg).toBe('assets/screen2/bg-street.webp');
+    expect(existsSync(pub(`/${SCREEN4_ASSETS.loadingBg as string}`))).toBe(true);
+    for (const m of [html(toA), html(toB)]) {
+      expect(m).toContain('class="s2-bg"');
+      expect(m).toContain('assets/screen2/bg-street.webp');
+    }
   });
 });
 
@@ -114,7 +118,8 @@ describe('wiring (source checks)', () => {
     expect(src).toContain('ctl.abort()');
   });
   it('shows the target after the fade, and Back cancels and returns', () => {
-    expect(src).toContain('onDark: () => shellActions.loadingDone()');
+    // Loading A notes where it came from (only Studio plays the emergence, F17.8) and then shows the screen.
+    expect(src).toContain('onDark: () => { if (target === 4) setArrivedFrom(view.from.screen); shellActions.loadingDone(); }');
     expect(src).toMatch(/function back\(\) \{\s*abortRef\.current\?\.abort\(\);\s*releaseScreen\(target\);/);
     expect(src).toContain('shellActions.loadingBack()');
   });

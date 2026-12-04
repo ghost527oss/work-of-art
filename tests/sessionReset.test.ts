@@ -61,7 +61,7 @@ describe('Reset session', () => {
     const { p, storage, net } = await busySession();
     const removals = storage.removals.length;
     p.sessionCtl.actions.resetSession();
-    expect(storage.removals.slice(removals)).toEqual(['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.run.v1']);
+    expect(storage.removals.slice(removals)).toEqual(['patchbay.session.v1', 'patchbay.work.v1', 'patchbay.corrections.v1', 'patchbay.run.v1', 'patchbay.crew4.v1']); // F17.6: the Screen 4 skeleton places too
     expect([...storage.data.keys()].filter((k) => KEYS.includes(k)).sort()).toEqual(['patchbay.journal.v1', 'patchbay.studio-layout.v1']);
     const s = p.studio.getState();
     expect(s.experience).toBe('start');

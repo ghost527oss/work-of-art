@@ -13,7 +13,7 @@ Everything below was read from `main` at `512cb51`. Items marked **Inspect first
 | Q5 | **Closed:** the dark charcoal gradient. `SCREEN4_ASSETS.loadingBg = null`, so no picture is requested. | 4.5 |
 | Q6 | After Complete, the window's spiders stay away until the next scan result. The "N left" text stays. | 13.3 |
 | Q7 | **Closed:** no control in the painted top frame. Screen 4 has no global Stop / Complete button. | 5, 12 |
-| Q8 | **Open.** Stop on one window while the run also covers other windows: stop the run, then start a new run for the other lit windows that still have work. | 11.4 |
+| Q8 | **Answered by the user (2026-12-03):** Stop on one window stops only that window; the other lit windows keep working. W10 chooses the mechanism (section 11.4). | 11.4 |
 
 ## 1. What exists today (read from the repo)
 | Need | Existing piece | Fact that shapes the design |
@@ -152,6 +152,12 @@ These behave exactly as on Screen 2, because the stage hook is the same code.
 - `bgMap(vw, vh)` returns `{ s, x, y }`:
   - landscape (`vw / vh >= 1.2`): cover fit and centred, so `s = max(vw / 1376, vh / 768)`, `x = (vw - 1376 s) / 2`, and `y = (vh - 768 s) / 2`;
   - narrower windows: `s = vh / 768`, anchored left (`x = 0`, `y = 0`). W14 rearranges the windows for these.
+  - **As built in W14:** cover-fit and centred, but the scale is capped so the safe box `SCREEN4_SAFE` (picture (30, 24) to (1376, 768): the Return ring, the preview box, the portal, all four windows with their labels, the watcher, the ground band) always fits, and the picture moves just enough to keep that box on screen.
+    - Shaped like the picture (about 1.75:1 to 1.85:1, 16:9 included), this is plain cover.
+    - Any other shape shows the whole scene on the dark ground: thin bands at the sides on wider windows (for example 72 to 93 px at 1920 x 960, 1366 x 650 or 1536 x 730), thin bands above and below on 16:10 (35 to 39 px at 1440 x 900 or 1280 x 800), and wide bands on 4:3, portrait and phones. Before W14, cover cut the Return ring off the left edge at 16:10 already.
+    - Anchoring left was dropped: at 1024 x 768 cover already cut the Return ring and the card, and anchored left a portrait or phone screen showed only the card and the portal (no window at all).
+    - The Return ring keeps a 44 px tap target on small scenes (`.s4-return::before`, kept on screen). Window titles and counts may go down to 9 px; on narrow or portrait screens a count line wraps under its frame.
+    - On small scenes the skeleton buttons and tray skulls are never wider than the gap between two bottom slots (25 px on a 375 px phone, 21 px at 320 px), so a tap never lands on the neighbour. Stop and Complete keep a 24 px target.
 - `toScreen(m, px, py) = (m.x + px * m.s, m.y + py * m.s)`, and `rectOf(m, r)` maps a picture rect.
 - **`useBgMap(root)`:** one `ResizeObserver` on the root (removed on unmount). It writes `--bg-s`, `--bg-x`, and `--bg-y` on the root and keeps the map in a tiny store (`screen4Ui`) for the strands and, later, the 3D scene. Elements use `left: calc(var(--bg-x) + <px> * var(--bg-s))`, so nothing measures the page every frame.
 - **Painted frames** (`SCREEN4_FRAMES` in `screen4Limits.ts`, picture pixels, tuned on screenshots):
@@ -253,6 +259,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
   - after `updateMatrixWorld(true)`, `matrixAutoUpdate = false` on the copy and all its bones, so it is never updated again.
 - **Dispose:** stop and uncache each mixer; dispose the shared geometry, material, and texture once; remove every copy.
 
+- **W7 as built:** the URL modifier (`fbxTextureUrl` in `crewPrep.ts`) maps every picture name the FBX carries to a 1 x 1 SVG data URL, and the fur is loaded once on its own and set on the one material, so the FBX never requests a file. The model has 28 bones and 942 triangles. The Phong material is kept (shininess 38). The watcher sits at picture (1278, 104), 132 px across, rotated (1.2, 0, -0.7, `ZXY`).
+
 ### 8.2 Crawling on the sills (`src/three/spiderMotion.ts`, pure)
 - `sillCrawl(state, dt, sill)`: the position moves along the sill line between `sill.x0 + margin` and `sill.x1 - margin` at 18 to 30 px/s (seeded per spider, scaled by the map).
   - At an end the spider plays `idle` for 0.4 to 0.9 s, turns 180 degrees over 0.35 s, then plays `walk` again.
@@ -261,6 +269,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - The spider lies on the sill top, tilted about +0.45 rad toward the viewer, so its back and legs read from the front.
 - Tiny spider size is about 26 px across at map scale 1.
 - The state is plain numbers, with no allocation per step. Tests step it with fixed `dt`.
+
+- **W8 and W9 as built:** `startCrawl(sill, index, count, seed)` and `stepCrawl(state, sill, dt)` with a 10 px margin. Tiny spiders are 44 px at map scale 1, tilted 0.95 rad, and drawn at z +46.
 
 ### 8.3 Fire (`src/three/flameField.ts`)
 - **One `InstancedMesh`** of a 1 x 1.6 plane with one `ShaderMaterial`:
@@ -273,6 +283,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - **Limits:** 1 draw call and 2 triangles per flame.
 - **Reduced motion:** the time is frozen at 0, so the flames are still.
 - **Victory:** a dying spider's flames shrink to 0 over 0.3 s.
+
+- **W7 as built:** the flame picture is a 32 x 64 `DataTexture` made as a pixel array (`textures.ts`, no canvas, so Node tests can check it). Three flames per spider: the centre flame is 0.36 x the tiny size and the side flames 0.28 x.
 
 ### 8.4 Count rule (R6.3)
 `spiderCount(bugs) = bugs <= 0 ? 0 : Math.min(8, 1 + Math.floor(Math.log2(bugs)))`, in `areaBugs.ts`. The sum over the windows is capped at `tinyTotal` (32): when the sum is over the cap, each window keeps `floor(cap x share)`, at least 1 when it has bugs.
@@ -296,6 +308,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
   - W9 tunes the numbers on screenshots.
 - **The vortex point and the stair path** (top step, bottom step, ground point) are kept in world space for the emergence.
 
+- **W7 and W9 as built:** parts without positions are skipped. The spiral is a 128 x 128 `DataTexture` made as a pixel array (`textures.ts`). The portal stands at picture centre x 228, foot y 716, 330 px wide, yaw 0.78, pitch 0.12, at z -70. The emergence path is `PORTAL_PATH` in model units: door (0, 1.52, -0.82), step (0, 1.4, 0.55), ground (0, 0, 3.35).
+
 ### 9.2 Bloom controller (`src/three/bloomControl.ts`)
 - **Pure timeline:** `bloomWanted({ msSinceShown, landed, emergeVisit, reduced })` returns `emergeVisit && !reduced && msSinceShown >= 1000 && landed < 4`.
 - **`createBloom(renderer, scene, camera)`:**
@@ -304,6 +318,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - **`on(w, h)`:** sets the pixel ratio to 1, `composer.setSize(w, h)`, and the bloom resolution to `w/2 x h/2`.
 - **`off()`:** sets `composer.setSize(1, 1)` and restores the pixel ratio. Once the fourth skeleton has landed, `dispose()` frees every render target and pass. On a 1920 x 1080 screen: 2 x 8.3 MB composer targets + about 4 MB of bloom mips, about 21 MB, for about 3.4 s.
 - **Frame:** `bloomOn ? composer.render(dt) : renderer.render(scene, camera)`. The canvas stays transparent over the CSS background, because RenderPass clears to alpha 0 and the bloom composite writes alpha from brightness. W9 checks this on a screenshot.
+
+- **W7 and W9 as built:** the handle has `render(w, h)`, `warm()`, `dispose()` and `disposed`; there is no separate `on` / `off`. The scene sets pixel ratio 1 while bloom is on and restores it after. The bloom is disposed for good once four have landed, or on the first frame of a visit without emergence or with reduced motion. The layer writes `data-bloom` (`on` / `off`) and `data-landed` on `.s4-3d`, and removes both on dispose. The composer is set to pixel ratio 1 when it is made (it would otherwise copy the Loading screen's ratio). Dispose frees every pass (OutputPass included). The handle names its renderer, and a scene on a newer renderer (after a lost context) drops it.
 
 ### 9.3 Skeleton kit (`src/three/crewKit.ts`)
 - The source is the parsed warrior. Four copies are made with `SkeletonUtils.clone` and share geometry, materials, and texture.
@@ -314,6 +330,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - The head and chest bones are found by name, as in `studioSkeleton.ts`.
 - The height is `clamp(80, 132 x mapScale, 170)` px.
 
+- **W7 and W9 as built:** the height is 116 picture px x map scale; skeletons walk at 140 px/s. The eyes mesh `Skeleton_Warrior_Eyes` gets `emissiveIntensity` 1.4 once on its shared material.
+
 ### 9.4 Screen space (`src/three/crewSceneLayout.ts`, pure)
 - One `PerspectiveCamera` with fov 30 sits at `d = (H / 2) / tan(15°)`, so the plane z = 0 shows W x H CSS pixels.
 - `toWorld(px, py) = (px - W/2, H/2 - py, 0)`, used together with the background map.
@@ -322,6 +340,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
   - the skeletons at z = +40;
   - the sill spiders at z = +46, in front of the skeletons' feet on the same sill;
   - the watcher at z = +20.
+
+- **W9 as built:** `pictureToWorld` and `worldToPicture` go through the background map, so a picture point at z 0 shows exactly where the CSS layers put it.
 
 ### 9.5 Skeleton states (`src/three/skeletonDirector.ts`, pure)
 ```
@@ -345,6 +365,8 @@ onSill -> (victory) jumpDown -> walking -> standing
 - **Returning from Screen 5 (R7.7):** the assigned skeletons start in `onSill` and the others in `standing`. There is no emergence and no bloom.
 - **Reduced motion (R7.9):** every state ends at once in its final pose.
 
+- **W8 as built:** phases `hidden`, `door`, `step`, `stairs`, `walk`, `idle`, `climb`, `sill`, `drop`, `drag`. `stepDirector` takes the picked index and returns `landed`. The emergence plays only when Loading A came from Studio (`screen4Ui.arrivedFrom`, set in Loading A's `onDark` and cleared once the scene starts).
+
 ### 9.6 Input: DOM hit targets (R8, R15.2)
 - `.s4-hits` holds four `<button>`s, "Skeleton 1" to "Skeleton 4", with a state description.
 - Each frame, the scene projects each skeleton's feet and head and writes `transform`, `width`, and `height` on that skeleton's button directly.
@@ -367,6 +389,16 @@ onSill -> (victory) jumpDown -> walking -> standing
 - **Dispose:** cancel the rAF and remove every listener; stop and uncache the mixers; dispose each kit (skeleton, spider, portal, flames, bloom) once; release the lease.
 - **Dev check:** the `scene_memory` log line records `renderer.info.memory` before and after.
 
+- **W9 as built:**
+  - a lost context (or another screen taking the canvas) ends the scene at once and the screen shows the skull tray; there is no second lease attempt;
+  - the 3D layer is `.s4-3d` (z 3), between the windows and the skeleton buttons (z 4). Stop and Complete are z 6, so the windows layer has no z-index and a hovered window lifts with `margin-top` (a transform would trap the controls under the 3D layer). A sill skeleton's button carries `data-area`, and hovering it keeps its window's controls showing;
+  - `scenePrep.onReleaseScreen(4, …)` lets `releaseScreen(4)` free a kit nobody took;
+  - the lights live in `crewLights.ts`. The "3D shaders" step compiles with the same five lights and ACES tone mapping (then gives Loading its tone mapping back), so Screen 4's programs are ready;
+  - `crewSceneEffect.ts` owns the kit while Screen 4 starts. A start that throws frees the kit it took, and `createCrewScene` releases its lease. A screen gone before the kit is taken frees it one task later, unless another Screen 4 (React StrictMode's second run) took it;
+  - the emergence runs on time on screen (drawn frames only), so a hidden tab does not bunch the skeletons up. Turning reduced motion on midway sends every skeleton straight to its final place;
+  - while another skeleton is picked, a tap on a sill skeleton places the picked one on that window. Keyboard focus on a sill skeleton shows the window's Stop and Complete as hover does. The lift and the fade there apply only without reduced motion;
+  - the `scene_memory` line is logged in development builds only.
+
 ## 10. Assignments (R8.5 to R8.7)
 ### 10.1 Pure store (`src/store/crewAssign.ts`)
 ```ts
@@ -380,7 +412,8 @@ interface AssignState {
   consent: boolean;                      // memory only, never saved
 }
 ```
-- Functions: `assign`, `sendBack` (refused with "Stop the run first" while the run covers that area), `pick`, `cancelPick`, `markPending`, `clearPending`, `complete`, and `litAreas`.
+- Functions (W6 builds `assign`, `sendBack`, `pick`, `cancelPick`, `countOn`, `litAreas`, and `onWindow`; W10 adds `markPending`, `clearPending`, and `complete`). `sendBack` is refused with "Stop the run first" only for the **last** skeleton on a window the run covers.
+- **W6 as built:** the store state is `{ place, picked }`. `pending`, `autoStart`, `completed`, and `consent` arrive with W10 and W13. The app store, its actions, and the save hook live in `src/hooks/useCrewAssign.ts`. Slot positions and the drop test live in `src/components/screen4/crewSlots.ts`. One input component (`SkeletonHits`) serves both the skull tray and the 3D scene. Send back is by drag off, by picking and then clicking the bare picture, or with Delete or Backspace (no extra menu on Screen 4).
 - A refusal returns `{ state, reason }`, where the state is the same object.
 
 ### 10.2 Saving (`src/store/crewAssignStorage.ts`)
@@ -416,14 +449,60 @@ interface AssignState {
 - A manual Start on Screen 5 uses a wrapped `CrewRunLive` that adds `areas: activeAreas`.
 
 ### 11.4 Stop and Complete on one window (R11.2, R11.3)
-- **`stopWindow(area)`:**
+- **`stopWindow(area)`** (Q8: only that window stops; the other lit windows keep working):
   1. mark `area` as `stopped` in the assignment store;
-  2. if the active run covers `area`, call the plain `harness.stop()`;
-  3. if the run also covered other active areas that still have findings, start a new run for exactly those areas once the stop has ended the run (`crewRun.status === 'stopped'`).
+  2. if the active run covers only `area`, call the plain `harness.stop()`;
+  3. if the run also covers other lit windows, their work must go on. W10 first reads the crew loop again (**Inspect first**) and chooses between:
+     - (a) within E1: skip the stopped area's remaining items as the loop reaches them (an `areas` filter that the loop reads per item);
+     - (b) a new exception E3, put to the user before any code: a `dropArea(area)` action that marks that area's waiting items skipped.
 
-  `autoStart` stays true for those areas.
+     Restarting the run for the other windows is not used, because it would visibly interrupt them (a new measure and audit).
+
+     **Chosen by the user (2026-12-03): (a).** No exception E3.
 - **`completeWindow(area)`:** runs `stopWindow(area)`, then `complete([area], counts, scanRef)`, then the Screen 4 victory for that window (13.2).
 - Both are pure transitions plus one effect, tested with the existing fake crew deps.
+
+### 11.5 W10 as built
+- **The controller (`useCrewRun.ts`):**
+  - `StartOptions.areas` scopes the queue with `findingsInAreas`. Each finding counts in every window it belongs to, as the window counts do, so a run for Security includes findings in security-sensitive files.
+  - `StartOptions.areasNow()` is read before each item. An item none of whose windows is still wanted is skipped with the new note `skippedWindowStopped` ("Skipped: this window was stopped."). The map from finding to windows is `windowsOfFindings` in `areaBugs.ts`. The Design item counts as Frontend.
+  - A throwing `areasNow` keeps the item.
+  - `stop({ keepBookmark: true })` writes a fresh bookmark, then stops without clearing it, and logs "Run {id} stopped and saved."
+- **The window state lives in its own memory-only store** (`src/store/areaCrew.ts`, `areaCrewStore`), not in `AssignState`, so the saved skeleton places and their load stay as W6 built them. Its fields are `stopped`, `completed`, `done`, `pending`, `autoStart`, `runAreas` and `runId`.
+- **`attachAreaCrew` (`src/hooks/useAreaCrew.ts`, mounted once in `App` through `useAreaCrew`):**
+  - **When a run starts:**
+    - it starts a Review run for the wanted windows when no run is active and the start gate (`crewStartState`) is open;
+    - the start waits one microtask, so placements made in the same moment share one run, and the previous run's last update is never mistaken for a free controller;
+    - runs it starts get no code-lines consent, so no code goes to the AI from Screen 4.
+  - **When a run ends:**
+    - a finished run marks its windows `done`, and they do not start again until a skeleton is placed on them again (no loop of runs);
+    - a stop from outside Screen 4 (the Stop bar, the stop command, the Run panel) turns automation off until the next placement;
+    - stopping the last window keeps automation on.
+  - **Stop on one window:**
+    - when the stopped window is the run's last, the harness's plain Stop;
+    - otherwise its items are skipped as the loop reaches them;
+    - if the current item belongs only to stopped windows and waits for Approve or Apply, it is rejected with the existing reject actions, so the other windows are not held up.
+  - **Complete:** Stop on that window, then `completed[area] = { left, scanRef }`. The Screen 4 victory and the unassignment come with W13.
+  - **The harness:** its `start crew` goes through `areaCrewActions.start`, which scopes the run to the wanted windows, or runs the whole project when none is lit (as before).
+- **The windows (`WindowBlock`):**
+  - `data-mode="stopped"`: a banked ember light, a stop mark, and only Complete.
+  - `data-mode="complete"`: a quiet charcoal opening, a check mark, no controls, no lift.
+  - Lines: "Stopped", "Complete, N left", "Waiting for the current run", and "Waiting for you: open this window".
+  - Screen 4 announces each Stop and Complete in its live region, true to what happened: "The other windows keep working." only when they do.
+- **After the review (2026-12-03):**
+  - **Starts:**
+    - a start while a run is active goes straight to the crew (which refuses) and leaves the running run's tracking alone;
+    - a refused start puts the tracking back as it was;
+    - an explicit start (the `start crew` command, Screen 5) also takes lit windows whose run finished, but never a stopped or complete one; with every lit window stopped or complete it is refused with a plain reason;
+    - Screen 5's own Start makes its window live again;
+    - Resume run goes through the area crew, so a resumed run is limited to the lit windows and tracked.
+  - **Stopping:**
+    - a stopped window's item that was still being worked on is rejected when it reaches Approve or Apply (the check runs on every store change), so the other windows are never held up;
+    - an item whose windows cannot be told is kept;
+    - a window with no skeleton left also leaves the current run, so sending back the skeleton of a stopped window never puts it back.
+  - **Stop and Save:** the bookmark is written when the stop takes effect, after any in-flight Autopilot change has settled. The keep flag also holds when a plain stop is already on its way.
+  - **No automatic start while the Edit panel is open:** the layout store is watched, and the run starts when the panel closes.
+  - **Detach** cancels a start that was about to happen.
 
 ## 12. Stop and Complete controls (R11)
 - **Screen 4:** only the per-window Stop and Complete (7.1, 11.4). There is no menu and no global button.
@@ -439,6 +518,8 @@ interface AssignState {
 2. The skeletons play `Interact`, then `Idle_B`.
 3. The app calls `complete([area])`, then `leave(() => shellActions.backToSkeleton([area]))`.
 
+As built in W12 (`src/components/screen5/victoryFlow.ts`): the screen decides when to win and the scene only animates. Complete from the menu, or the area moving from `fighting` or `standoff` to `cleared` while the screen is open (watched in React, so it works without 3D and while the Preview is open), starts one victory flow; a second start changes nothing. At 2.4 s the scene says `victoryDone`; the flow completes the window (if the menu did not already) and leaves through Loading A with the plain `backToSkeleton()`, once. Without 3D it leaves at once, and a 6 s timer (cleared on unmount) leaves if the scene never answers. A Stop is never a win: a stopped run, or items skipped with `skippedStopped` or `skippedWindowStopped`, never make the area `cleared`. The `view.victory` hand-off (`backToSkeleton([area])`) is not in W12: its only reader is Screen 4's victory (`consumeVictory`, W13), and `shellView.ts` / `useShell.ts` are outside W12's scope. W13 adds both ends together.
+
 ### 13.2 On Screen 4 (Complete on a window, or arriving with `view.victory`)
 For that window only:
 1. **Step out:** each skeleton on the sill walks 0.15 x frame width toward the front edge of the sill (`Walking_A`, 0.4 s).
@@ -449,6 +530,22 @@ For that window only:
 6. **The skeletons** are unassigned (`sendBack`, allowed because the run no longer covers the area) and walk to their bottom-centre slots.
 
 Then `consumeVictory()` clears the flag when the victory came from Screen 5.
+
+As built in W13:
+- **Signal:** `backToSkeleton(view, [area])` puts `victory` on the Screen 4 view; it rides through Loading A inside `to`. Screen 4 reads it once on mount (`victoryOf`), starts each window's victory, and calls `consumeVictory()` at once. The session record saves only `{ screen: 'skeleton' }`, so a refresh never replays it. The plain Back button on Screen 5 sends no victory.
+- **Controller** (`src/components/screen4/victory4.ts`): one app-wide object, so React StrictMode's second mount cannot cut a victory short.
+  - It waits up to 2.5 s for the 3D scene, which starts a moment after Screen 4 mounts.
+  - Without 3D, with reduced motion, or if the scene never reports (6 s), every skeleton is sent back at once. A scene that ends (lost context, leaving the screen) sends back the rest.
+  - A skeleton the user moved to another window meanwhile is left alone.
+  - `crewSceneEffect` reports only real handle changes, so StrictMode's first mount never ends a victory.
+- **Moves** (`skeletonDirector.ts`, `SCREEN4_3D.victory`):
+  - Step out toward the camera by 0.15 x the frame width and down by 0.035 x onto the sill lip (`Walking_A`, 0.4 s).
+  - Stand (`Idle_B`, 0.6 s) with the head eased to a pitch of -0.35 (chest 35%).
+  - Then each jumps in id order, 0.25 s apart, onto **its own bottom slot** (`Jump_Start`, `Jump_Idle` on a 26 px arc, `Jump_Land`; 1 s straight down, up to 1.5 s sideways). Landing on their own slots means nobody lands on another skeleton or walks through one; landing under the window made them cross on the way home.
+  - It reports the landing for one frame; the screen sends it back.
+- **Spiders:** each landing kills its share of that sill's spiders (`ceil(alive / pending)`; the last landing kills the rest). They play `die` (1.33 s), their flames burn out in 0.3 s, and they shrink over 0.4 s. Each window now has its own eight spider slots, so one sill clearing never moves the spiders on the others.
+- **The window:** a complete window keeps `data-mode="complete"`, the check and "Complete, N left" after its skeletons leave (`data-lit="false"`, dimmed).
+- **Q6:** `spidersShown` hides a completed window's spiders while its scan is the one it was completed on, except while its victory runs.
 
 ### 13.3 Spiders after Complete (Q6)
 A completed window shows no spiders while `completed[area].scanRef === state.scan.result`.
@@ -478,21 +575,50 @@ Every case writes one log line with a plain reason (`screen4_fallback`, `portal_
 - The scan starts on open (F10.5).
 - With no skeleton on this area, the arena shows the spider alone and the text "No skeleton is working here".
 
-### 15.2 Fight scene (W12)
-- The enemy is the FBX spider at 2.2 x the skeleton height in length. The skeletons stand on an arc in front of it at `[-40°, -14°, 14°, 40°]`, and up to 8 tiny burning spiders crawl in a ring behind it.
-- **Draw budget:** 40 + 1 + 8 + 1 flames + 1 floor, about 51 calls.
+- **W11 as built:**
+  - **Top row:** pill buttons with an inline icon and words ("Return to Studio", "Back to Skeleton Crew", "Preview"), plus the round translucent menu button (`stopMenu` icon, a stop square beside three menu lines).
+  - **The side panel:** it holds `LiveScreen5` from `DomainScreen.tsx`, with the approval card moved to its pop-up and the crew narration placed between the Run panel and What was checked. Its plain controls get the Screen 3 palette under `.s5-root`.
+  - **Pop-ups and the menu** portal into the screen's own `.s3-layer`, so they get the same tokens. They open only after the first render.
+  - **The approval pop-up:** it opens by itself for a proposal whose finding counts in this window. Closing it only hides it, and a button in the side panel shows it again.
+  - **The Stop / Complete menu:**
+    - `AnchoredMenu` holds a `role="menu"` list of `menuitem` buttons; a disabled item has `aria-disabled` and its hint (`aria-describedby`);
+    - arrow keys, Home and End move between the items; Escape is claimed, so it never also leaves the screen; focus goes to the first usable item one frame after opening;
+    - Complete uses the per-window Complete (F17.10), so the other windows keep working, then goes back to Skeleton Crew (the victory comes with W12);
+    - Complete is disabled with "No skeleton is working here" when this area has no skeleton (R11.5).
+  - **Escape** returns to the Studio unless a pop-up, the menu or a text field takes it.
+  - **After the review:**
+    - Stop and Save needs an active crew run; Normal Stop is also enabled for another run or a waiting AI request (the old Stop bar's rule);
+    - a proposal that arrives while you type waits behind the side panel's button instead of taking the focus;
+    - the area map's links save before leaving;
+    - with the Preview closed, the side panel says "Open Preview to let the crew measure the page." (design 6.3), because visual fixes need the live Sandbox.
+  - **A start from the Run panel** goes through `areaCrewActions.start`.
+  - **The arena** shows who works here and the window's state line until W12 adds the fight.
+  - **Layout:** columns of 62% and 38%, with 47% for the side panel on landscape screens 901 to 1240 px wide. A side panel narrower than 520 px gets a compact findings table (a container query). Table cells wrap only between whole words.
+  - **Removed:** the Stop bar (`HarnessBar`) is gone from `StudioLayout`; the new Screen 5 is the lazy part "Domain Debugging"; Loading B has the "Screen 5 code" part.
+
+### 15.2 Fight scene (W12, `src/three/fightScene.ts`)
+- The enemy is the FBX spider at 2.2 x the skeleton height in length, at the centre. The skeletons of this area stand on an arc of radius 2.55 in front of it, facing it: `0°` for one, `±14°` for two, `-40°, 0°, 40°` for three, `[-40°, -14°, 14°, 40°]` for four. Up to 8 tiny burning spiders (0.42 x, 3 flames each) crawl on a ring of radius 2.15 behind it, from 118° to its mirror, so none stands between the enemy and the skeletons.
+- **Floor:** one unlit disc of radius 3.7 (`makeFloorTexture`: dark, with a thin ember rim).
+- **Camera:** fov 30, straight from the front (`orbitDeg: 0`; a side orbit let the skeletons hide the enemy), raised to 0.62 x the distance, looking at `(0, 0.15, 0.55)`. `fightCameraDistance(aspect)` keeps a 5.5 x 3.1 box in view at every arena shape.
+- **Lights:** the shared crew rig (the programs were compiled with it): the violet light as a rim behind the enemy at `(0, 1.6, -2.6)`, the warm fill from above the camera at `(0, 3.4, 2.4)`.
+- **Kit:** crewPrep's Screen 5 slot, filled by Loading B's parts `s5-skeleton` ("Skeleton model"), `s5-moves` ("Fight moves", the General rig only), `s5-spider` ("Spider and fur") and `s5-shaders` ("3D shaders"). No portal, no bloom; a Screen 4 bloom left in the kit is freed at once.
+- **Runtime:** one lease `s5-canvas`, at most 30 frames a second, pixel ratio at most 1.25, nothing drawn while the Preview pop-up is open or the tab is hidden. The scene writes `data-fight` (the phase) and `data-victory="on"` on its host, and clears both on dispose. A lost context or a revoked lease ends the scene; the arena keeps its words.
+- **Draw budget:** four skeletons, the enemy, 8 tiny spiders, 1 flame mesh, and 1 floor stay under 100 calls and 200,000 triangles (checked in `tests/screen5Fight.test.tsx`).
+- **Development only:** `?fightDemo` keeps the fight on, counts a kept bug every 6 s and shows 8 tiny spiders, so the moves can be checked without a live AI run. It sits behind `import.meta.env.DEV` and is not in the production build.
 
 ### 15.3 Fight director (`src/three/fightDirector.ts`, pure)
-- `fightState`:
-  - `won`: every item of this area is finished, or the area is completed;
-  - `fighting`: the current item is in this area and the status is measuring, auditing, or running;
+- `fightPhase` (as built; `won` is named `cleared`):
+  - `cleared`: every item of this area in the run is finished (kept, undone, rejected, skipped, or failed), none was skipped by a Stop, and the run was not stopped;
+  - `fighting`: the current item is `working`, counts in this area, and the status is measuring, auditing, or running;
   - `standoff`: a run is active but waiting, paused, or on another area;
-  - `idle`: no run.
+  - `idle`: no run, a stopped run, or a finished run that did not clear this area.
+- The timings are in `FIGHT_TIMES`: skeleton attacks 1.6 to 2.4 s apart (the first at 0.6 s), the spider every 2.5 s, its blow lands 0.35 s later, `die` 1.33 s, shrink 0.4 s, `Idle_B` at 1.1 s, victory done at 2.4 s.
 - **While fighting:**
   - the skeletons attack every 1.6 to 2.4 s (`Throw` or `Interact`);
   - the spider answers every 2.5 s with `attack1`, `attack2`, or `dodge`, and the target skeleton plays `Hit_A` or `Hit_B`;
   - the same seed gives the same moves.
-- **When an item is kept:** the spider plays `hit`, and one tiny spider plays `die` and is removed.
+- **When an item is kept:** the spider plays `hit`, and one tiny spider plays `die` and is removed (its flames burn out over 0.3 s).
+- **Victory** (Complete from the menu, or this area cleared while you watch): 13.1. With reduced motion there are no attacks and the victory ends at once.
 
 ## 16. Memory and speed budget (R14), in `src/config/screen4Limits.ts`
 ```ts
@@ -510,6 +636,7 @@ export const SCREEN4_LIMITS = {
 } as const;
 ```
 - **Screen 4 estimate:** 33 spider draws, 40 skeleton draws, 5 portal draws, 1 flame mesh, and 1 pick ring, 80 in total, under 100. About 66,000 triangles, under 200,000. W14 adds a dev-only check of `renderer.info.render`.
+- **As built in W14:** `src/three/budgetCheck.ts`, called by both scenes behind `import.meta.env.DEV`. It warns once on the first frame over 100 draw calls or 200,000 triangles, and logs the numbers once at 3 s of drawn time. Frames drawn through the bloom composer (the emergence on Screen 4) are not measured: the composer's passes reset `renderer.info`. Every asset path, including the shared skeleton model and both rigs, is in `SCREEN4_ASSETS` (R14.8).
 - **Peak memory at a loading screen:** the loading warrior plus one screen's kits. The leaving screen's kits are already freed.
 - **No new dependency:** `FBXLoader`, `SkeletonUtils`, `BufferGeometryUtils`, `EffectComposer`, `RenderPass`, `UnrealBloomPass`, and `OutputPass` come from `three/examples/jsm`. They are dynamic imports only, so the main bundle does not grow by more than 15 KB gzip (checked in W15).
 
@@ -519,6 +646,7 @@ export const SCREEN4_LIMITS = {
 - One polite live region per screen speaks fixed phrases.
 - One `matchMedia('(prefers-reduced-motion: reduce)')` listener per screen sets `reduced` on the scene, the bloom, and the flames, and is removed on unmount.
 - The window titles and counts use `--s3-text` (`#f7e6b4`) with a dark text shadow on the web picture. W4 checks the contrast against the brightest web strands behind each label.
+- **As built in W14:** `tests/screen4A11y.test.tsx` checks the names, the decorative 3D layers, the one live region, the gold focus outlines, every transition under reduced motion, the reduced-motion listener in each scene, and 4.5:1 for the labels over a pure white strand. On phones (560 px wide or less) Screen 5's top pills become 44 px icon buttons; their words stay in the button as its name.
 
 ## 18. Files
 **W1 and W2 (built, PR #19):** listed in `tasks.md`.

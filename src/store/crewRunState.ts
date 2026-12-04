@@ -122,6 +122,8 @@ export const CREW_NOTES = {
   skippedSandbox: 'Skipped: the Sandbox closed or changed, so visual fixes stopped.',
   skippedAttempts: 'Skipped: this finding has already had 3 AI fix tries.',
   skippedStopped: 'Skipped: the run was stopped.',
+  /** F17.10: Stop on one Screen 4 window; the run goes on for the other windows. */
+  skippedWindowStopped: 'Skipped: this window was stopped.',
   failedAnswer: 'The AI answer could not be used.',
   failedNetwork: 'The AI could not be reached.',
   failedRecheck: 'This change could not be re-checked.',
