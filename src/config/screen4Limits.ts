@@ -10,6 +10,12 @@ export const SCREEN4_ASSETS = {
   portal: 'asset/screen4/portal.glb',
   spider: 'asset/screen4/AggressiveAnimal_Spider.fbx',
   spiderFur: 'asset/screen4/spider_fur.png',
+  /** The FBX spider's own folder (the loader resolves the file names inside the model against it). */
+  spiderFolder: 'asset/screen4/',
+  /** @node: F17.14 The shared skeleton model and its two clip rigs (R14.8: every path in this one file). */
+  skeleton: 'asset/screen3/Skeleton_Warrior.glb',
+  generalRig: 'assets/screen1/Rig_Medium_General.glb',
+  movementRig: 'assets/screen2/Rig_Medium_MovementBasic.glb',
   /** The loading screens keep the dark charcoal gradient (Q5 closed): no picture is requested, so no 404. */
   loadingBg: null as string | null,
 };
@@ -18,6 +24,14 @@ export const LOADING_LABELS: Record<4 | 5, string> = { 4: 'Loading Screen 4', 5:
 
 /** `screen4-bg.webp` is 1376 x 768. */
 export const SCREEN4_BG = { w: 1376, h: 768 } as const;
+
+/**
+ * @node: F17.14 The part of the picture that must always be on screen (picture px): the Return ring, the preview box,
+ * the portal, all four windows with their titles and counts (the right edge has room for the Security count at its
+ * smallest), the watcher, and the ground band where the skeletons wait. The map
+ * never scales the picture past the point where this box would be cut (design 5.1, R3.6).
+ */
+export const SCREEN4_SAFE = { x0: 30, y0: 24, x1: 1376, y1: 768 } as const;
 
 /**
  * The painted shapes of `screen4-bg.webp`, in picture pixels, measured from the picture's own pixels (2026-12-03):
@@ -112,5 +126,10 @@ export const SCREEN4_3D = {
   emerge: { gapMs: 800, doorS: 0.45, stepS: 0.35, stairsS: 0.9, jumpArcPx: 46 },
   skeleton: { heightPx: 116, walkPxPerS: 140, climbS: 0.8, dropS: 0.7 },
   look: { yaw: 0.6, up: 0.45, easeS: 0.6, gapMinS: 2.5, gapMaxS: 4, chestShare: 0.35 },
+  /**
+   * @node: F17.13 The Screen 4 victory for one window (design 13.2): step out toward the sill's front edge (a share of the
+   * frame width, toward the camera, and a little down onto the lip), stand looking down, then jump down 0.25 s apart.
+   */
+  victory: { stepOutS: 0.4, stepOutShare: 0.15, stepDownShare: 0.035, standS: 0.6, headPitch: -0.35, gapS: 0.25, leapS: 1.0, leapArcPx: 26 },
   spider: { tinyPx: 44, watcherPx: 132, flamesPerSpider: 3, crawlMinPxS: 18, crawlMaxPxS: 30, tilt: 0.95 },
 } as const;

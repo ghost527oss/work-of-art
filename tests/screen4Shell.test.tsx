@@ -48,16 +48,17 @@ describe('background map (picture px -> screen px)', () => {
   it('landscape windows are cover-fitted and centred', () => {
     const m = bgMap(1920, 1080);
     expect(m.s).toBeCloseTo(1080 / 768, 6);
-    expect(m.x).toBeCloseTo((1920 - 1376 * m.s) / 2, 6);
+    // Centred, then moved 7.5 px so the picture's right edge (the Security count) stays on screen (F17.14).
+    expect(m.x).toBeCloseTo(1920 - 1376 * m.s, 6);
     expect(m.y).toBe(0);
+    // @node: F17.14 A very wide screen fits the safe box's height (the Return ring is never cut off the top).
     const w = bgMap(2560, 1080);
-    expect(w.s).toBeCloseTo(2560 / 1376, 6);
-    expect(w.x).toBe(0);
-    expect(w.y).toBeLessThan(0);
+    expect(w.s).toBeCloseTo(1080 / (768 - 24), 6);
+    expect(w.x).toBeGreaterThan(0);
   });
-  it('narrow windows fit the height and anchor left (the card stays visible)', () => {
+  it('narrow windows show the whole scene, smaller (F17.14: the card and every window stay on screen)', () => {
     const m = bgMap(375, 812);
-    expect(m).toEqual({ s: 812 / 768, x: 0, y: 0 });
+    expect(m.s).toBeCloseTo(375 / (1376 - 30), 6);
     const card = rectOf(m, SCREEN4_FRAMES.preview);
     expect(card.x).toBeGreaterThan(0);
     expect(card.x + card.w).toBeLessThan(375);

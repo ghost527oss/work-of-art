@@ -13,6 +13,7 @@ import { SCREEN4_3D } from '../config/screen4Limits';
 import { disposeCrewKit, type CrewKit } from './crewPrep';
 import type { SkeletonCopy } from './crewKit';
 import { CREW_EXPOSURE, CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
+import { consoleBudgetLog, createBudgetCheck } from './budgetCheck';
 import { createFlameField } from './flameField';
 import { FIGHT_TIMES, spiderScale, startFight, stepFight, type FightEvent, type FightPhase } from './fightDirector';
 import { acquireRenderer, type RendererLease } from './sharedRenderer';
@@ -255,6 +256,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
   let clock = 0;
   host.dataset.fight = director.phase;
   let reduced = opts.reduced;
+  const budget = import.meta.env.DEV ? createBudgetCheck('screen5', consoleBudgetLog) : null;
 
   function frame(ts: number) {
     raf = requestAnimationFrame(frame);
@@ -328,6 +330,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: FightSceneOptions, le
     flames.commit();
 
     renderer.render(scene, camera);
+    budget?.frame(renderer.info.render.calls, renderer.info.render.triangles, clock * 1000);
   }
 
   const onReduce = (e: MediaQueryListEvent) => { reduced = e.matches; };

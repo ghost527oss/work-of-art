@@ -9,6 +9,10 @@
 // back to the centre). Placed on a window, it walks under it and jumps up onto the wooden sill (Idle_B there).
 // Sent back, it jumps down and walks home. Dragged, it hangs under the pointer. With reduced motion every move ends
 // at once in its final place. Picking or dragging stops the look-around. The states are updated in place; only the look-around returns two small numbers.
+// @node: F17.13 Victory on a window (design 13.2): a skeleton on the sill steps out toward the sill's front edge
+// (Walking_A, 0.4 s), stands tall looking down at the ground (Idle_B, 0.6 s), then jumps down to the ground in front
+// onto its own bottom slot (Jump_Start, Jump_Idle on a parabola, Jump_Land), 0.25 s after the one before it. It reports the
+// landing (`vLanded`, for that one frame) and then goes wherever its home is (the caller sends it back).
 import { SCREEN4_3D } from '../config/screen4Limits';
 import { seeded } from './seeded';
 import { GROUND_FEET_Y } from '../components/screen4/crewSlots';
@@ -16,8 +20,9 @@ import { GROUND_FEET_Y } from '../components/screen4/crewSlots';
 const E = SCREEN4_3D.emerge;
 const K = SCREEN4_3D.skeleton;
 const L = SCREEN4_3D.look;
+const V = SCREEN4_3D.victory;
 
-export type Phase = 'hidden' | 'door' | 'step' | 'stairs' | 'walk' | 'idle' | 'climb' | 'sill' | 'drop' | 'drag';
+export type Phase = 'hidden' | 'door' | 'step' | 'stairs' | 'walk' | 'idle' | 'climb' | 'sill' | 'drop' | 'drag' | 'stepOut' | 'stand' | 'leap';
 export type Clip = 'Idle_A' | 'Idle_B' | 'Walking_A' | 'Jump_Start' | 'Jump_Idle' | 'Jump_Land';
 
 export interface P3 { x: number; y: number; z: number }
@@ -48,6 +53,38 @@ export interface SkelState {
   /** Look-around: seconds waiting, and the seed of its schedule. */
   wait: number;
   seed: number;
+  /** @node: F17.13 Its place in the window's victory (0 jumps first), or -1. */
+  vOrder: number;
+  /** The window's frame width in picture px (how far it steps out). */
+  vFrameW: number;
+  /** Where its jump lands (picture x on the ground band: its own bottom slot). */
+  vLandX: number;
+  /** True for the one frame its victory jump lands. */
+  vLanded: boolean;
+}
+
+/** A longer sideways leap takes a little longer (1 s straight down, at most 1.5 s). */
+export function leapSeconds(dx: number): number {
+  return V.leapS + Math.min(0.5, Math.abs(dx) / 1200);
+}
+
+/** The victory moves a skeleton can be in (the director does not send them home until they land). */
+export function inVictory(s: SkelState): boolean {
+  return s.phase === 'stepOut' || s.phase === 'stand' || s.phase === 'leap';
+}
+
+/**
+ * @node: F17.13 Starts the window victory for one skeleton of that window. One on the sill steps out now; one still
+ * climbing or walking to its sill steps out once it stands there. Returns false (nothing to do) for one that is not on
+ * its way to a sill.
+ */
+export function startVictory4(s: SkelState, order: number, frameW: number, landX: number = s.x): boolean {
+  const toSill = s.phase === 'sill' || s.phase === 'climb' || (s.hSill && (s.phase === 'walk' || s.phase === 'idle'));
+  if (!toSill || inVictory(s)) return false;
+  s.vOrder = Math.max(0, Math.trunc(order));
+  s.vFrameW = Math.max(0, frameW);
+  s.vLandX = Number.isFinite(landX) ? landX : s.x;
+  return true;
 }
 
 export interface DirectorInput {
@@ -78,6 +115,7 @@ export function initialStates(homes: readonly Home[], emergeVisit: boolean, redu
       id: i + 1, phase: emerge ? 'hidden' : h.onSill ? 'sill' : 'idle', t: 0, x: h.x, y: h.y, z: GROUND_Z, scale: 1, yaw: 0,
       clip: h.onSill ? 'Idle_B' : 'Idle_A', lookYaw: 0, lookPitch: 0,
       ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, hx: h.x, hy: h.y, hSill: h.onSill, wait: 0, seed: 101 + i * 37,
+      vOrder: -1, vFrameW: 0, vLandX: h.x, vLanded: false,
     };
     return s;
   });
@@ -132,6 +170,8 @@ function towardHome(s: SkelState, h: Home, reduced: boolean) {
   const moved = h.x !== s.hx || h.y !== s.hy || h.onSill !== s.hSill;
   s.hx = h.x; s.hy = h.y; s.hSill = h.onSill;
   if (!moved) return;
+  // A new home cancels a victory that has not started (the skeleton was moved or sent back first).
+  s.vOrder = -1;
   if (reduced) { s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.phase = h.onSill ? 'sill' : 'idle'; s.clip = h.onSill ? 'Idle_B' : 'Idle_A'; s.yaw = 0; return; }
   if (s.phase === 'sill' || s.phase === 'climb') setJump(s, s.x, groundY(), GROUND_Z, 'drop');
   else if (s.phase === 'idle' || s.phase === 'walk') { s.phase = 'walk'; s.t = 0; }
@@ -148,12 +188,19 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
   for (let k = 0; k < states.length; k++) {
     const s = states[k]!;
     const h = i.homes[k]!;
+    s.vLanded = false;
     // Dragged: hang under the pointer; the drop decides where it goes next.
     if (i.drag && i.drag.index === k) {
+      s.vOrder = -1;
       s.phase = 'drag'; s.t = 0; s.x = i.drag.x; s.y = i.drag.y + 30; s.z = GROUND_Z + 20; s.clip = 'Jump_Idle'; s.yaw = 0; s.scale = 1;
       s.lookYaw = 0; s.lookPitch = 0;
       landed++;
       continue;
+    }
+    // Reduced motion: a victory lands at once (on the ground in front of the window; the caller sends it home).
+    if (i.reduced && (inVictory(s) || (s.vOrder >= 0 && s.phase === 'sill'))) {
+      s.phase = 'idle'; s.t = 0; s.x = s.vLandX; s.y = groundY(); s.z = GROUND_Z; s.scale = 1; s.yaw = 0; s.clip = 'Idle_A';
+      s.vOrder = -1; s.vLanded = true; s.hx = Number.NaN; // from the next frame it goes to its home (as after a leap)
     }
     // Reduced motion (also when it is turned on midway): any move ends at once in its final place.
     if (i.reduced && s.phase !== 'idle' && s.phase !== 'sill' && s.phase !== 'drag') {
@@ -168,7 +215,7 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
       if (i.reduced) { s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.phase = h.onSill ? 'sill' : 'idle'; }
       else if (h.onSill) setJump(s, h.x, h.y, GROUND_Z, 'climb');
       else setJump(s, s.x, Math.max(s.y, groundY()), GROUND_Z, 'drop');
-    } else if (s.phase !== 'hidden' && s.phase !== 'door' && s.phase !== 'step' && s.phase !== 'stairs') {
+    } else if (s.phase !== 'hidden' && s.phase !== 'door' && s.phase !== 'step' && s.phase !== 'stairs' && !inVictory(s) && !s.vLanded) {
       towardHome(s, h, i.reduced);
     }
     s.t += i.dt;
@@ -239,6 +286,39 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
       }
       case 'sill': {
         s.x = h.x; s.y = h.y; s.clip = 'Idle_B'; s.yaw = 0;
+        // @node: F17.13 The victory: forward toward the camera and a little down, onto the sill's front lip.
+        if (s.vOrder >= 0) {
+          s.ax = s.x; s.ay = s.y; s.az = s.z;
+          s.bx = s.x; s.by = s.y + V.stepDownShare * s.vFrameW; s.bz = GROUND_Z + V.stepOutShare * s.vFrameW;
+          s.phase = 'stepOut'; s.t = 0; s.clip = 'Walking_A';
+        }
+        break;
+      }
+      case 'stepOut': {
+        const u = clamp01(s.t / V.stepOutS);
+        s.x = s.ax + (s.bx - s.ax) * u; s.y = s.ay + (s.by - s.ay) * u; s.z = s.az + (s.bz - s.az) * u;
+        s.clip = 'Walking_A'; s.yaw = 0;
+        if (u >= 1) { s.phase = 'stand'; s.t = 0; s.clip = 'Idle_B'; }
+        break;
+      }
+      case 'stand': {
+        // Tall, arms down (Idle_B), the head turned down toward the ground; the next one jumps 0.25 s later.
+        s.clip = 'Idle_B'; s.yaw = 0;
+        if (s.t >= V.standS + s.vOrder * V.gapS) { setJump(s, s.vLandX, groundY(), GROUND_Z, 'leap'); s.clip = 'Jump_Start'; }
+        break;
+      }
+      case 'leap': {
+        const dur = leapSeconds(s.bx - s.ax);
+        const u = clamp01(s.t / dur);
+        arcAt(s, u, V.leapArcPx);
+        s.clip = jumpClip(s.t, dur);
+        s.yaw = 0;
+        if (u >= 1) {
+          s.phase = 'idle'; s.t = 0; s.wait = 0; s.clip = 'Idle_A'; s.z = GROUND_Z;
+          s.vOrder = -1; s.vLanded = true;
+          // Go to its home from here on the next frame (the caller has sent it back by then; if not, it climbs back).
+          s.hx = Number.NaN;
+        }
         break;
       }
       case 'idle': {
@@ -255,6 +335,9 @@ export function stepDirector(states: SkelState[], i: DirectorInput): number {
     if (s.phase === 'idle' && !i.reduced && i.picked !== k) {
       const l = lookAt(s.wait, s.seed);
       s.lookYaw = l.yaw; s.lookPitch = l.pitch;
+    } else if (s.phase === 'stand') {
+      // Eases down over the first 0.25 s of standing (chest 35%, head the rest, as the scene splits it).
+      s.lookYaw = 0; s.lookPitch = V.headPitch * ease(clamp01(s.t / 0.25));
     } else { s.lookYaw = 0; s.lookPitch = 0; }
     if (s.phase !== 'hidden' && s.phase !== 'door' && s.phase !== 'step' && s.phase !== 'stairs') landed++;
   }

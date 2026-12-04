@@ -152,6 +152,12 @@ These behave exactly as on Screen 2, because the stage hook is the same code.
 - `bgMap(vw, vh)` returns `{ s, x, y }`:
   - landscape (`vw / vh >= 1.2`): cover fit and centred, so `s = max(vw / 1376, vh / 768)`, `x = (vw - 1376 s) / 2`, and `y = (vh - 768 s) / 2`;
   - narrower windows: `s = vh / 768`, anchored left (`x = 0`, `y = 0`). W14 rearranges the windows for these.
+  - **As built in W14:** cover-fit and centred, but the scale is capped so the safe box `SCREEN4_SAFE` (picture (30, 24) to (1376, 768): the Return ring, the preview box, the portal, all four windows with their labels, the watcher, the ground band) always fits, and the picture moves just enough to keep that box on screen.
+    - Shaped like the picture (about 1.75:1 to 1.85:1, 16:9 included), this is plain cover.
+    - Any other shape shows the whole scene on the dark ground: thin bands at the sides on wider windows (for example 72 to 93 px at 1920 x 960, 1366 x 650 or 1536 x 730), thin bands above and below on 16:10 (35 to 39 px at 1440 x 900 or 1280 x 800), and wide bands on 4:3, portrait and phones. Before W14, cover cut the Return ring off the left edge at 16:10 already.
+    - Anchoring left was dropped: at 1024 x 768 cover already cut the Return ring and the card, and anchored left a portrait or phone screen showed only the card and the portal (no window at all).
+    - The Return ring keeps a 44 px tap target on small scenes (`.s4-return::before`, kept on screen). Window titles and counts may go down to 9 px; on narrow or portrait screens a count line wraps under its frame.
+    - On small scenes the skeleton buttons and tray skulls are never wider than the gap between two bottom slots (25 px on a 375 px phone, 21 px at 320 px), so a tap never lands on the neighbour. Stop and Complete keep a 24 px target.
 - `toScreen(m, px, py) = (m.x + px * m.s, m.y + py * m.s)`, and `rectOf(m, r)` maps a picture rect.
 - **`useBgMap(root)`:** one `ResizeObserver` on the root (removed on unmount). It writes `--bg-s`, `--bg-x`, and `--bg-y` on the root and keeps the map in a tiny store (`screen4Ui`) for the strands and, later, the 3D scene. Elements use `left: calc(var(--bg-x) + <px> * var(--bg-s))`, so nothing measures the page every frame.
 - **Painted frames** (`SCREEN4_FRAMES` in `screen4Limits.ts`, picture pixels, tuned on screenshots):
@@ -525,6 +531,22 @@ For that window only:
 
 Then `consumeVictory()` clears the flag when the victory came from Screen 5.
 
+As built in W13:
+- **Signal:** `backToSkeleton(view, [area])` puts `victory` on the Screen 4 view; it rides through Loading A inside `to`. Screen 4 reads it once on mount (`victoryOf`), starts each window's victory, and calls `consumeVictory()` at once. The session record saves only `{ screen: 'skeleton' }`, so a refresh never replays it. The plain Back button on Screen 5 sends no victory.
+- **Controller** (`src/components/screen4/victory4.ts`): one app-wide object, so React StrictMode's second mount cannot cut a victory short.
+  - It waits up to 2.5 s for the 3D scene, which starts a moment after Screen 4 mounts.
+  - Without 3D, with reduced motion, or if the scene never reports (6 s), every skeleton is sent back at once. A scene that ends (lost context, leaving the screen) sends back the rest.
+  - A skeleton the user moved to another window meanwhile is left alone.
+  - `crewSceneEffect` reports only real handle changes, so StrictMode's first mount never ends a victory.
+- **Moves** (`skeletonDirector.ts`, `SCREEN4_3D.victory`):
+  - Step out toward the camera by 0.15 x the frame width and down by 0.035 x onto the sill lip (`Walking_A`, 0.4 s).
+  - Stand (`Idle_B`, 0.6 s) with the head eased to a pitch of -0.35 (chest 35%).
+  - Then each jumps in id order, 0.25 s apart, onto **its own bottom slot** (`Jump_Start`, `Jump_Idle` on a 26 px arc, `Jump_Land`; 1 s straight down, up to 1.5 s sideways). Landing on their own slots means nobody lands on another skeleton or walks through one; landing under the window made them cross on the way home.
+  - It reports the landing for one frame; the screen sends it back.
+- **Spiders:** each landing kills its share of that sill's spiders (`ceil(alive / pending)`; the last landing kills the rest). They play `die` (1.33 s), their flames burn out in 0.3 s, and they shrink over 0.4 s. Each window now has its own eight spider slots, so one sill clearing never moves the spiders on the others.
+- **The window:** a complete window keeps `data-mode="complete"`, the check and "Complete, N left" after its skeletons leave (`data-lit="false"`, dimmed).
+- **Q6:** `spidersShown` hides a completed window's spiders while its scan is the one it was completed on, except while its victory runs.
+
 ### 13.3 Spiders after Complete (Q6)
 A completed window shows no spiders while `completed[area].scanRef === state.scan.result`.
 
@@ -614,6 +636,7 @@ export const SCREEN4_LIMITS = {
 } as const;
 ```
 - **Screen 4 estimate:** 33 spider draws, 40 skeleton draws, 5 portal draws, 1 flame mesh, and 1 pick ring, 80 in total, under 100. About 66,000 triangles, under 200,000. W14 adds a dev-only check of `renderer.info.render`.
+- **As built in W14:** `src/three/budgetCheck.ts`, called by both scenes behind `import.meta.env.DEV`. It warns once on the first frame over 100 draw calls or 200,000 triangles, and logs the numbers once at 3 s of drawn time. Frames drawn through the bloom composer (the emergence on Screen 4) are not measured: the composer's passes reset `renderer.info`. Every asset path, including the shared skeleton model and both rigs, is in `SCREEN4_ASSETS` (R14.8).
 - **Peak memory at a loading screen:** the loading warrior plus one screen's kits. The leaving screen's kits are already freed.
 - **No new dependency:** `FBXLoader`, `SkeletonUtils`, `BufferGeometryUtils`, `EffectComposer`, `RenderPass`, `UnrealBloomPass`, and `OutputPass` come from `three/examples/jsm`. They are dynamic imports only, so the main bundle does not grow by more than 15 KB gzip (checked in W15).
 
@@ -623,6 +646,7 @@ export const SCREEN4_LIMITS = {
 - One polite live region per screen speaks fixed phrases.
 - One `matchMedia('(prefers-reduced-motion: reduce)')` listener per screen sets `reduced` on the scene, the bloom, and the flames, and is removed on unmount.
 - The window titles and counts use `--s3-text` (`#f7e6b4`) with a dark text shadow on the web picture. W4 checks the contrast against the brightest web strands behind each label.
+- **As built in W14:** `tests/screen4A11y.test.tsx` checks the names, the decorative 3D layers, the one live region, the gold focus outlines, every transition under reduced motion, the reduced-motion listener in each scene, and 4.5:1 for the labels over a pure white strand. On phones (560 px wide or less) Screen 5's top pills become 44 px icon buttons; their words stay in the button as its name.
 
 ## 18. Files
 **W1 and W2 (built, PR #19):** listed in `tasks.md`.

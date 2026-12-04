@@ -93,7 +93,7 @@ Replace the wireframe Screen 4 (Skeleton Crew) with a full-screen dark scene, dr
   - **bottom centre:** the ground band where the skeletons wait.
 - R3.4 The painted round frame at the top (picture (866, 66)) stays a painting: no control is placed in it (Q7 closed 2026-12-03).
 - R3.5 The only overlay that may appear on Screen 4 is the existing first-live-request notice, and only while a crew AI request is held for it (A14 rule, F14.8). Without it, a run started from Screen 4 would wait for a button nobody can see.
-- R3.6 Narrow screens (below 768 px wide): the same mapping applies with the picture anchored at the left. W14 checks every element stays on its frame and nothing scrolls down to 320 px wide.
+- R3.6 Narrow screens (below 768 px wide): the same mapping applies with the picture anchored at the left. W14 checks every element stays on its frame and nothing scrolls down to 320 px wide. (As built in W14: the map keeps the safe box `SCREEN4_SAFE` on screen at every shape instead of anchoring left, see design 5.1.)
 
 ### R4 Preview card and web strands
 - R4.1 The preview card shows a small, non-interactive picture of the loaded app's start page, fitted inside the painted gold-bordered box. The picture is built once (during Loading A) from the existing look-only static page with scripts off. When no static page can be built (for example a React/Vite repo without a built page), or the page is larger than 300,000 characters, the card shows the repository name, the entry page title, and the file count instead.

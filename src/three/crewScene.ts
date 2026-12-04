@@ -7,6 +7,10 @@
 //     looking around, and stand on the sill of the window they are placed on;
 //   - burning spiders crawling along every window's sill (their number follows the bug count), and one large still
 //     spider in the top-right corner.
+// @node: F17.13 The victory on one window: its skeletons step out onto the sill's front lip, stand looking down, and
+// jump down one after another (skeletonDirector.ts); as each lands, its share of that sill's spiders play `die`, their
+// flames burn out over 0.3 s, and they shrink away. The screen sends each skeleton back as it lands (onVictoryLanded).
+// Each window has its own spider slots, so one window clearing never moves the spiders on the others.
 // Budget: at most 30 frames a second, pixel ratio at most 1.25 (1 while bloom is on), nothing drawn while the tab is
 // hidden, everything freed on dispose. A lost GPU context ends the scene and the screen falls back to skull buttons.
 import { Group, LoopOnce, LoopRepeat, MathUtils, Vector3, type AnimationAction } from 'three';
@@ -18,10 +22,11 @@ import { disposeCrewKit, type CrewKit } from './crewPrep';
 import type { SkeletonCopy } from './crewKit';
 import { cameraDistance, FOV_DEG, pictureToWorld, skeletonBox, worldToPicture, type View } from './crewSceneLayout';
 import { CREW_EXPOSURE, CREW_TONE_MAPPING, makeCrewLights } from './crewLights';
+import { consoleBudgetLog, createBudgetCheck } from './budgetCheck';
 import { createFlameField } from './flameField';
 import { PORTAL_PATH } from './portalKit';
 import { acquireRenderer, type RendererLease } from './sharedRenderer';
-import { initialStates, stepDirector, type Home, type PortalPath, type SkelState } from './skeletonDirector';
+import { initialStates, startVictory4, stepDirector, type Home, type PortalPath, type SkelState } from './skeletonDirector';
 import type { SpiderCopy } from './spiderKit';
 import { startCrawl, stepCrawl, type CrawlState, type Sill } from './spiderMotion';
 
@@ -41,16 +46,29 @@ export interface CrewSceneOptions {
   /** Each skeleton's screen box for its DOM button (null while hidden). */
   onBox(index: number, box: { x: number; y: number; w: number; h: number } | null): void;
   onLost(why: string): void;
+  /** @node: F17.13 A skeleton of a window victory landed on the ground (or left the victory another way). */
+  onVictoryLanded?(index: number): void;
 }
 
 export interface CrewSceneHandle {
   canvas: HTMLCanvasElement;
   /** The renderer's numbers right now (draw calls, triangles, memory), for the budget check. */
-  info(): { calls: number; triangles: number; geometries: number; textures: number; bloomOn: boolean; landed: number };
+  info(): { calls: number; triangles: number; geometries: number; textures: number; bloomOn: boolean; landed: number; victories: number; sillSpiders: Record<AreaId, number> };
+  /** @node: F17.13 Play the victory on one window for these skeletons (indices 0 to 3, in jump order), each landing on `landX`. */
+  victory(area: AreaId, skeletons: readonly number[], landX?: readonly number[]): void;
   dispose(): void;
 }
 
-interface Crawler { copy: SpiderCopy; crawl: CrawlState; area: AreaId; current: AnimationAction | null }
+interface Crawler { copy: SpiderCopy; crawl: CrawlState; area: AreaId; current: AnimationAction | null; dieAt: number }
+
+/** Seconds a dying sill spider plays `die`, then shrinks; its flames burn out in the first 0.3 s (design 13.2). */
+export const SILL_DIE = { dieS: 1.33, shrinkS: 0.4, flameOutS: 0.3 } as const;
+
+/** Pure: how many of a sill's `alive` spiders die when one of its `pending` victory skeletons lands (the last takes the rest). */
+export function spidersPerLanding(alive: number, pending: number): number {
+  if (alive <= 0) return 0;
+  return pending <= 1 ? alive : Math.ceil(alive / pending);
+}
 
 function pixelRatio(): number {
   const small = Math.min(window.innerWidth, window.innerHeight) < 560 || window.matchMedia('(pointer: coarse)').matches;
@@ -121,8 +139,12 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
   const states: SkelState[] = initialStates(opts.homes(), opts.emergeVisit, opts.reduced);
   let landed = 0;
 
-  // ---- the spiders ----
-  const crawlers: Crawler[] = [];
+  // ---- the spiders (eight slots per window) ----
+  const crawlers = new Map<AreaId, Crawler[]>();
+  const active: Crawler[] = [];
+  /** Windows in a victory: the spiders they showed when it began stay until they have died. */
+  const held = new Map<AreaId, { count: number; pending: number[] }>();
+  const shownCount = new Map<AreaId, number>();
   const flames = createFlameField(SCREEN4_3D.spider.flamesPerSpider * 32);
   world.add(flames.mesh);
   let watcher: Group | null = null;
@@ -197,32 +219,88 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
 
   function syncSpiders() {
     const counts = opts.spiders();
-    const sig = SCREEN4_WINDOWS.map((w) => counts[w.area] ?? 0).join(',');
+    const sig = SCREEN4_WINDOWS.map((w) => held.get(w.area)?.count ?? counts[w.area] ?? 0).join(',');
     if (sig === spiderSig || !kit.spiders) return;
     spiderSig = sig;
-    let n = 0;
+    active.length = 0;
+    let n = 0; // the seed index runs over the windows in order, as it always has
     for (const wnd of SCREEN4_WINDOWS) {
-      const want = Math.min(8, counts[wnd.area] ?? 0);
-      for (let j = 0; j < want; j++) {
-        let c = crawlers[n];
-        const sill = sills.get(wnd.area)!;
+      const want = Math.min(8, held.get(wnd.area)?.count ?? counts[wnd.area] ?? 0);
+      const list = crawlers.get(wnd.area) ?? [];
+      crawlers.set(wnd.area, list);
+      const sill = sills.get(wnd.area)!;
+      const before = shownCount.get(wnd.area) ?? 0;
+      for (let j = 0; j < want; j++, n++) {
+        let c = list[j];
         if (!c) {
-          const copy = kit.spiders.make(true);
+          const copy = kit.spiders!.make(true);
           world.add(copy.holder);
-          c = { copy, crawl: startCrawl(sill, j, want, 977 + n * 13), area: wnd.area, current: null };
-          crawlers.push(c);
-        } else if (c.area !== wnd.area) {
-          c.area = wnd.area;
+          c = { copy, crawl: startCrawl(sill, j, want, 977 + n * 13), area: wnd.area, current: null, dieAt: Infinity };
+          list.push(c);
+        } else if (c.dieAt !== Infinity) {
+          // A dead one back (a new scan, or the window placed again): alive, crawling again, the die pose gone.
+          c.copy.mixer?.stopAllAction();
+          c.current = null;
+          c.dieAt = Infinity;
+          c.crawl = startCrawl(sill, j, want, 977 + n * 13);
+        } else if (j >= before) {
+          // Newly shown on this sill: it starts its own crawl; the ones already crawling keep theirs.
           c.crawl = startCrawl(sill, j, want, 977 + n * 13);
         }
         c.copy.holder.visible = true;
-        n++;
+        active.push(c);
       }
+      for (let j = want; j < list.length; j++) list[j]!.copy.holder.visible = false;
+      shownCount.set(wnd.area, want);
     }
-    for (let j = n; j < crawlers.length; j++) crawlers[j]!.copy.holder.visible = false;
-    activeCrawlers = n;
   }
-  let activeCrawlers = 0;
+
+  /** Kills `n` living spiders of a sill (the right-most first). */
+  function killSpiders(area: AreaId, n: number) {
+    const list = crawlers.get(area);
+    if (!list || n <= 0) return;
+    const count = shownCount.get(area) ?? 0;
+    for (let j = count - 1; j >= 0 && n > 0; j--) {
+      const c = list[j]!;
+      if (c.dieAt !== Infinity) continue;
+      c.dieAt = shownMs;
+      const die = c.copy.actions.get('die') ?? null;
+      if (die) {
+        die.reset(); die.setLoop(LoopOnce, 1); die.clampWhenFinished = true; die.play();
+        if (c.current && c.current !== die) c.current.crossFadeTo(die, 0.15, false);
+        c.current = die;
+      }
+      n--;
+    }
+  }
+  const aliveOn = (area: AreaId) => {
+    const list = crawlers.get(area) ?? [];
+    let n = 0;
+    for (let j = 0; j < (shownCount.get(area) ?? 0); j++) if (list[j]!.dieAt === Infinity) n++;
+    return n;
+  };
+  /** Victory bookkeeping after the director's step: landings kill spiders; a fully dead sill is let go. */
+  function stepVictories() {
+    for (const [area, v] of held) {
+      for (let k = v.pending.length - 1; k >= 0; k--) {
+        const i = v.pending[k]!;
+        const s = states[i]!;
+        if (!s.vLanded && s.vOrder >= 0) continue;
+        // Landed (or the victory was cancelled: moved, sent back early, dragged away).
+        killSpiders(area, spidersPerLanding(aliveOn(area), v.pending.length));
+        v.pending.splice(k, 1);
+        opts.onVictoryLanded?.(i);
+      }
+      if (v.pending.length === 0 && aliveOn(area) > 0) killSpiders(area, 8);
+      if (v.pending.length > 0) continue;
+      const list = crawlers.get(area) ?? [];
+      const n = shownCount.get(area) ?? 0;
+      let gone = true;
+      for (let j = 0; j < n; j++) if (shownMs - list[j]!.dieAt < (SILL_DIE.dieS + SILL_DIE.shrinkS) * 1000) gone = false;
+      // Let the sill go, and read the screen's count again on the next frame (it may be the same number).
+      if (gone) { held.delete(area); spiderSig = ''; }
+    }
+  }
 
   // Time on screen: only drawn frames count (a hidden tab does not move the emergence on).
   let shownMs = 0;
@@ -233,6 +311,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
   // The layer says its state on its own element (written only when it changes): for tests and for the user's checks.
   host.dataset.bloom = 'off';
   let reduced = opts.reduced;
+  const budget = import.meta.env.DEV ? createBudgetCheck('screen4', consoleBudgetLog) : null;
   const look = { yaw: 0, pitch: 0 };
 
   function frame(ts: number) {
@@ -252,6 +331,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
 
     // Skeletons
     landed = stepDirector(states, { dt, ms, emergeVisit: opts.emergeVisit, reduced, homes: opts.homes(), drag: opts.drag(), picked: opts.picked(), path });
+    stepVictories();
     for (let i = 0; i < 4; i++) {
       const s = states[i]!;
       const c = copies[i]!;
@@ -279,20 +359,30 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
     syncSpiders();
     const tiny = S3.spider.tinyPx * map.s;
     let f = 0;
-    for (let j = 0; j < activeCrawlers; j++) {
-      const c = crawlers[j]!;
+    for (let j = 0; j < active.length; j++) {
+      const c = active[j]!;
       const sill = sills.get(c.area)!;
-      const clip = reduced ? 'idle' : stepCrawl(c.crawl, sill, dt);
-      const action = c.copy.actions.get(clip) ?? null;
-      if (action && action !== c.current) { action.reset().play(); if (c.current) c.current.crossFadeTo(action, 0.2, false); c.current = action; }
+      const dying = c.dieAt !== Infinity;
+      if (!dying) {
+        const clip = reduced ? 'idle' : stepCrawl(c.crawl, sill, dt);
+        const action = c.copy.actions.get(clip) ?? null;
+        if (action && action !== c.current) { action.reset().play(); if (c.current) c.current.crossFadeTo(action, 0.2, false); c.current = action; }
+      }
       c.copy.mixer?.update(reduced ? 0 : dt);
+      // A dying spider plays dead, then shrinks away; with reduced motion it is gone at once.
+      const since = dying ? (ms - c.dieAt) / 1000 : 0;
+      const k = !dying ? 1 : reduced ? 0 : since <= SILL_DIE.dieS ? 1 : Math.max(0, 1 - (since - SILL_DIE.dieS) / SILL_DIE.shrinkS);
+      c.copy.holder.visible = k > 0.001;
+      if (k <= 0.001) continue;
       const at = pictureToWorld(view, c.crawl.x, sill.y, SPIDER_Z);
       c.copy.holder.position.set(at.x, at.y, at.z);
-      c.copy.holder.scale.setScalar(tiny);
+      c.copy.holder.scale.setScalar(tiny * k);
       c.copy.holder.rotation.set(S3.spider.tilt, c.crawl.yaw, 0, 'XYZ');
+      const burn = !dying ? 1 : reduced ? 0 : Math.max(0, 1 - since / SILL_DIE.flameOutS);
+      if (burn <= 0) continue;
       for (let q = 0; q < S3.spider.flamesPerSpider; q++) {
         const off = (q - 1) * 0.22 * tiny;
-        flames.place(f++, at.x + off, at.y + tiny * 0.22, at.z + 6, tiny * (q === 1 ? 0.36 : 0.28));
+        flames.place(f++, at.x + off, at.y + tiny * 0.22, at.z + 6, tiny * (q === 1 ? 0.36 : 0.28) * burn);
       }
     }
     flames.setCount(f);
@@ -312,6 +402,7 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
       // Once the emergence is over (or never happens on this visit), the bloom's memory is released.
       if (kit.bloom && !kit.bloom.disposed && (!opts.emergeVisit || reduced || landed >= 4)) kit.bloom.dispose();
       renderer.render(scene, camera);
+      budget?.frame(renderer.info.render.calls, renderer.info.render.triangles, ms);
     }
   }
 
@@ -333,7 +424,22 @@ function startScene(host: HTMLElement, kit: CrewKit, opts: CrewSceneOptions, lea
     canvas,
     info() {
       const r = renderer.info;
-      return { calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries, textures: r.memory.textures, bloomOn, landed };
+      const sillSpiders = { frontend: aliveOn('frontend'), backend: aliveOn('backend'), api_data: aliveOn('api_data'), security: aliveOn('security') };
+      return { calls: r.render.calls, triangles: r.render.triangles, geometries: r.memory.geometries, textures: r.memory.textures, bloomOn, landed, victories: held.size, sillSpiders };
+    },
+    victory(area, skeletons, landX = []) {
+      if (disposed) return;
+      const wnd = SCREEN4_WINDOWS.find((w) => w.area === area);
+      if (!wnd) return;
+      // Before the first frame (arriving from a Screen 5 victory) the sill shows what the screen asks for.
+      const v = held.get(area) ?? { count: shownCount.get(area) ?? Math.min(8, opts.spiders()[area] ?? 0), pending: [] };
+      skeletons.forEach((i, order) => {
+        const s = states[i];
+        if (!s || v.pending.includes(i)) return;
+        if (startVictory4(s, order, wnd.w, landX[order] ?? s.x)) v.pending.push(i);
+        else opts.onVictoryLanded?.(i); // not on its way to that sill: nothing to play
+      });
+      held.set(area, v);
     },
     dispose() {
       if (disposed) return;

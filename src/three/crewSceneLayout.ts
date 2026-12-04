@@ -34,6 +34,8 @@ export function skeletonBox(v: View, px: number, py: number, pz: number, heightP
   const w = pictureToWorld(v, px, py, pz);
   const p = project(v, w.x, w.y, w.z);
   const h = heightPx * v.map.s * scale * p.k;
-  const width = Math.max(36, h * 0.55);
+  // @node: F17.14 Never wider than the gap between two bottom slots (90 picture px), so neighbours never overlap on a
+  // small scene (a 375 px phone still gets 25 px; a 320 px one 21 px).
+  const width = Math.min(Math.max(36, h * 0.55), 90 * v.map.s);
   return { x: p.x - width / 2, y: p.y - h, w: width, h: Math.max(44, h) };
 }

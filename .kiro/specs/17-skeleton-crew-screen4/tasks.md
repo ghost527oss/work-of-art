@@ -232,8 +232,13 @@ Rules for every task:
 
 ## W13 (F17.13) Victory on Screen 4
 - **Scope:** `skeletonDirector.ts` (`jumpDown` from the sill), `crewScene.ts`, `Screen4.tsx`, `WindowBlock.tsx`, `crewAssign.ts`.
-- **Tests:** `tests/victory4.test.ts`.
-- **Verify:** `npx vitest run tests/victory4.test.ts tests/emergeTimeline.test.ts && npm run typecheck`
+- **Tests:** `tests/victory4.test.tsx`, `tests/skeletonDirector.test.ts`, `tests/shellView.test.ts`.
+- **As built (design 13.2):**
+  - the victory controller is `src/components/screen4/victory4.ts`; `crewAssign.ts` is unchanged (the controller sends each skeleton back through `crewAssignActions.sendBack`);
+  - both ends of the `victory` signal are in `shellView.ts` / `useShell.ts` (`backToSkeleton(view, [area])`, `consumeVictory`, `victoryOf`); Screen 5's victory flow leaves with `backToSkeleton([area])`;
+  - `SCREEN4_3D.victory` holds the timings; the scene keeps eight spider slots per window and exposes `info().sillSpiders`;
+  - `crewSceneEffect.ts` reports only real handle changes.
+- **Verify:** `npx vitest run tests/victory4.test.tsx tests/skeletonDirector.test.ts tests/shellView.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 - **Screenshots:** a skeleton on the sill, the jump down, and the sill cleared.
 
 ## W14 (F17.14) Narrow screens, reduced motion, accessibility, budgets
@@ -241,9 +246,23 @@ Rules for every task:
 - **Tests:** `tests/screen4A11y.test.tsx` and `tests/screen4Limits.test.ts`.
 - **Verify:** `npx vitest run tests/screen4A11y.test.tsx tests/screen4Limits.test.ts && npm run typecheck`
 - **Screenshots:** 1280 x 720, 1024 x 768, 768 x 1024, and 375 x 812.
+- **As built (design 5.1, 16, 17):**
+  - `bgMap` keeps the safe box `SCREEN4_SAFE` on screen at every shape, from 320 x 640 to 3440 x 1440;
+  - the Return ring keeps a 44 px tap target;
+  - `src/three/budgetCheck.ts` is the dev-only budget check;
+  - the skeleton and rig paths moved into `SCREEN4_ASSETS`;
+  - Screen 5's top pills become icon buttons on phones;
+  - `tests/screen4Shell.test.tsx` was updated for the new map.
 
 ## W15 (F17 gate)
 - **Verify:** `npm test && npm run typecheck && npm run build`, and the main chunk grows by no more than 15 KB gzip.
+- **Gate result (2026-12-03, branch `feat/phase4-screen4-victory`):**
+  - `npm test`: 255 files, 9,865 tests passed;
+  - `npm run typecheck` and `npm run build`: exit 0;
+  - main chunk 219.13 KB gzip against 275.31 KB on `main` (56 KB smaller: Screens 4 and 5 are lazy chunks);
+  - three.js is not in the main chunk's static imports; `package.json` is unchanged;
+  - `?fightDemo`, the budget warnings and `scene_memory` are not in the production build.
+  - The manual checklist below is still **Unverified**: it needs a real browser, a live AI run and the 4 GB laptop.
 - **Manual checklist (Unverified until you run it):**
   - [ ] Screen 3 -> Loading A (the warrior walks in from the left; real parts; leap) -> Screen 4 on the spider-web picture. The Return button is centred in the painted ring, and Screen 4 shows nothing but the card, the portal, the skeletons, the windows, and the spiders.
   - [ ] The portal is bottom-left and violet. The stairs and lava glow at 0.65. Bloom is off, comes on at 1 s while four skeletons come out 0.8 s apart, and goes off after the last one lands.

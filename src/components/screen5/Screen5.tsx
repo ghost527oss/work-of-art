@@ -233,7 +233,8 @@ export default function Screen5({ area, live }: Screen5Props) {
       showVictory: () => setVictory(true),
       isComplete: () => Boolean(areaCrewStore.getState().completed[area]),
       complete: () => areaCrewActions.completeWindow(area),
-      back,
+      // Through Loading A with this window's victory, which Screen 4 plays once (F17.13).
+      back: () => leave(() => shellActions.backToSkeleton([area])),
       setTimer: (fn, ms) => window.setTimeout(fn, ms),
       clearTimer: (id) => window.clearTimeout(id),
     });
