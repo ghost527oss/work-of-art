@@ -13,7 +13,7 @@ Everything below was read from `main` at `512cb51`. Items marked **Inspect first
 | Q5 | **Closed:** the dark charcoal gradient. `SCREEN4_ASSETS.loadingBg = null`, so no picture is requested. | 4.5 |
 | Q6 | After Complete, the window's spiders stay away until the next scan result. The "N left" text stays. | 13.3 |
 | Q7 | **Closed:** no control in the painted top frame. Screen 4 has no global Stop / Complete button. | 5, 12 |
-| Q8 | **Open.** Stop on one window while the run also covers other windows: stop the run, then start a new run for the other lit windows that still have work. | 11.4 |
+| Q8 | **Answered by the user (2026-12-03):** Stop on one window stops only that window; the other lit windows keep working. W10 chooses the mechanism (section 11.4). | 11.4 |
 
 ## 1. What exists today (read from the repo)
 | Need | Existing piece | Fact that shapes the design |
@@ -253,6 +253,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
   - after `updateMatrixWorld(true)`, `matrixAutoUpdate = false` on the copy and all its bones, so it is never updated again.
 - **Dispose:** stop and uncache each mixer; dispose the shared geometry, material, and texture once; remove every copy.
 
+- **W7 as built:** the URL modifier (`fbxTextureUrl` in `crewPrep.ts`) maps every picture name the FBX carries to a 1 x 1 SVG data URL, and the fur is loaded once on its own and set on the one material, so the FBX never requests a file. The model has 28 bones and 942 triangles. The Phong material is kept (shininess 38). The watcher sits at picture (1278, 104), 132 px across, rotated (1.2, 0, -0.7, `ZXY`).
+
 ### 8.2 Crawling on the sills (`src/three/spiderMotion.ts`, pure)
 - `sillCrawl(state, dt, sill)`: the position moves along the sill line between `sill.x0 + margin` and `sill.x1 - margin` at 18 to 30 px/s (seeded per spider, scaled by the map).
   - At an end the spider plays `idle` for 0.4 to 0.9 s, turns 180 degrees over 0.35 s, then plays `walk` again.
@@ -261,6 +263,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - The spider lies on the sill top, tilted about +0.45 rad toward the viewer, so its back and legs read from the front.
 - Tiny spider size is about 26 px across at map scale 1.
 - The state is plain numbers, with no allocation per step. Tests step it with fixed `dt`.
+
+- **W8 and W9 as built:** `startCrawl(sill, index, count, seed)` and `stepCrawl(state, sill, dt)` with a 10 px margin. Tiny spiders are 44 px at map scale 1, tilted 0.95 rad, and drawn at z +46.
 
 ### 8.3 Fire (`src/three/flameField.ts`)
 - **One `InstancedMesh`** of a 1 x 1.6 plane with one `ShaderMaterial`:
@@ -273,6 +277,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - **Limits:** 1 draw call and 2 triangles per flame.
 - **Reduced motion:** the time is frozen at 0, so the flames are still.
 - **Victory:** a dying spider's flames shrink to 0 over 0.3 s.
+
+- **W7 as built:** the flame picture is a 32 x 64 `DataTexture` made as a pixel array (`textures.ts`, no canvas, so Node tests can check it). Three flames per spider: the centre flame is 0.36 x the tiny size and the side flames 0.28 x.
 
 ### 8.4 Count rule (R6.3)
 `spiderCount(bugs) = bugs <= 0 ? 0 : Math.min(8, 1 + Math.floor(Math.log2(bugs)))`, in `areaBugs.ts`. The sum over the windows is capped at `tinyTotal` (32): when the sum is over the cap, each window keeps `floor(cap x share)`, at least 1 when it has bugs.
@@ -296,6 +302,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
   - W9 tunes the numbers on screenshots.
 - **The vortex point and the stair path** (top step, bottom step, ground point) are kept in world space for the emergence.
 
+- **W7 and W9 as built:** parts without positions are skipped. The spiral is a 128 x 128 `DataTexture` made as a pixel array (`textures.ts`). The portal stands at picture centre x 228, foot y 716, 330 px wide, yaw 0.78, pitch 0.12, at z -70. The emergence path is `PORTAL_PATH` in model units: door (0, 1.52, -0.82), step (0, 1.4, 0.55), ground (0, 0, 3.35).
+
 ### 9.2 Bloom controller (`src/three/bloomControl.ts`)
 - **Pure timeline:** `bloomWanted({ msSinceShown, landed, emergeVisit, reduced })` returns `emergeVisit && !reduced && msSinceShown >= 1000 && landed < 4`.
 - **`createBloom(renderer, scene, camera)`:**
@@ -304,6 +312,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - **`on(w, h)`:** sets the pixel ratio to 1, `composer.setSize(w, h)`, and the bloom resolution to `w/2 x h/2`.
 - **`off()`:** sets `composer.setSize(1, 1)` and restores the pixel ratio. Once the fourth skeleton has landed, `dispose()` frees every render target and pass. On a 1920 x 1080 screen: 2 x 8.3 MB composer targets + about 4 MB of bloom mips, about 21 MB, for about 3.4 s.
 - **Frame:** `bloomOn ? composer.render(dt) : renderer.render(scene, camera)`. The canvas stays transparent over the CSS background, because RenderPass clears to alpha 0 and the bloom composite writes alpha from brightness. W9 checks this on a screenshot.
+
+- **W7 and W9 as built:** the handle has `render(w, h)`, `warm()`, `dispose()` and `disposed`; there is no separate `on` / `off`. The scene sets pixel ratio 1 while bloom is on and restores it after. The bloom is disposed for good once four have landed, or on the first frame of a visit without emergence or with reduced motion. The layer writes `data-bloom` (`on` / `off`) and `data-landed` on `.s4-3d`, and removes both on dispose. The composer is set to pixel ratio 1 when it is made (it would otherwise copy the Loading screen's ratio). Dispose frees every pass (OutputPass included). The handle names its renderer, and a scene on a newer renderer (after a lost context) drops it.
 
 ### 9.3 Skeleton kit (`src/three/crewKit.ts`)
 - The source is the parsed warrior. Four copies are made with `SkeletonUtils.clone` and share geometry, materials, and texture.
@@ -314,6 +324,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
 - The head and chest bones are found by name, as in `studioSkeleton.ts`.
 - The height is `clamp(80, 132 x mapScale, 170)` px.
 
+- **W7 and W9 as built:** the height is 116 picture px x map scale; skeletons walk at 140 px/s. The eyes mesh `Skeleton_Warrior_Eyes` gets `emissiveIntensity` 1.4 once on its shared material.
+
 ### 9.4 Screen space (`src/three/crewSceneLayout.ts`, pure)
 - One `PerspectiveCamera` with fov 30 sits at `d = (H / 2) / tan(15°)`, so the plane z = 0 shows W x H CSS pixels.
 - `toWorld(px, py) = (px - W/2, H/2 - py, 0)`, used together with the background map.
@@ -322,6 +334,8 @@ div.s4-win[role=group][data-area][data-lit][aria-label="Frontend window"|"Fronte
   - the skeletons at z = +40;
   - the sill spiders at z = +46, in front of the skeletons' feet on the same sill;
   - the watcher at z = +20.
+
+- **W9 as built:** `pictureToWorld` and `worldToPicture` go through the background map, so a picture point at z 0 shows exactly where the CSS layers put it.
 
 ### 9.5 Skeleton states (`src/three/skeletonDirector.ts`, pure)
 ```
@@ -345,6 +359,8 @@ onSill -> (victory) jumpDown -> walking -> standing
 - **Returning from Screen 5 (R7.7):** the assigned skeletons start in `onSill` and the others in `standing`. There is no emergence and no bloom.
 - **Reduced motion (R7.9):** every state ends at once in its final pose.
 
+- **W8 as built:** phases `hidden`, `door`, `step`, `stairs`, `walk`, `idle`, `climb`, `sill`, `drop`, `drag`. `stepDirector` takes the picked index and returns `landed`. The emergence plays only when Loading A came from Studio (`screen4Ui.arrivedFrom`, set in Loading A's `onDark` and cleared once the scene starts).
+
 ### 9.6 Input: DOM hit targets (R8, R15.2)
 - `.s4-hits` holds four `<button>`s, "Skeleton 1" to "Skeleton 4", with a state description.
 - Each frame, the scene projects each skeleton's feet and head and writes `transform`, `width`, and `height` on that skeleton's button directly.
@@ -367,6 +383,16 @@ onSill -> (victory) jumpDown -> walking -> standing
 - **Dispose:** cancel the rAF and remove every listener; stop and uncache the mixers; dispose each kit (skeleton, spider, portal, flames, bloom) once; release the lease.
 - **Dev check:** the `scene_memory` log line records `renderer.info.memory` before and after.
 
+- **W9 as built:**
+  - a lost context (or another screen taking the canvas) ends the scene at once and the screen shows the skull tray; there is no second lease attempt;
+  - the 3D layer is `.s4-3d` (z 3), between the windows and the skeleton buttons (z 4). Stop and Complete are z 6, so the windows layer has no z-index and a hovered window lifts with `margin-top` (a transform would trap the controls under the 3D layer). A sill skeleton's button carries `data-area`, and hovering it keeps its window's controls showing;
+  - `scenePrep.onReleaseScreen(4, …)` lets `releaseScreen(4)` free a kit nobody took;
+  - the lights live in `crewLights.ts`. The "3D shaders" step compiles with the same five lights and ACES tone mapping (then gives Loading its tone mapping back), so Screen 4's programs are ready;
+  - `crewSceneEffect.ts` owns the kit while Screen 4 starts. A start that throws frees the kit it took, and `createCrewScene` releases its lease. A screen gone before the kit is taken frees it one task later, unless another Screen 4 (React StrictMode's second run) took it;
+  - the emergence runs on time on screen (drawn frames only), so a hidden tab does not bunch the skeletons up. Turning reduced motion on midway sends every skeleton straight to its final place;
+  - while another skeleton is picked, a tap on a sill skeleton places the picked one on that window. Keyboard focus on a sill skeleton shows the window's Stop and Complete as hover does. The lift and the fade there apply only without reduced motion;
+  - the `scene_memory` line is logged in development builds only.
+
 ## 10. Assignments (R8.5 to R8.7)
 ### 10.1 Pure store (`src/store/crewAssign.ts`)
 ```ts
@@ -380,7 +406,8 @@ interface AssignState {
   consent: boolean;                      // memory only, never saved
 }
 ```
-- Functions: `assign`, `sendBack` (refused with "Stop the run first" while the run covers that area), `pick`, `cancelPick`, `markPending`, `clearPending`, `complete`, and `litAreas`.
+- Functions (W6 builds `assign`, `sendBack`, `pick`, `cancelPick`, `countOn`, `litAreas`, and `onWindow`; W10 adds `markPending`, `clearPending`, and `complete`). `sendBack` is refused with "Stop the run first" only for the **last** skeleton on a window the run covers.
+- **W6 as built:** the store state is `{ place, picked }`. `pending`, `autoStart`, `completed`, and `consent` arrive with W10 and W13. The app store, its actions, and the save hook live in `src/hooks/useCrewAssign.ts`. Slot positions and the drop test live in `src/components/screen4/crewSlots.ts`. One input component (`SkeletonHits`) serves both the skull tray and the 3D scene. Send back is by drag off, by picking and then clicking the bare picture, or with Delete or Backspace (no extra menu on Screen 4).
 - A refusal returns `{ state, reason }`, where the state is the same object.
 
 ### 10.2 Saving (`src/store/crewAssignStorage.ts`)
@@ -416,12 +443,14 @@ interface AssignState {
 - A manual Start on Screen 5 uses a wrapped `CrewRunLive` that adds `areas: activeAreas`.
 
 ### 11.4 Stop and Complete on one window (R11.2, R11.3)
-- **`stopWindow(area)`:**
+- **`stopWindow(area)`** (Q8: only that window stops; the other lit windows keep working):
   1. mark `area` as `stopped` in the assignment store;
-  2. if the active run covers `area`, call the plain `harness.stop()`;
-  3. if the run also covered other active areas that still have findings, start a new run for exactly those areas once the stop has ended the run (`crewRun.status === 'stopped'`).
+  2. if the active run covers only `area`, call the plain `harness.stop()`;
+  3. if the run also covers other lit windows, their work must go on. W10 first reads the crew loop again (**Inspect first**) and chooses between:
+     - (a) within E1: skip the stopped area's remaining items as the loop reaches them (an `areas` filter that the loop reads per item);
+     - (b) a new exception E3, put to the user before any code: a `dropArea(area)` action that marks that area's waiting items skipped.
 
-  `autoStart` stays true for those areas.
+     Restarting the run for the other windows is not used, because it would visibly interrupt them (a new measure and audit).
 - **`completeWindow(area)`:** runs `stopWindow(area)`, then `complete([area], counts, scanRef)`, then the Screen 4 victory for that window (13.2).
 - Both are pure transitions plus one effect, tested with the existing fake crew deps.
 

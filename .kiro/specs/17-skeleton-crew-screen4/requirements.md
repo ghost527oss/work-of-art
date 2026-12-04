@@ -163,12 +163,12 @@ Replace the wireframe Screen 4 (Skeleton Crew) with a full-screen dark scene, dr
 - R8.2 **Tap or click:** the user taps a skeleton (it is marked as picked), then taps a window.
 - R8.3 **Keyboard:** every skeleton and every window is a focusable control. Enter or Space on a skeleton picks it, Enter or Space on a window places it, and Escape cancels the pick.
 - R8.4 After placement the skeleton walks to the window and jumps onto its wooden sill. A window can hold one to four skeletons, and a skeleton is on one window at a time.
-- R8.5 A skeleton can be sent back to the bottom centre by dragging it off the window or with "Send back" in its small menu. While a crew run is active, sending back a skeleton from an area the run covers is refused with the plain reason "Stop the run first".
+- R8.5 A skeleton can be sent back to the bottom centre by dragging it off the window, by picking it and then clicking the bare picture, or with Delete or Backspace on its button (no extra menu, to keep Screen 4 clear). While a crew run is active, sending back the **last** skeleton from a window the run covers is refused with the plain reason "Stop the run first"; one of several may leave, because the window stays lit.
 - R8.6 Assignments are saved with the session, and restored after a refresh and when returning from Screen 3 or Screen 5.
 - R8.7 Each assignment, refusal, and send-back is announced in a polite live region.
 
 ### R9 Automation only on assigned windows (exception E1, approved)
-- R9.1 Placing the first skeleton when no run is active starts the crew run for the areas that have skeletons, in Review mode, using the user's current consent tick. AI items without consent are skipped with the existing plain reason (Q3 working answer).
+- R9.1 Placing the first skeleton when no run is active starts the crew run for the areas that have skeletons, in Review mode, using the user's current consent tick. AI items without consent are skipped with the existing plain reason (Q3 working answer). Until W10 is built, placing a skeleton only lights its window.
 - R9.2 The run's queue contains only findings of the assigned areas (for Security, the R5.5 set). A window without a skeleton never has items in the run.
 - R9.3 Placing a skeleton on another window while a run is active does not change the running queue. That window lights up, shows "Waiting for the current run", and its area is included in the next run. When the current run **finishes** by itself, a new run starts for the waiting areas. After a stop of any kind, no new run starts by itself.
 - R9.4 Everything else about the run is unchanged: Review and Autopilot, the Autopilot confirmation, approve / reject, the quota pause and Continue, the per-error retry cap, Undo run, the narration, and the AI adapter in mock or live mode.
@@ -199,7 +199,7 @@ Replace the wireframe Screen 4 (Skeleton Crew) with a full-screen dark scene, dr
 - R11.1 **On Screen 4** there is no global Stop / Complete button. Each lit window has its own Stop and Complete (R5.7).
 - R11.2 **Stop on a window** stops the automation for that window's area:
   - when the active run covers only that area, the run stops (the existing Normal Stop: applied changes stay, and the bookmark is cleared);
-  - when the active run also covers other lit windows, the run stops and a new run starts at once for the other lit windows that still have work (E1 `areas` option; nothing else in the loop changes; open question Q8);
+  - **Q8 answered by the user (2026-12-03): Stop on one window stops only that window; every other window with a skeleton keeps working.** When the active run also covers other lit windows, their work goes on without them being stopped. How the crew loop does this (it runs one queue at a time) is settled in W10, within the approved E1 change or with a new exception E3 put to the user first;
   - the stopped window stays lit with its skeleton(s) on the sill, and its count line says "Stopped". It is left out of automatic runs until a skeleton is placed on it again, or a run is started for it on Screen 5.
 - R11.3 **Complete on a window** does what Stop does for that area, then marks the area complete and plays the Screen 4 victory for that window (R12). It never claims fixes that did not happen: when findings remain, the window shows "N left" as text after the victory.
 - R11.4 **On Screen 5**, a translucent round button in the top-right corner opens a small menu with three choices, in this order:
@@ -296,4 +296,4 @@ W3 moves the run controls onto the existing Screen 5 page in the same commit tha
 ## 8. Open questions for the user
 - Q5 and Q7 are closed (2026-12-03): gradient loading screens, and no control in the painted top frame.
 - Q2, Q3, Q4, and Q6 keep their working answers in design section 0 unless the user changes them.
-- **Q8** Stop on one window while the same run also covers other windows: the design stops the run and starts a new run at once for the other lit windows (R11.2). This is because the crew loop runs one queue at a time, and Phase 4 allows only the E1 and E2 changes to it. Is that acceptable?
+- **Q8 (answered 2026-12-03):** Stop on one window stops only that window; the other windows with skeletons keep working (R11.2).

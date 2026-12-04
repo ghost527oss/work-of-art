@@ -113,9 +113,9 @@ describe('Screen 4 is minimal', () => {
     expect(m).toContain('--bg-s:1.00000');
   });
   it('has nothing else: no run controls, pop-up buttons, Stop bar, or global Stop / Complete', () => {
-    // Only the Return button and the four window frames (F17.4); Stop and Complete appear only on a lit window.
+    // Only the four window frames (F17.4), the four skeletons (F17.6) and the Return button; Stop and Complete appear only on a lit window.
     const names = [...m.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((x) => x[1]);
-    expect(names).toEqual(['Frontend: place a skeleton here first', 'Backend: place a skeleton here first', 'APIs &amp; Data: place a skeleton here first', 'Security: place a skeleton here first', 'Return to Studio']);
+    expect(names).toEqual(['Frontend: place a skeleton here first', 'Backend: place a skeleton here first', 'APIs &amp; Data: place a skeleton here first', 'Security: place a skeleton here first', 'Skeleton 1', 'Skeleton 2', 'Skeleton 3', 'Skeleton 4', 'Return to Studio']);
     for (const t of ['stop-bar', 'run-panel-heading', 'Crew narration', 'Resume', 'What was', 'Approve', 'Complete', 'Command', 'Worker slots', 'class="sandbox']) expect(m).not.toContain(t);
     expect(m).not.toMatch(/>Preview</); // the card is labelled "Preview of ...", but there is no Preview button
   });

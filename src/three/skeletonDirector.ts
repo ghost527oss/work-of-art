@@ -1,0 +1,263 @@
+// @node: F17.8
+// What each Screen 4 skeleton does, frame by frame: pure state and numbers (no three.js objects), so tests can step
+// it with a fixed dt. Positions are the feet point in picture px of screen4-bg.webp, plus a depth `z` in picture px
+// (+ toward the camera). The scene turns them into 3D.
+//
+// Emergence (the visit from Screen 3): skeleton i appears at 1000 + 800 i ms in the portal's arch, behind the
+// violet vortex, steps out onto the top step, jumps down the stairs to the ground, and walks to its waiting slot at
+// the bottom centre. Waiting, it plays Idle_A and looks around now and then (left, right, up toward the windows,
+// back to the centre). Placed on a window, it walks under it and jumps up onto the wooden sill (Idle_B there).
+// Sent back, it jumps down and walks home. Dragged, it hangs under the pointer. With reduced motion every move ends
+// at once in its final place. Picking or dragging stops the look-around. The states are updated in place; only the look-around returns two small numbers.
+import { SCREEN4_3D } from '../config/screen4Limits';
+import { seeded } from './flameField';
+import { GROUND_FEET_Y } from '../components/screen4/crewSlots';
+
+const E = SCREEN4_3D.emerge;
+const K = SCREEN4_3D.skeleton;
+const L = SCREEN4_3D.look;
+
+export type Phase = 'hidden' | 'door' | 'step' | 'stairs' | 'walk' | 'idle' | 'climb' | 'sill' | 'drop' | 'drag';
+export type Clip = 'Idle_A' | 'Idle_B' | 'Walking_A' | 'Jump_Start' | 'Jump_Idle' | 'Jump_Land';
+
+export interface P3 { x: number; y: number; z: number }
+
+/** Where the emergence goes, in picture px (+ depth): the arch, the top step, and the ground in front of the stairs. */
+export interface PortalPath { door: P3; step: P3; ground: P3 }
+
+export interface Home { x: number; y: number; onSill: boolean }
+
+export interface SkelState {
+  id: number;
+  phase: Phase;
+  /** Seconds in this phase. */
+  t: number;
+  x: number; y: number; z: number;
+  scale: number;
+  /** Body turn: 0 faces the camera, +PI/2 walks right, -PI/2 walks left. */
+  yaw: number;
+  clip: Clip;
+  /** Head and chest turn added after the animation (look-around): yaw and pitch, radians. */
+  lookYaw: number;
+  lookPitch: number;
+  /** Jump / climb / drop start and end. */
+  ax: number; ay: number; az: number;
+  bx: number; by: number; bz: number;
+  /** Where it is heading (its home); `onSill` when the home is a sill. */
+  hx: number; hy: number; hSill: boolean;
+  /** Look-around: seconds waiting, and the seed of its schedule. */
+  wait: number;
+  seed: number;
+}
+
+export interface DirectorInput {
+  dt: number;
+  /** Milliseconds since the screen showed. */
+  ms: number;
+  emergeVisit: boolean;
+  reduced: boolean;
+  homes: readonly Home[];
+  drag: { index: number; x: number; y: number } | null;
+  /** The picked skeleton's index (0 to 3): it stops looking around and faces front until the pick ends. */
+  picked: number | null;
+  path: PortalPath | null;
+}
+
+export const GROUND_Z = 40;
+
+export function emergeStartMs(i: number): number {
+  return SCREEN4_3D.bloom.startMs + i * E.gapMs;
+}
+
+/** Start states. On the emergence visit everyone starts hidden; without a portal (path null at that time) the hidden
+ * phase sends each straight home on the first step. */
+export function initialStates(homes: readonly Home[], emergeVisit: boolean, reduced: boolean): SkelState[] {
+  return homes.map((h, i) => {
+    const emerge = emergeVisit && !reduced;
+    const s: SkelState = {
+      id: i + 1, phase: emerge ? 'hidden' : h.onSill ? 'sill' : 'idle', t: 0, x: h.x, y: h.y, z: GROUND_Z, scale: 1, yaw: 0,
+      clip: h.onSill ? 'Idle_B' : 'Idle_A', lookYaw: 0, lookPitch: 0,
+      ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, hx: h.x, hy: h.y, hSill: h.onSill, wait: 0, seed: 101 + i * 37,
+    };
+    return s;
+  });
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const ease = (u: number) => u * u * (3 - 2 * u);
+
+function setJump(s: SkelState, toX: number, toY: number, toZ: number, phase: Phase) {
+  s.ax = s.x; s.ay = s.y; s.az = s.z; s.bx = toX; s.by = toY; s.bz = toZ;
+  s.phase = phase;
+  s.t = 0;
+}
+
+/** Jump clips over a jump of `dur` seconds: crouch, air, land. */
+export function jumpClip(t: number, dur: number): Clip {
+  if (t < 0.25) return 'Jump_Start';
+  if (t > dur - 0.3) return 'Jump_Land';
+  return 'Jump_Idle';
+}
+
+/** A parabola from a to b with an arc of `arc` px above the higher end. */
+function arcAt(s: SkelState, u: number, arc: number) {
+  const e = ease(u);
+  s.x = s.ax + (s.bx - s.ax) * e;
+  s.z = s.az + (s.bz - s.az) * e;
+  const top = Math.min(s.ay, s.by) - arc;
+  // y goes a -> top -> b (screen y grows downward)
+  s.y = (1 - u) * (1 - u) * s.ay + 2 * (1 - u) * u * top + u * u * s.by;
+}
+
+/** The look-around schedule: which look (0 left, 1 right, 2 up, 3 centre) is current after `wait` seconds, and how far into it. */
+export function lookAt(wait: number, seed: number): { yaw: number; pitch: number } {
+  const r = seeded(seed);
+  let t = 1 + r() * 1.5; // the first look comes 1 to 2.5 s after it stops
+  let prev = { yaw: 0, pitch: 0 };
+  for (let k = 0; k < 64; k++) {
+    const kind = k % 4;
+    const target = kind === 0 ? { yaw: -L.yaw, pitch: 0.08 } : kind === 1 ? { yaw: L.yaw, pitch: 0.08 } : kind === 2 ? { yaw: 0.15, pitch: L.up } : { yaw: 0, pitch: 0 };
+    if (wait < t) return prev;
+    if (wait < t + L.easeS) {
+      const u = ease((wait - t) / L.easeS);
+      return { yaw: prev.yaw + (target.yaw - prev.yaw) * u, pitch: prev.pitch + (target.pitch - prev.pitch) * u };
+    }
+    prev = target;
+    t += L.easeS + L.gapMinS + r() * (L.gapMaxS - L.gapMinS);
+  }
+  return prev;
+}
+
+function towardHome(s: SkelState, h: Home, reduced: boolean) {
+  const moved = h.x !== s.hx || h.y !== s.hy || h.onSill !== s.hSill;
+  s.hx = h.x; s.hy = h.y; s.hSill = h.onSill;
+  if (!moved) return;
+  if (reduced) { s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.phase = h.onSill ? 'sill' : 'idle'; s.clip = h.onSill ? 'Idle_B' : 'Idle_A'; s.yaw = 0; return; }
+  if (s.phase === 'sill' || s.phase === 'climb') setJump(s, s.x, groundY(), GROUND_Z, 'drop');
+  else if (s.phase === 'idle' || s.phase === 'walk') { s.phase = 'walk'; s.t = 0; }
+}
+
+/** Feet y on the ground band. */
+export function groundY(): number {
+  return GROUND_FEET_Y;
+}
+
+/** One frame for every skeleton. Mutates the states in place (no allocation) and returns how many have landed. */
+export function stepDirector(states: SkelState[], i: DirectorInput): number {
+  let landed = 0;
+  for (let k = 0; k < states.length; k++) {
+    const s = states[k]!;
+    const h = i.homes[k]!;
+    // Dragged: hang under the pointer; the drop decides where it goes next.
+    if (i.drag && i.drag.index === k) {
+      s.phase = 'drag'; s.t = 0; s.x = i.drag.x; s.y = i.drag.y + 30; s.z = GROUND_Z + 20; s.clip = 'Jump_Idle'; s.yaw = 0; s.scale = 1;
+      s.lookYaw = 0; s.lookPitch = 0;
+      landed++;
+      continue;
+    }
+    // Reduced motion (also when it is turned on midway): any move ends at once in its final place.
+    if (i.reduced && s.phase !== 'idle' && s.phase !== 'sill' && s.phase !== 'drag') {
+      s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.scale = 1; s.yaw = 0; s.t = 0;
+      s.hx = h.x; s.hy = h.y; s.hSill = h.onSill;
+      s.phase = h.onSill ? 'sill' : 'idle';
+      s.clip = h.onSill ? 'Idle_B' : 'Idle_A';
+    }
+    if (s.phase === 'drag') {
+      // Released: jump onto its sill, or drop to the ground and walk home.
+      s.hx = h.x; s.hy = h.y; s.hSill = h.onSill;
+      if (i.reduced) { s.x = h.x; s.y = h.y; s.z = GROUND_Z; s.phase = h.onSill ? 'sill' : 'idle'; }
+      else if (h.onSill) setJump(s, h.x, h.y, GROUND_Z, 'climb');
+      else setJump(s, s.x, Math.max(s.y, groundY()), GROUND_Z, 'drop');
+    } else if (s.phase !== 'hidden' && s.phase !== 'door' && s.phase !== 'step' && s.phase !== 'stairs') {
+      towardHome(s, h, i.reduced);
+    }
+    s.t += i.dt;
+    switch (s.phase) {
+      case 'hidden': {
+        if (!i.path) { s.phase = h.onSill ? 'sill' : 'idle'; break; }
+        if (i.ms >= emergeStartMs(k)) { s.phase = 'door'; s.t = 0; s.x = i.path.door.x; s.y = i.path.door.y; s.z = i.path.door.z; s.scale = 0.75; }
+        break;
+      }
+      case 'door': {
+        const p = i.path!;
+        s.clip = 'Walking_A';
+        s.yaw = Math.atan2(p.step.x - p.door.x, p.step.z - p.door.z);
+        if (s.t >= E.doorS) { s.phase = 'step'; s.t = 0; s.ax = p.door.x; s.ay = p.door.y; s.az = p.door.z; s.bx = p.step.x; s.by = p.step.y; s.bz = p.step.z; }
+        break;
+      }
+      case 'step': {
+        const u = clamp01(s.t / E.stepS);
+        s.x = s.ax + (s.bx - s.ax) * u; s.y = s.ay + (s.by - s.ay) * u; s.z = s.az + (s.bz - s.az) * u;
+        s.scale = 0.75 + 0.25 * u;
+        s.clip = 'Walking_A';
+        if (u >= 1) setJump(s, i.path!.ground.x, i.path!.ground.y, i.path!.ground.z, 'stairs');
+        break;
+      }
+      case 'stairs': {
+        const u = clamp01(s.t / E.stairsS);
+        arcAt(s, u, E.jumpArcPx);
+        s.scale = 1;
+        s.clip = jumpClip(s.t, E.stairsS);
+        if (u >= 1) { s.phase = 'walk'; s.t = 0; s.z = GROUND_Z; s.hx = h.x; s.hy = h.y; s.hSill = h.onSill; }
+        break;
+      }
+      case 'drop': {
+        const u = clamp01(s.t / K.dropS);
+        arcAt(s, u, 18);
+        s.clip = jumpClip(s.t, K.dropS);
+        s.yaw = 0;
+        if (u >= 1) { s.phase = 'walk'; s.t = 0; }
+        break;
+      }
+      case 'walk': {
+        const targetX = h.x;
+        const targetY = h.onSill ? groundY() : h.y;
+        const dx = targetX - s.x;
+        const dy = targetY - s.y;
+        const d = Math.hypot(dx, dy);
+        const stepLen = K.walkPxPerS * i.dt;
+        s.clip = 'Walking_A';
+        s.z += (GROUND_Z - s.z) * Math.min(1, i.dt * 3); // from the stairs' depth back to the ground line
+        if (d <= Math.max(1, stepLen)) {
+          s.x = targetX; s.y = targetY;
+          if (h.onSill) setJump(s, h.x, h.y, GROUND_Z, 'climb');
+          else { s.phase = 'idle'; s.t = 0; s.wait = 0; s.yaw = 0; s.clip = 'Idle_A'; }
+        } else {
+          s.x += (dx / d) * stepLen;
+          s.y += (dy / d) * stepLen;
+          s.yaw = Math.atan2(dx, Math.abs(dy) * 0.4);
+        }
+        break;
+      }
+      case 'climb': {
+        const u = clamp01(s.t / K.climbS);
+        arcAt(s, u, 30);
+        s.clip = jumpClip(s.t, K.climbS);
+        s.yaw = 0;
+        if (u >= 1) { s.phase = 'sill'; s.t = 0; s.clip = 'Idle_B'; }
+        break;
+      }
+      case 'sill': {
+        s.x = h.x; s.y = h.y; s.clip = 'Idle_B'; s.yaw = 0;
+        break;
+      }
+      case 'idle': {
+        s.clip = 'Idle_A';
+        s.yaw = 0;
+        // Picked: the schedule starts again from the beginning once the pick ends.
+        s.wait = i.picked === k ? 0 : s.wait + i.dt;
+        break;
+      }
+      default:
+        break;
+    }
+    // Look around only while waiting at the bottom, not while picked, and never with reduced motion.
+    if (s.phase === 'idle' && !i.reduced && i.picked !== k) {
+      const l = lookAt(s.wait, s.seed);
+      s.lookYaw = l.yaw; s.lookPitch = l.pitch;
+    } else { s.lookYaw = 0; s.lookPitch = 0; }
+    if (s.phase !== 'hidden' && s.phase !== 'door' && s.phase !== 'step' && s.phase !== 'stairs') landed++;
+  }
+  return landed;
+}
+

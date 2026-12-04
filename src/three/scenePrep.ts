@@ -1,6 +1,7 @@
 // @node: F1.7
 // @node: F17.2 (Screen 4's pictures are prepared by Loading A; Screen 5 adds its parts in F17.11 and F17.12)
 // @node: F17.3 (`task` parts: real work that is not a download, such as loading a screen's code chunk)
+// @node: F17.7 (Screen 4's 3D kit parts; releaseScreen also frees what a screen's own loaders hold)
 // Phase 4: staged preparation of the next screens' heavy parts (3D models, textures, images),
 // so a later screen opens without a long freeze and a 4 GB laptop never holds every screen's
 // parts at once.
@@ -74,6 +75,13 @@ export const PREP_PARTS: readonly PrepPart[] = [
     const [{ previewCardFor }, { studioStore }] = await Promise.all([import('../preview/previewCard'), import('../store/useStudioStore')]);
     previewCardFor(studioStore.getState());
   } },
+  // @node: F17.7 The 3D kit, one real step at a time (crewPrep.ts holds the result until Screen 4 takes it).
+  { id: 's4-portal', screen: 4, kind: 'task', url: 'task:s4-portal', label: 'Portal', run: async (s) => { await (await import('./crewPrep')).loadPortal(s); } },
+  { id: 's4-skeleton', screen: 4, kind: 'task', url: 'task:s4-skeleton', label: 'Skeleton model', run: async (s) => { await (await import('./crewPrep')).loadSkeletonModel(s); } },
+  { id: 's4-moves', screen: 4, kind: 'task', url: 'task:s4-moves', label: 'Skeleton moves', run: async (s) => { await (await import('./crewPrep')).loadRig('general', s); } },
+  { id: 's4-walk', screen: 4, kind: 'task', url: 'task:s4-walk', label: 'Walk and jump moves', run: async (s) => { await (await import('./crewPrep')).loadRig('movement', s); } },
+  { id: 's4-spider', screen: 4, kind: 'task', url: 'task:s4-spider', label: 'Spider and fur', run: async (s) => { await (await import('./crewPrep')).loadSpider(s); } },
+  { id: 's4-shaders', screen: 4, kind: 'task', url: 'task:s4-shaders', label: '3D shaders', run: async (s) => { await (await import('./crewPrep')).compileKit(s); } },
 ];
 
 /** Screen 3 opened: close the decoded copies of its pictures (the page shows them from the cache). */
@@ -214,8 +222,19 @@ export function takeDecoded(url: string): Decoded | undefined {
   return d;
 }
 
+const releasers = new Map<PrepScreen, Set<() => void>>();
+
+/** A screen's own loaders (for example the Screen 4 3D kit) register what releaseScreen must also free. */
+export function onReleaseScreen(screen: PrepScreen, fn: () => void): () => void {
+  const set = releasers.get(screen) ?? new Set();
+  set.add(fn);
+  releasers.set(screen, set);
+  return () => { set.delete(fn); };
+}
+
 /** Free every decoded part of a screen that is no longer next (bitmaps are closed). */
 export function releaseScreen(screen: PrepScreen, list?: readonly PrepPart[]): void {
+  for (const fn of releasers.get(screen) ?? []) fn();
   for (const part of partsFor(screen, list)) {
     const d = decoded.get(part.url);
     if (d?.kind === 'image') d.bitmap.close();

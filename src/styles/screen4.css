@@ -179,10 +179,11 @@
    the count line below. Dim: darkened wood, charcoal opening. Lit: a golden-amber halo that follows the wood (drop-shadow
    on the picture) and a golden light in the opening. Hover / focus on a lit window lifts it and shows Stop and Complete. */
 
+/* No z-index here and no transform on .s4-win: neither may make a stacking context, so Stop and Complete (z 6) can
+   rise above the 3D layer (z 3) and the skeleton buttons (z 4) while the frame itself stays under the 3D skeletons. */
 .s4-windows {
   position: absolute;
   inset: 0;
-  z-index: 2;
   pointer-events: none;
 }
 
@@ -193,7 +194,7 @@
   width: calc(var(--w) * var(--bg-s) * 1px);
   height: calc(var(--w) * var(--bg-s) * 1px);
   pointer-events: auto;
-  transition: transform 180ms ease-out;
+  transition: margin-top 180ms ease-out;
 }
 
 .s4-win-frame {
@@ -286,7 +287,7 @@
 /* Hover or keyboard focus on a lit window: lift it a little and show Stop and Complete. */
 .s4-win[data-lit='true']:hover,
 .s4-win[data-lit='true']:focus-within {
-  transform: translateY(-6px);
+  margin-top: -6px;
 }
 
 .s4-win[data-lit='true']:hover .s4-win-img,
@@ -296,6 +297,7 @@
 
 .s4-win-actions {
   position: absolute;
+  z-index: 6;
   left: 50%;
   top: 27%;
   translate: -50% 0;
@@ -312,6 +314,32 @@
   opacity: 1;
   visibility: visible;
   transition: opacity 140ms ease-out, visibility 0s;
+}
+
+/* A sill skeleton's button lies over its window's opening, so the window loses :hover there. Hovering or focusing
+   that button keeps the window's Stop and Complete showing (F17.9). The lift and the fade only without reduced motion. */
+.s4-root:has(.s4-skel[data-area='frontend']:is(:hover, :focus-visible)) .s4-win[data-area='frontend'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='backend']:is(:hover, :focus-visible)) .s4-win[data-area='backend'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='api_data']:is(:hover, :focus-visible)) .s4-win[data-area='api_data'][data-lit='true'] .s4-win-actions,
+.s4-root:has(.s4-skel[data-area='security']:is(:hover, :focus-visible)) .s4-win[data-area='security'][data-lit='true'] .s4-win-actions {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .s4-root:has(.s4-skel[data-area='frontend']:is(:hover, :focus-visible)) .s4-win[data-area='frontend'][data-lit='true'],
+  .s4-root:has(.s4-skel[data-area='backend']:is(:hover, :focus-visible)) .s4-win[data-area='backend'][data-lit='true'],
+  .s4-root:has(.s4-skel[data-area='api_data']:is(:hover, :focus-visible)) .s4-win[data-area='api_data'][data-lit='true'],
+  .s4-root:has(.s4-skel[data-area='security']:is(:hover, :focus-visible)) .s4-win[data-area='security'][data-lit='true'] {
+    margin-top: -6px;
+  }
+
+  .s4-root:has(.s4-skel[data-area='frontend']:is(:hover, :focus-visible)) .s4-win[data-area='frontend'][data-lit='true'] .s4-win-actions,
+  .s4-root:has(.s4-skel[data-area='backend']:is(:hover, :focus-visible)) .s4-win[data-area='backend'][data-lit='true'] .s4-win-actions,
+  .s4-root:has(.s4-skel[data-area='api_data']:is(:hover, :focus-visible)) .s4-win[data-area='api_data'][data-lit='true'] .s4-win-actions,
+  .s4-root:has(.s4-skel[data-area='security']:is(:hover, :focus-visible)) .s4-win[data-area='security'][data-lit='true'] .s4-win-actions {
+    transition: opacity 140ms ease-out, visibility 0s;
+  }
 }
 
 .s4-win-act {
@@ -362,7 +390,7 @@
   }
   .s4-win[data-lit='true']:hover,
   .s4-win[data-lit='true']:focus-within {
-    transform: none;
+    margin-top: 0;
   }
 }
 
@@ -417,7 +445,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 1;
   pointer-events: none;
   overflow: visible;
 }
@@ -446,4 +473,82 @@
 
 .s4-strand--lit .s4-strand__glow {
   stroke: rgba(255, 210, 122, 0.2);
+}
+
+/* ---------- @node: F17.6 The four skeleton controls ----------
+   Tray (no 3D): a round skull button whose bottom centre is the skeleton's feet point (--fx, --fy in picture px).
+   3D (F17.9): a transparent button the scene moves over its skeleton every frame. Picked: a gold ring. */
+
+.s4-hits {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.s4-skel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 40% 40% 12px 12px;
+  color: var(--s3-text);
+}
+
+.s4-skel:active {
+  cursor: grabbing;
+}
+
+.s4-hits--tray .s4-skel {
+  --size: max(40px, calc(52px * var(--bg-s)));
+  left: calc(var(--bg-x) + var(--fx) * var(--bg-s) * 1px - var(--size) / 2);
+  top: calc(var(--bg-y) + var(--fy) * var(--bg-s) * 1px - var(--size));
+  width: var(--size);
+  height: var(--size);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--s3-line-hi);
+  background: radial-gradient(circle at 50% 40%, #232326, #0c0c0e);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+  transition: left 220ms ease-out, top 220ms ease-out;
+}
+
+.s4-skel:focus-visible {
+  outline: 2px solid var(--s3-gold-hi);
+  outline-offset: 3px;
+}
+
+.s4-skel[data-picked='true'] {
+  outline: 2px dashed var(--s3-gold-hi);
+  outline-offset: 4px;
+  box-shadow: 0 0 16px 2px rgba(255, 196, 90, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s4-hits--tray .s4-skel {
+    transition: none;
+  }
+}
+
+/* ---------- @node: F17.9 The 3D layer: the shared canvas over the picture and the windows, under the skeleton buttons ---------- */
+.s4-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.s4-3d canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
 }

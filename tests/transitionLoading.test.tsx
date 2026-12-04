@@ -57,9 +57,9 @@ describe('progress share (real parts only)', () => {
 });
 
 describe('the parts are real', () => {
-  it('Screen 4 decodes its two pictures, loads its code (F17.3) and computes its window data (F17.4) and the preview card (F17.5); the files exist; Screen 5 has no parts until its tasks add them', () => {
+  it('Screen 4 decodes its two pictures, loads its code (F17.3), computes its window data (F17.4) and the preview card (F17.5), and prepares the 3D kit (F17.7); the files exist; Screen 5 has no parts until its tasks add them', () => {
     const four = partsFor(4);
-    expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image'], ['s4-code', 'task'], ['s4-data', 'task'], ['s4-card', 'task']]);
+    expect(four.map((p) => [p.id, p.kind])).toEqual([['s4-bg', 'image'], ['s4-window', 'image'], ['s4-code', 'task'], ['s4-data', 'task'], ['s4-card', 'task'], ['s4-portal', 'task'], ['s4-skeleton', 'task'], ['s4-moves', 'task'], ['s4-walk', 'task'], ['s4-spider', 'task'], ['s4-shaders', 'task']]);
     for (const p of four.filter((x) => x.kind !== 'task')) expect(existsSync(pub(p.url))).toBe(true);
     expect(partsFor(5)).toEqual([]);
   });
@@ -114,7 +114,8 @@ describe('wiring (source checks)', () => {
     expect(src).toContain('ctl.abort()');
   });
   it('shows the target after the fade, and Back cancels and returns', () => {
-    expect(src).toContain('onDark: () => shellActions.loadingDone()');
+    // Loading A notes where it came from (only Studio plays the emergence, F17.8) and then shows the screen.
+    expect(src).toContain('onDark: () => { if (target === 4) setArrivedFrom(view.from.screen); shellActions.loadingDone(); }');
     expect(src).toMatch(/function back\(\) \{\s*abortRef\.current\?\.abort\(\);\s*releaseScreen\(target\);/);
     expect(src).toContain('shellActions.loadingBack()');
   });

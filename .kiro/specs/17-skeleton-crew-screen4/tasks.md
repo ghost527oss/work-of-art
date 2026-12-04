@@ -1,7 +1,7 @@
 # Tasks: 17 skeleton-crew-screen4 (Phase 4)
 
 These tasks build `design.md` to meet `requirements.md`; both are in this folder. Every task uses `plan_id: P4-S4` and the F17 nodes in `traceability/PLAN.md`. Active product phase: **Phase 4**.
-Status: **W1 and W2 built (PR #19). W3 to W5 approved ("Go W3 to W5", 2026-12-03)** after the minimal Screen 4 revision. E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
+Status: **W1 to W5 built (PR #19). W6 to W9 approved ("Go W6 to W9", 2026-12-03).** E1 and E2 are approved. Every other task waits for its own "Go". Task ids are **W1 to W15**.
 
 ## How each task runs
 1. **Wait for your explicit "Go" naming the task**, or a group such as "Go W3 to W5". A "Go" covers only the tasks it names.
@@ -26,7 +26,7 @@ Rules for every task:
 - Later sub-phases use `feat/phase4-screen4-*` branches. Nothing is committed directly to `main`.
 
 ## Assets (supplied in `public/asset/screen4/`)
-`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Q5 and Q7 are closed. Q8 (Stop on one window of a multi-window run) is open.
+`screen4-bg.webp`, `window-frame.png`, `portal.glb`, `AggressiveAnimal_Spider.fbx`, `spider_fur.png`. Facts are in requirements 2.1. Q5, Q7, and Q8 are closed (Q8: Stop on one window stops only that window; the others keep working).
 
 ## Task index
 | # | Node | Sub-phase | Goal | Depends on |
@@ -161,7 +161,8 @@ Rules for every task:
   - `tests/flameField.test.ts`: one draw object, capacity 96, and the per-instance attributes vary.
 
   All of these run in Node: three.js geometry and FBX parsing need no WebGL, and fake textures stand in for images.
-- **Verify:** `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
+- **As built:** `src/three/textures.ts` (spiral and flame as pixel arrays) and `onReleaseScreen` in `scenePrep.ts`. Six Loading A parts: Portal, Skeleton model, Skeleton moves, Walk and jump moves, Spider and fur, 3D shaders (Screen 4 has 11 parts). The FBX's picture names go to a blank image, and the fur is loaded once on its own. The kit tests parse the shipped files in Node through `tests/helpers/crewAssets.ts`.
+- **Verify:** `npx vitest run tests/portalKit.test.ts tests/spiderKit.test.ts tests/crewKit.test.ts tests/flameField.test.ts tests/bloomControl.test.ts tests/scenePrepTasks.test.ts && npm run typecheck && npm run build`
 
 ## W8 (F17.8) Motion and timing (pure)
 - **Scope:** `src/three/{spiderMotion,skeletonDirector,bloomControl}.ts` (the pure parts).
@@ -169,6 +170,7 @@ Rules for every task:
   - `tests/emergeTimeline.test.ts`: the starts are 1000, 1800, 2600, and 3400 ms; bloom is off before 1000 ms, on from 1000 ms, and off after the fourth landing; it is never on for the return visit or with reduced motion;
   - `tests/lookAround.test.ts`: the order is left, right, up, centre; the gaps are 2.5 to 4 s; it is seeded and stops when picked;
   - `tests/spiderMotion.test.ts`: crawling stays on the sill for 10,000 steps, turns at the ends, has no allocation, and is seeded.
+- **As built:** `stepDirector` takes the picked index, so picking stops the look-around and restarts its schedule afterwards.
 - **Verify:** `npx vitest run tests/emergeTimeline.test.ts tests/lookAround.test.ts tests/spiderMotion.test.ts && npm run typecheck`
 
 ## W9 (F17.9) Screen 4 3D scene
@@ -182,7 +184,12 @@ Rules for every task:
   6. Handle context loss and fall back to the skull tray.
   7. Dispose, and write the `scene_memory` log line.
 - **Tests:** `tests/crewSceneLayout.test.ts` and `tests/screen4Scene.test.ts` (fake renderer and kits: one lease, bloom on and off calls at the right times, the watcher never updated, the pause rules, and dispose counts).
-- **Verify:** `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
+- **As built:**
+  - also changed: `screen4Ui.ts` (`arrivedFrom`), `TransitionLoading.tsx` (sets it in `onDark`), and `screen4.css` (the 3D layer, Stop and Complete above it);
+  - there is no Preview pop-up on Screen 4, so only the hidden tab pauses the loop;
+  - a lost context goes to the skull tray at once;
+  - after review: `crewLights.ts` (one light rig for compiling and drawing), `crewSceneEffect.ts` (kit ownership while Screen 4 starts and stops), `tapAction` in `SkeletonHits.tsx`; tests `tests/bloomControl.test.ts` and `tests/crewSceneEffect.test.ts`.
+- **Verify:** `npx vitest run tests/crewSceneLayout.test.ts tests/screen4Scene.test.ts tests/crewSceneEffect.test.ts tests/emergeTimeline.test.ts && npm run typecheck && npm run build`
 - **Screenshots:**
   - at 0.5 s: no bloom, the portal violet and glowing at 0.65;
   - at 1.5 s and 3.0 s: bloom on, skeletons coming out;
