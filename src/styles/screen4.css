@@ -350,14 +350,20 @@
   filter: drop-shadow(0 0 calc(22px * var(--bg-s)) rgba(255, 186, 72, 0.85)) drop-shadow(0 0 4px rgba(255, 220, 150, 1));
 }
 
+/* @node: F17.4 Phase 5 D6: Stop and Complete sit in one row under the sill (below the bug count line), never over the
+   frame, so a click on the window itself always opens it. The padding on top is part of the buttons' box: it keeps
+   the window's hover unbroken between the frame and the buttons, and the count line (which takes no pointer events)
+   shows through it. */
 .s4-win-actions {
   position: absolute;
   z-index: 6;
   left: 50%;
-  top: 27%;
+  top: 100%;
   translate: -50% 0;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  justify-content: center;
+  padding-top: max(22px, calc(26px * var(--bg-s)));
   gap: max(4px, calc(6px * var(--bg-s)));
   opacity: 0;
   visibility: hidden;

@@ -1,29 +1,7 @@
 // @node: F17.7
-// Small textures made in code as plain pixel arrays (no canvas, no DOM, no file): the portal's three-armed spiral
-// and the spiders' flame. Built once per Screen 4 visit and freed with the kit. The pixel makers are pure.
+// Small textures made in code as plain pixel arrays (no canvas, no DOM, no file): the spiders' flame
+// and the Screen 5 floor. Built once per Screen 4 visit and freed with the kit. The pixel makers are pure.
 import { DataTexture, LinearFilter, RGBAFormat, SRGBColorSpace, UnsignedByteType } from 'three';
-
-/** A three-armed spiral, white on black, brighter towards the rim, as RGBA bytes (size x size). */
-export function spiralPixels(size = 128, arms = 3): Uint8Array {
-  const px = new Uint8Array(size * size * 4);
-  const c = (size - 1) / 2;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (x - c) / c;
-      const dy = (y - c) / c;
-      const r = Math.hypot(dx, dy);
-      const a = Math.atan2(dy, dx);
-      const swirl = 0.5 + 0.5 * Math.sin(arms * a + 9 * r);
-      const core = Math.exp(-r * 2.4) * 0.35;
-      const rim = Math.max(0, 1 - Math.abs(r - 0.86) * 7) * 0.7;
-      const v = Math.min(1, (swirl * 0.75 + 0.15) * Math.min(1, r * 1.6) + rim + core);
-      const i = (y * size + x) * 4;
-      const b = Math.round(255 * Math.max(0, v));
-      px[i] = b; px[i + 1] = b; px[i + 2] = b; px[i + 3] = 255;
-    }
-  }
-  return px;
-}
 
 /** A soft teardrop flame: white-yellow core, orange, red edge, transparent outside (w x h, tip at the top). */
 export function flamePixels(w = 32, h = 64): Uint8Array {
@@ -54,10 +32,6 @@ function texture(px: Uint8Array, w: number, h: number): DataTexture {
   t.generateMipmaps = false;
   t.needsUpdate = true;
   return t;
-}
-
-export function makeSpiralTexture(size = 128): DataTexture {
-  return texture(spiralPixels(size), size, size);
 }
 
 export function makeFlameTexture(w = 32, h = 64): DataTexture {

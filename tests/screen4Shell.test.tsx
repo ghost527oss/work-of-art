@@ -169,10 +169,10 @@ describe('loading the Screen 4 code, and Loading A from the left', () => {
     expect(typeof code?.run).toBe('function');
     expect(read('src/components/StudioLayout.tsx')).toContain("load={() => import('./screen4/Screen4')}");
   });
-  it('the warrior enters from the left on Loading A only', () => {
+  it('the warrior enters from the left only when asked; Loading A and B both ask for the right (Phase 5 L1)', () => {
     expect(entryOf('left', 1376, 200)).toEqual({ stageX: -80, yaw: Math.PI / 2, step: 1 });
     expect(entryOf('right', 1376, 200)).toEqual({ stageX: 1456, yaw: -Math.PI / 2, step: -1 });
-    expect(read('src/components/loading/TransitionLoading.tsx')).toContain("enterFrom: target === 4 ? 'left' : 'right'");
+    expect(read('src/components/loading/TransitionLoading.tsx')).toContain("enterFrom: 'right'");
     expect(read('src/components/screen2/LoadingStreet.tsx')).not.toContain('enterFrom');
   });
 });

@@ -1,16 +1,15 @@
 // @node: F17.9
 // The Screen 4 scene loop, run in Node with the real kits (portal, skeletons, spiders from the shipped files), a fake
-// renderer lease, a fake bloom handle and a hand-driven animation clock. Checks: one lease; pixel ratio 1.25, and 1
-// while bloom is on; bloom on and off at the right times and freed once; at most 30 drawn frames a second; nothing
-// drawn while the tab is hidden; the watcher never animates; the draw-call and triangle budgets; context loss; and
-// dispose (every listener, the kit, the lease, once). Plus source checks on the Screen 4 hookup.
+// renderer lease and a hand-driven animation clock. Checks: one lease; pixel ratio 1.25 the whole time (no bloom since
+// Phase 5 D3); the black floor (D2) and the lava lights that spike as each skeleton comes out (D3); at most 30 drawn
+// frames a second; nothing drawn while the tab is hidden; the watcher never animates; the draw-call and triangle
+// budgets; context loss; and dispose (every listener, the kit, the lease, once). Plus source checks on the hookup.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AnimationMixer, type Mesh, type Object3D } from 'three';
+import { AnimationMixer, MeshBasicMaterial, type Mesh, type Object3D, type PointLight } from 'three';
 import { bgMap } from '../src/components/screen4/bgMap';
 import { SCREEN4_3D } from '../src/config/screen4Limits';
-import type { BloomHandle } from '../src/three/bloomControl';
 import type { CrewKit } from '../src/three/crewPrep';
 import type { Home } from '../src/three/skeletonDirector';
 import type { AreaId } from '../src/store/shellView';
@@ -80,22 +79,13 @@ async function freshKit(): Promise<CrewKit> {
   await p.loadPortal(s); await p.loadSkeletonModel(s); await p.loadRig('general', s); await p.loadRig('movement', s); await p.loadSpider(s);
   return p.takeCrewKit()!;
 }
-function fakeBloom() {
-  let gone = false;
-  const b = { renderer: fake.renderer as unknown, renders: 0, disposals: 0, warm: () => undefined, render() { b.renders++; }, dispose() { if (!gone) { gone = true; b.disposals++; } }, get disposed() { return gone; } };
-  return b as typeof b & BloomHandle;
-}
-
 const VIEW = { w: 1376, h: 768, map: bgMap(1376, 768) };
 const HOMES: Home[] = [560, 650, 740, 830].map((x) => ({ x, y: 742, onSill: false }));
 const NO_SPIDERS: Record<AreaId, number> = { frontend: 0, backend: 0, api_data: 0, security: 0 };
 
-async function start(o: { emergeVisit: boolean; spiders?: Record<AreaId, number>; homes?: Home[]; staleBloom?: boolean }) {
+async function start(o: { emergeVisit: boolean; spiders?: Record<AreaId, number>; homes?: Home[] }) {
   const { createCrewScene } = await import('../src/three/crewScene');
   const kit = await freshKit();
-  const bloom = fakeBloom();
-  if (o.staleBloom) (bloom as { renderer: unknown }).renderer = {}; // a renderer that is not the lease's
-  kit.bloom = bloom;
   const host = { appendChild: vi.fn(), dataset: {} as Record<string, string> } as unknown as HTMLElement;
   const boxes: Array<Array<unknown>> = [[], [], [], []];
   const lost: string[] = [];
@@ -105,7 +95,7 @@ async function start(o: { emergeVisit: boolean; spiders?: Record<AreaId, number>
     spiders: () => o.spiders ?? NO_SPIDERS,
     onBox: (i, b) => boxes[i]!.push(b), onLost: (w) => lost.push(w),
   });
-  return { kit, bloom, host, handle, boxes, lost };
+  return { kit, host, handle, boxes, lost };
 }
 
 beforeAll(() => { stubCrewAssets(); vi.spyOn(performance, 'now').mockReturnValue(0); stubWindow(); });
@@ -123,94 +113,137 @@ describe('the lease and the pixel ratio', () => {
   });
 });
 
-describe('the timed bloom in the loop', () => {
-  it('emergence visit: direct before 1.0 s, bloom (pixel ratio 1) from 1.0 s until all four landed, then direct and freed once', async () => {
+const lightOf = (kit: CrewKit, color: number) => { let found: PointLight | null = null; kit.scene.traverse((o) => { const l = o as PointLight; if (l.isPointLight && l.color.getHex() === color) found = l; }); return found as PointLight | null; };
+
+describe('no bloom (Phase 5 D3)', () => {
+  it('the emergence visit renders directly every frame at pixel ratio 1.25, and the host never says "bloom"', async () => {
     const s = await start({ emergeVisit: true });
-    const log: Array<[number, string, string]> = [];
-    let directBefore = 0;
+    const ds = (s.host as unknown as { dataset: Record<string, string> }).dataset;
+    let drawn = 0;
     for (let ts = 34; ts <= 9000; ts += 34) {
-      const d0 = fake.renderer.renders, b0 = s.bloom.renders;
+      const r0 = fake.renderer.renders;
       tick(ts);
-      const drew = fake.renderer.renders > d0 ? 'direct' : s.bloom.renders > b0 ? 'bloom' : 'none';
-      log.push([ts, drew, (s.host as unknown as { dataset: Record<string, string> }).dataset.bloom!]);
-      if (ts < 1000 && drew === 'direct') directBefore++;
+      if (fake.renderer.renders > r0) drawn++;
+      expect(ds.bloom).toBeUndefined();
     }
-    expect(directBefore).toBeGreaterThan(20);
-    expect(log.filter(([ts]) => ts < 1000).every(([, d, b]) => d !== 'bloom' && b === 'off')).toBe(true);
-    const firstBloom = log.find(([, d]) => d === 'bloom')!;
-    expect(firstBloom[0]).toBeGreaterThanOrEqual(1000);
-    expect(firstBloom[0]).toBeLessThan(1000 + 2 * 34);
-    expect(firstBloom[2]).toBe('on');
-    const lastBloom = [...log].reverse().find(([, d]) => d === 'bloom')!;
-    expect(lastBloom[0]).toBeGreaterThan(3400 + 1600);
-    expect(log.filter(([ts]) => ts > lastBloom[0]).every(([, d, b]) => d === 'direct' && b === 'off')).toBe(true);
-    expect((s.host as unknown as { dataset: Record<string, string> }).dataset.landed).toBe('4');
-    expect(s.bloom.disposals).toBe(1);
-    expect(fake.renderer.ratios).toEqual([1.25, 1, 1.25]);
-    expect(s.handle.info()).toMatchObject({ bloomOn: false, landed: 4 });
-    s.handle.dispose();
-    expect(s.bloom.disposals).toBe(1);
-  });
-  it('return visit: never blooms, and the bloom memory is freed on the first drawn frame', async () => {
-    const s = await start({ emergeVisit: false });
-    for (let ts = 34; ts <= 3000; ts += 34) tick(ts);
-    expect(s.bloom.renders).toBe(0);
-    expect(s.bloom.disposals).toBe(1);
+    expect(drawn).toBeGreaterThan(200);
+    expect(ds.landed).toBe('4');
     expect(fake.renderer.ratios).toEqual([1.25]);
+    expect(Object.keys(s.handle.info())).not.toContain('bloomOn');
+    expect(s.handle.info()).toMatchObject({ landed: 4 });
+    s.handle.dispose();
+  });
+  it('the kit has no bloom field and the scene module does not mention the bloom pass', () => {
+    const read = (p: string) => readFileSync(resolve(__dirname, '..', p), 'utf8');
+    expect(read('src/three/crewScene.ts')).not.toMatch(/bloomWanted|createBloom|UnrealBloom/);
+    expect(read('src/three/crewPrep.ts')).not.toMatch(/createBloom|BloomHandle/);
+  });
+});
+
+describe('the black floor (Phase 5 D2)', () => {
+  it('one solid black plane, far behind the portal and skeletons, from the ground band to the bottom edge', async () => {
+    const s = await start({ emergeVisit: false });
+    tick(34);
+    const floors: Mesh[] = [];
+    s.kit.scene.traverse((o) => { if (o.name === 'screen4-black-floor') floors.push(o as Mesh); });
+    expect(floors).toHaveLength(1);
+    const f = floors[0]!;
+    const mat = f.material as MeshBasicMaterial;
+    expect(mat.color.getHex()).toBe(0x000000);
+    expect(f.position.z).toBeLessThan(-300 * VIEW.map.s * 0.99);
+    // its top edge is the ground band's top (picture y 704) and it reaches past the bottom and both sides of the screen
+    const top = f.position.y + f.scale.y / 2;
+    const bottom = f.position.y - f.scale.y / 2;
+    expect(bottom).toBeLessThan(-VIEW.h / 2);
+    expect(f.scale.x).toBeGreaterThan(VIEW.w);
+    const far = (1433 + 400 * VIEW.map.s) / 1433;
+    expect(top).toBeCloseTo((VIEW.h / 2 - (VIEW.map.y + 704 * VIEW.map.s)) * far, -1);
+    let geoFreed = 0, matFreed = 0;
+    f.geometry.addEventListener('dispose', () => geoFreed++);
+    mat.addEventListener('dispose', () => matFreed++);
+    s.handle.dispose();
+    expect([geoFreed, matFreed]).toEqual([1, 1]);
+  });
+});
+
+describe('the lava lights (Phase 5 D3)', () => {
+  it('the two warm lights glow at v 0.8, and flare to 1.2 as each skeleton comes out of the portal, then settle', async () => {
+    const s = await start({ emergeVisit: true });
+    const stair = lightOf(s.kit, 0xff4a0a)!;
+    const lava = lightOf(s.kit, 0xff6a14)!;
+    expect(stair).not.toBeNull();
+    expect(lava).not.toBeNull();
+    expect(stair.decay).toBe(1.5);
+    expect(lava.decay).toBe(1.6);
+    const seen: Array<[number, number]> = [];
+    tick(34); // the first frame only starts the clock
+    for (let ts = 68; ts <= 6000; ts += 34) { tick(ts); seen.push([ts, stair.intensity]); }
+    const base = Math.min(...seen.map(([, v]) => v));
+    const top = Math.max(...seen.map(([, v]) => v));
+    expect(base).toBeGreaterThan(0);
+    expect(top / base).toBeCloseTo(1.2 / 0.8, 1);
+    // before the first skeleton (1000 ms) it rests; a spike follows each start; by 6 s it has settled
+    expect(seen.filter(([ts]) => ts < 990).every(([, v]) => Math.abs(v - base) < 1e-6)).toBe(true);
+    const spikeAt = (start: number) => seen.some(([ts, v]) => ts >= start && ts < start + 300 && v > base * 1.45);
+    expect([1000, 1800, 2600, 3400].map(spikeAt)).toEqual([true, true, true, true]);
+    expect(Math.abs(seen.at(-1)![1] - base)).toBeLessThan(1e-6);
+    // in model units: intensity = base x v x k^decay, with k the portal's scale (picture px per model unit)
+    const k = (SCREEN4_3D.portal.width * VIEW.map.s) / s.kit.portal!.modelWidth;
+    expect(stair.intensity).toBeCloseTo(4.4 * 0.8 * Math.pow(k, 1.5), 3);
+    expect(lava.intensity).toBeCloseTo(4.6 * 0.8 * Math.pow(k, 1.6), 3);
+    expect(stair.distance).toBeCloseTo(6.5 * k, 6);
+    expect(lava.distance).toBeCloseTo(6.2 * k, 6);
+    s.handle.dispose();
+  });
+  it('a return visit never flares: the lights stay at v 0.8', async () => {
+    const s = await start({ emergeVisit: false });
+    const stair = lightOf(s.kit, 0xff4a0a)!;
+    const seen = new Set<number>();
+    tick(34);
+    for (let ts = 68; ts <= 4000; ts += 34) { tick(ts); seen.add(+stair.intensity.toFixed(6)); }
+    expect(seen.size).toBe(1);
     s.handle.dispose();
   });
 });
 
-describe('bloom and time edge cases', () => {
-  it('a bloom prepared on a renderer that was since replaced is dropped at once, and the frames draw directly', async () => {
-    const s = await start({ emergeVisit: true, staleBloom: true });
-    expect(s.bloom.disposals).toBe(1);
-    for (let ts = 34; ts <= 3000; ts += 34) tick(ts);
-    expect(s.bloom.renders).toBe(0);
-    expect(fake.renderer.renders).toBeGreaterThan(80);
-    s.handle.dispose();
-  });
+describe('time edge cases', () => {
   it('time hidden before the first frame does not count: the emergence starts from the first shown frame', async () => {
     const s = await start({ emergeVisit: true });
     doc.hidden = true;
     for (let ts = 34; ts <= 5000; ts += 34) tick(ts);
     doc.hidden = false;
     const t0 = 5100;
-    let firstBloom = -1;
-    for (let ts = t0; ts <= t0 + 2000; ts += 34) { const b0 = s.bloom.renders; tick(ts); if (firstBloom < 0 && s.bloom.renders > b0) firstBloom = ts - t0; }
-    expect(firstBloom).toBeGreaterThanOrEqual(1000);
-    expect(firstBloom).toBeLessThan(1000 + 3 * 34);
+    let firstShown = -1;
+    for (let ts = t0; ts <= t0 + 2000; ts += 34) { tick(ts); if (firstShown < 0 && s.boxes[0]!.at(-1) !== null && s.boxes[0]!.length > 0) firstShown = ts - t0; }
+    expect(firstShown).toBeGreaterThanOrEqual(1000);
+    expect(firstShown).toBeLessThan(1000 + 3 * 34);
     s.handle.dispose();
   });
-  it('dispose clears data-bloom and data-landed (a loss during bloom leaves no stale "on")', async () => {
+  it('dispose clears data-landed', async () => {
     const s = await start({ emergeVisit: true });
     for (let ts = 34; ts <= 1500; ts += 34) tick(ts);
     const ds = (s.host as unknown as { dataset: Record<string, string> }).dataset;
-    expect(ds.bloom).toBe('on');
+    expect(ds.landed).toBeDefined();
     for (const f of fake.listeners.get('webglcontextlost') ?? []) (f as Listener)({ preventDefault: () => undefined });
     s.handle.dispose();
-    expect(ds.bloom).toBeUndefined();
     expect(ds.landed).toBeUndefined();
   });
 });
 
 describe('the "3D shaders" step (crewPrep.compileKit)', () => {
-  it('compiles under Screen 4\'s five lights and ACES tone mapping, then gives the renderer its own tone mapping back', async () => {
+  it('compiles under Screen 4\'s seven lights (the five and the two lava lights) and ACES tone mapping, then gives the renderer its own tone mapping back', async () => {
     const p = await import('../src/three/crewPrep');
     const { CREW_TONE_MAPPING } = await import('../src/three/crewLights');
     const s = new AbortController().signal;
     await p.loadPortal(s); await p.loadSkeletonModel(s); await p.loadRig('general', s); await p.loadRig('movement', s); await p.loadSpider(s);
-    const create = await import('../src/three/bloomControl');
-    const made = vi.spyOn(create, 'createBloom').mockImplementation(() => fakeBloom());
     lease.peek = true;
     fake.renderer.toneMapping = 0;
     fake.renderer.compiled.length = 0;
     try { await p.compileKit(s); } finally { lease.peek = false; }
-    expect(fake.renderer.compiled).toEqual([{ lights: 5, toneMapping: CREW_TONE_MAPPING }]);
+    expect(fake.renderer.compiled).toEqual([{ lights: 7, toneMapping: CREW_TONE_MAPPING }]);
     expect(fake.renderer.toneMapping).toBe(0);
     const k = p.takeCrewKit()!;
     expect(k.scene.children).toHaveLength(0);
-    made.mockRestore();
     p.disposeCrewKit(k);
   });
 });
@@ -315,7 +348,6 @@ describe('losing the GPU and disposing', () => {
     expect(mqListeners.size).toBe(0);
     expect(fake.listeners.get('webglcontextlost')?.size).toBe(0);
     expect([portalFree.mock.calls.length, skelFree.mock.calls.length, spiderFree.mock.calls.length]).toEqual([1, 1, 1]);
-    expect(s.bloom.disposals).toBe(1);
     expect(lease.released).toBe(1);
     expect(s.kit.scene.children).toHaveLength(0);
     expect(info.mock.calls.map((c) => String(c[0])).filter((m) => m.startsWith('[screen4] scene_memory before'))).toHaveLength(1);
