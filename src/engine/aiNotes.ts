@@ -1,7 +1,7 @@
 // @node: F11.10
 // Plain-English sentences for the live AI screens. Pure text work: no React, no network.
 import { PROVIDERS, PROVIDER_ORDER } from '../config/aiProviders';
-import type { AIAttemptOutcome, AIMeta } from '../types/contracts';
+import type { AIAttemptOutcome, AIMeta, AIProviderId } from '../types/contracts';
 import type { AIStatusState } from './aiStatus';
 
 /** The exact Phase 2 line for mock mode. */
@@ -52,6 +52,34 @@ export function bannerFor(status: AIStatusState): { main: string; hint?: string;
   }
 }
 
+/** The one status row of the AI Chat (Phase 5 C5): the dot, Live or Offline, the models it would try, and which key is active. */
+export interface ChatStatus {
+  state: 'on' | 'off' | 'checking';
+  label: 'Live' | 'Offline' | 'Checking';
+  /** Model names, in the order they would be tried (empty when unknown or offline). */
+  models: string[];
+  /** A masked key line, never a real key: "Gemini key ••••• set", or why there is none. */
+  key: string;
+}
+
+/**
+ * `rejected` is the provider whose key the last answer's attempts say was not accepted (if any): the dot turns red for it.
+ * Pure. The server sends only whether a key is set and the model names, so the key is always shown masked.
+ */
+export function chatStatusFor(status: AIStatusState, rejected: AIProviderId | null = null): ChatStatus {
+  switch (status.kind) {
+    case 'checking': return { state: 'checking', label: 'Checking', models: [], key: 'Checking the key' };
+    case 'unknown': return { state: 'off', label: 'Offline', models: [], key: 'The server did not answer' };
+    case 'mock': return { state: 'off', label: 'Offline', models: [], key: 'No key (example answers only)' };
+    case 'live': {
+      const first = PROVIDER_ORDER.find((id) => status.providers.some((p) => p.id === id && p.configured));
+      if (!status.ready || !first) return { state: 'off', label: 'Offline', models: [], key: 'No key set' };
+      if (rejected !== null) return { state: 'off', label: 'Offline', models: [], key: `${PROVIDERS[rejected].name} key was not accepted` };
+      return { state: 'on', label: 'Live', models: (status.models ?? []).map((m) => m.model), key: `${PROVIDERS[first].name} key \u2022\u2022\u2022\u2022\u2022 set` };
+    }
+  }
+}
+
 /** The five points of the first-request notice (requirement R5.2). */
 export function noticeLines(status: AIStatusState): string[] {
   const first = status.kind === 'live'
@@ -60,7 +88,7 @@ export function noticeLines(status: AIStatusState): string[] {
   return [
     first,
     'Free plans may let that company keep or use what you send.',
-    'File contents stay off unless you tick "Include the contents of the selected files".',
+    'File contents are not sent: only file names and how the files connect.',
     'Secrets are removed first, but the removal can miss an unusual one.',
     'Nothing in your project changes unless you press Approve, and only PatchBay\'s practice copy ever changes.',
   ];

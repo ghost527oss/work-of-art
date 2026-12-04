@@ -16,12 +16,16 @@ export interface PanelFrameProps {
   onToggleCollapsed(): void;
   onToggleWidth(): void;
   onClose(): void;
-  /** Icon tabs shown at the top of the frame (Screen 3: Project and Edit). */
+  /** Icon tabs shown at the top of the frame (Screen 3: Project and Edit, only while one of those two is open). */
   tabs?: ReactNode;
+  /** Phase 5 C5: something small beside the title (the AI status dot). */
+  titleExtra?: ReactNode;
+  /** Phase 5 C4: the AI Chat body does not scroll as a whole (its message list does). */
+  fixedBody?: boolean;
   children?: ReactNode;
 }
 
-export function PanelFrame({ title, open, collapsed, width, onToggleCollapsed, onToggleWidth, onClose, tabs, children }: PanelFrameProps) {
+export function PanelFrame({ title, open, collapsed, width, onToggleCollapsed, onToggleWidth, onClose, tabs, titleExtra, fixedBody, children }: PanelFrameProps) {
   const classes = ['shell-panel', 's3-panel', width === 'wide' ? 'panel-wide' : 'panel-narrow'];
   if (collapsed) classes.push('panel-collapsed');
   return (
@@ -29,6 +33,7 @@ export function PanelFrame({ title, open, collapsed, width, onToggleCollapsed, o
       <div className="panel-header s3-panel-head">
         {!collapsed && tabs}
         {!collapsed && <h2>{title}</h2>}
+        {!collapsed && titleExtra}
         {/* One toggle button that keeps its place in the tree, so keyboard focus stays on it when the panel collapses or expands. */}
         <IconButton
           icon={collapsed ? 'expand' : 'collapse'}
@@ -44,7 +49,7 @@ export function PanelFrame({ title, open, collapsed, width, onToggleCollapsed, o
           </>
         )}
       </div>
-      <div className="panel-body s3-panel-body" hidden={collapsed}>
+      <div className={fixedBody ? 'panel-body s3-panel-body s3-panel-body--fixed' : 'panel-body s3-panel-body'} hidden={collapsed}>
         {children}
       </div>
     </aside>

@@ -31,18 +31,29 @@ describe('GET status', () => {
     expect(await res.json()).toEqual({
       mode: 'live', ready: false,
       providers: [{ id: 'gemini', configured: false }, { id: 'groq', configured: false }, { id: 'openrouter', configured: false }],
+      models: [],
     });
   });
-  it('live with some keys: ready, and only booleans (no key, no model, no other value)', async () => {
-    const res = await handleAssistantRequest(get(), { AI_MODE: 'live', GROQ_API_KEY: 'KEY_Q_sentinel', GEMINI_MODEL_LIGHT: 'SECRET_MODEL_NAME', SOMETHING_ELSE: 'x' });
+  it('live with some keys: ready, booleans per provider, and the model names that would be tried (Phase 5 C5); never a key, not even a piece of one', async () => {
+    const res = await handleAssistantRequest(get(), { AI_MODE: 'live', GROQ_API_KEY: 'KEY_Q_sentinel', GEMINI_MODEL_LIGHT: 'MODEL_OF_A_PROVIDER_WITH_NO_KEY', SOMETHING_ELSE: 'x' });
     const text = await res.text();
-    expect(JSON.parse(text)).toEqual({
+    const body = JSON.parse(text) as { mode: string; ready: boolean; providers: unknown; models: Array<{ provider: string; model: string }> };
+    expect(body).toMatchObject({
       mode: 'live', ready: true,
       providers: [{ id: 'gemini', configured: false }, { id: 'groq', configured: true }, { id: 'openrouter', configured: false }],
     });
+    expect(Object.keys(body).sort()).toEqual(['mode', 'models', 'providers', 'ready']);
+    expect(body.models.map((m) => m.provider)).toEqual(['groq']);
+    expect(body.models[0]!.model.length).toBeGreaterThan(0);
     expect(text).not.toContain('KEY_Q_sentinel');
-    expect(text).not.toContain('SECRET_MODEL_NAME');
+    expect(text).not.toContain('KEY_Q');
+    expect(text).not.toContain('MODEL_OF_A_PROVIDER_WITH_NO_KEY'); // a provider with no key is not tried, so its model is not listed
     expect(text).not.toContain('SOMETHING_ELSE');
+  });
+  it('a model name set for a provider that has a key is shown (the models the chat would try)', async () => {
+    const res = await handleAssistantRequest(get(), { AI_MODE: 'live', GEMINI_API_KEY: 'KEY_G_sentinel', GEMINI_MODEL_LIGHT: 'my-light-model' });
+    const body = await res.json() as { models: Array<{ provider: string; model: string }> };
+    expect(body.models).toEqual([{ provider: 'gemini', model: 'my-light-model' }]);
   });
   it('a key with a blank value is not configured', async () => {
     const res = await handleAssistantRequest(get(), { AI_MODE: 'live', GEMINI_API_KEY: '   ' });

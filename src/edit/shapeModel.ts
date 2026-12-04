@@ -144,16 +144,27 @@ export function simplify(points: readonly Pt[], tolerance: number): Pt[] {
   return [...left.slice(0, -1), ...right];
 }
 
+/** The padding every outline shape gets (top and bottom, left and right), in px. */
+const OUTLINE_PAD = { y: 6, x: 10 } as const;
+
+export interface OutlineOptions {
+  /** The element's current `translate` in px (its canvas position offset). With it, the shape is moved to sit exactly where the loop was drawn. */
+  origin?: { x: number; y: number } | undefined;
+  /** False when the element's width and height do not include its padding (content-box): the padding is taken off so the shape is exactly the loop's size. Default true. */
+  borderBox?: boolean | undefined;
+}
+
 /**
- * A hand-drawn outline (page px) around an element (its box in the same px) as the element's own shape: the loop
- * becomes percent points of the box (at most 40), drawn as an SVG picture with a fill and an outline that follows
- * it. Nothing is clipped, so the text stays readable.
+ * A hand-drawn outline (page px) around an element (its box in the same px) as the element's own shape. Phase 5 C2: the
+ * shape is exactly the loop: the loop's own box becomes the element's box (its width and height, padding included), the
+ * loop's points become percent points of that box (at most 40, nothing re-shaped into a preset), and the element is
+ * moved so the shape sits where the loop was drawn. It is drawn as an SVG picture with a fill and an outline that follows
+ * it, so nothing is clipped and the text stays readable.
  */
-export function outlineDecls(points: readonly Pt[], box: RectLike, colours?: Partial<ShapeLook>): { ok: true; decls: StyleDeclaration[] } | { ok: false; error: string } {
+export function outlineDecls(points: readonly Pt[], box: RectLike, colours?: Partial<ShapeLook>, opts: OutlineOptions = {}): { ok: true; decls: StyleDeclaration[] } | { ok: false; error: string } {
   if (!(box.width > 0 && box.height > 0)) return { ok: false, error: 'The element has no size.' };
   const pts = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
   if (pts.length < 3) return { ok: false, error: 'Draw a loop around the element first.' };
-  // The loop's own box becomes the shape's box, so a loop drawn around the button keeps the text inside.
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
   const lb = { left: Math.min(...xs), top: Math.min(...ys), width: Math.max(1, Math.max(...xs) - Math.min(...xs)), height: Math.max(1, Math.max(...ys) - Math.min(...ys)) };
@@ -164,13 +175,23 @@ export function outlineDecls(points: readonly Pt[], box: RectLike, colours?: Par
   if (s.length > 3) { const a = s[0]!; const b = s[s.length - 1]!; if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5) s = s.slice(0, -1); }
   if (s.length < 3) return { ok: false, error: 'The loop is too small. Draw a bigger loop.' };
   const l = look(colours);
-  const w = Math.round(Math.max(box.width, lb.width));
-  const h = Math.round(Math.max(box.height, lb.height));
-  const decls = [
+  // The shape is the loop's size (never smaller than a tap target); a content-box element adds its padding on top of its width and height.
+  const w = Math.round(Math.max(48, lb.width));
+  const h = Math.round(Math.max(40, lb.height));
+  const inner = opts.borderBox === false;
+  const cw = inner ? Math.max(1, w - 2 * OUTLINE_PAD.x) : w;
+  const ch = inner ? Math.max(1, h - 2 * OUTLINE_PAD.y) : h;
+  const decls: StyleDeclaration[] = [
     ...pictureBg(shapeSvgUrl(svgBody('polygon', l, s.slice(0, MAX_POINTS).map((p) => [p.x, p.y] as const)))),
-    { prop: 'width', value: `${Math.min(5000, w)}px` }, { prop: 'height', value: `${Math.min(5000, h)}px` }, { prop: 'min-width', value: '48px' }, { prop: 'min-height', value: '40px' },
-    ...centred(), ...pad(6, 10), { prop: 'color', value: readableOn(l.fill) },
+    { prop: 'width', value: `${Math.min(5000, cw)}px` }, { prop: 'height', value: `${Math.min(5000, ch)}px` }, { prop: 'min-width', value: '1px' }, { prop: 'min-height', value: '1px' },
+    ...centred(), ...pad(OUTLINE_PAD.y, OUTLINE_PAD.x), { prop: 'color', value: readableOn(l.fill) },
   ];
+  if (opts.origin) {
+    // The element's box is where it shows now; its top-left goes to the loop's top-left.
+    const tx = Math.round(opts.origin.x + (lb.left - box.left));
+    const ty = Math.round(opts.origin.y + (lb.top - box.top));
+    decls.push({ prop: 'translate', value: `${Math.max(-20000, Math.min(20000, tx))}px ${Math.max(-20000, Math.min(20000, ty))}px` });
+  }
   if (!decls.every(isSafeDeclaration)) return { ok: false, error: 'This outline cannot be used.' };
   return { ok: true, decls };
 }

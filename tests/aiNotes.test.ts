@@ -1,8 +1,9 @@
 // @node: F11.10
 import { describe, expect, it } from 'vitest';
 import {
-  LIGHTER_WARNING, LIVE_LINE, MOCK_LINE, NOT_SET_UP_HINT, NOT_SET_UP_LINE, SAVED_LABEL, UNKNOWN_LINE, bannerFor, fallbackSentence, noticeLines, providerLine,
+  LIGHTER_WARNING, LIVE_LINE, MOCK_LINE, NOT_SET_UP_HINT, NOT_SET_UP_LINE, SAVED_LABEL, UNKNOWN_LINE, bannerFor, chatStatusFor, fallbackSentence, noticeLines, providerLine,
 } from '../src/engine/aiNotes';
+import type { AIStatusState } from '../src/engine/aiStatus';
 import type { AIMeta } from '../src/types/contracts';
 
 const meta = (over: Partial<AIMeta> = {}): AIMeta => ({ tier: 'light', provider: 'groq', model: 'm', lighter: false, attempts: [], ...over });
@@ -70,10 +71,22 @@ describe('noticeLines', () => {
     expect(lines[0]).toContain('outside AI company');
     expect(lines[0]).toContain('redacted');
     expect(lines[1]).toContain('Free plans may let that company');
-    expect(lines[2]).toContain('File contents stay off unless you tick');
+    expect(lines[2]).toContain('File contents are not sent');
     expect(lines[3]).toContain('Secrets are removed first');
     expect(lines[4]).toContain('unless you press Approve');
     expect(lines[4]).toContain('practice copy');
+  });
+  it('Phase 5 C5: the chat status row is Live only with a ready key, masked, with the models it would try', () => {
+    const live: AIStatusState = { kind: 'live', ready: true, providers: [{ id: 'gemini', configured: false }, { id: 'groq', configured: true }, { id: 'openrouter', configured: false }], models: [{ provider: 'groq', model: 'openai/gpt-oss-20b' }] };
+    expect(chatStatusFor(live)).toEqual({ state: 'on', label: 'Live', models: ['openai/gpt-oss-20b'], key: 'Groq key \u2022\u2022\u2022\u2022\u2022 set' });
+    expect(chatStatusFor(live, 'groq')).toEqual({ state: 'off', label: 'Offline', models: [], key: 'Groq key was not accepted' });
+    expect(chatStatusFor({ kind: 'live', ready: true, providers: [{ id: 'groq', configured: true }] }).models).toEqual([]);
+    expect(chatStatusFor({ kind: 'live', ready: false, providers: [] })).toEqual({ state: 'off', label: 'Offline', models: [], key: 'No key set' });
+    expect(chatStatusFor({ kind: 'mock' }).state).toBe('off');
+    expect(chatStatusFor({ kind: 'unknown' }).state).toBe('off');
+    expect(chatStatusFor({ kind: 'checking' }).state).toBe('checking');
+    // never a real key: the server sends none, and the row only ever holds dots
+    expect(JSON.stringify(chatStatusFor(live))).not.toMatch(/[A-Za-z0-9]{20,}/);
   });
   it('an unknown mode uses the "if this server is live" wording', () => {
     expect(noticeLines({ kind: 'unknown' })[0]).toMatch(/^If this server is in live mode/);

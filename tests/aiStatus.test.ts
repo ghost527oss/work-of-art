@@ -6,6 +6,12 @@ const respond = (status: number, body: unknown, ct = 'application/json') =>
   (async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': ct } })) as unknown as typeof fetch;
 
 describe('fetchAIStatus', () => {
+  it('Phase 5 C5: the active model names come through when the server sends them, and are left out when it does not', async () => {
+    const models = [{ provider: 'groq', model: 'openai/gpt-oss-20b' }];
+    expect(await fetchAIStatus({ fetchImpl: respond(200, { mode: 'live', ready: true, providers: [{ id: 'groq', configured: true }], models }) }))
+      .toEqual({ kind: 'live', ready: true, providers: [{ id: 'groq', configured: true }], models });
+    expect(await fetchAIStatus({ fetchImpl: respond(200, { mode: 'live', ready: true, providers: [] }) })).toEqual({ kind: 'live', ready: true, providers: [] });
+  });
   it('mock', async () => {
     expect(await fetchAIStatus({ fetchImpl: respond(200, { mode: 'mock' }) })).toEqual({ kind: 'mock' });
   });
@@ -46,6 +52,7 @@ describe('fetchAIStatus', () => {
 describe('schema and consent', () => {
   it('the schema is strict and holds no key or model', () => {
     expect(AIStatusSchema.safeParse({ mode: 'live', ready: true, providers: [{ id: 'groq', configured: true, key: 'x' }] }).success).toBe(false);
+    expect(AIStatusSchema.safeParse({ mode: 'live', ready: true, providers: [], models: [{ provider: 'groq', model: 'm', key: 'x' }] }).success).toBe(false);
   });
   it('consent is needed for live, unknown, and checking, never for mock', () => {
     expect(needsConsent({ kind: 'mock' })).toBe(false);

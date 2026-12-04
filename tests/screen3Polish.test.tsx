@@ -24,13 +24,19 @@ describe('divider', () => {
 });
 
 describe('look', () => {
-  it('uses charcoal backgrounds: no purple or blue tint left in Screen 3 colours', () => {
-    for (const m of css.matchAll(/#([0-9a-f]{6})\b/gi)) {
+  it('uses charcoal backgrounds: no purple or blue tint left in Screen 3 colours (the two AI status dot colours aside)', () => {
+    // Phase 5 C5: the AI Chat dot is green (live) or red (offline); those two rules are the only coloured ones.
+    const dots = css.match(/\.ai-dot\[data-state='(?:on|off)'\]\s*\{[^}]*\}/g) ?? [];
+    expect(dots).toHaveLength(2);
+    expect(dots.join('')).toContain('#35d07f');
+    expect(dots.join('')).toContain('#e5484d');
+    const stripped = css.replace(/\.ai-dot\[data-state='(?:on|off)'\]\s*\{[^}]*\}/g, '');
+    for (const m of stripped.matchAll(/#([0-9a-f]{6})\b/gi)) {
       const h = m[1]!;
       const [r, , b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
       expect(b! - r!, `#${h}`).toBeLessThanOrEqual(2);
     }
-    for (const m of css.matchAll(/rgba\((\d+), (\d+), (\d+),/g)) expect(+m[3]! - +m[1]!, m[0]).toBeLessThanOrEqual(2);
+    for (const m of stripped.matchAll(/rgba\((\d+), (\d+), (\d+),/g)) expect(+m[3]! - +m[1]!, m[0]).toBeLessThanOrEqual(2);
   });
   it('puts the ground over the Sandbox frame and the panels, under the skeleton and pop-ups, never taking a click', () => {
     const ground = /\.s3-ground \{([^}]*)\}/.exec(css)![1]!;

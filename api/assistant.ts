@@ -79,8 +79,11 @@ function statusResponse(rawMode: string, env: Env): Response {
   if (rawMode === 'live') {
     const live = readLiveEnv(env);
     const providers = PROVIDER_ORDER.map((id) => ({ id, configured: providerKey(id, live) !== undefined }));
-    const ready = buildAttemptPlan('light', live).length > 0;
-    return new Response(JSON.stringify({ mode: 'live', ready, providers }), { status: 200, headers: JSON_CT });
+    const plan = buildAttemptPlan('light', live);
+    const ready = plan.length > 0;
+    // Phase 5 C5: model names only (the chat shows which models it would try); never a key, not even part of one.
+    const models = plan.slice(0, 6).map((e) => ({ provider: e.provider, model: e.model }));
+    return new Response(JSON.stringify({ mode: 'live', ready, providers, models }), { status: 200, headers: JSON_CT });
   }
   return new Response(JSON.stringify({ mode: 'mock' }), { status: 200, headers: JSON_CT });
 }
