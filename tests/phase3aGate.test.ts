@@ -111,7 +111,7 @@ describe('exit gate 3: a 429 falls back, and the failure cases are plain', () =>
   });
   it('no key at all: "Live AI is not set up", Send blocked by the status, and the server never answers with a mock', async () => {
     const sys = await makeSystem({ env: { AI_MODE: 'live' }, script: reply('{}') });
-    expect(sys.actions.ui!.getState().status).toEqual({ kind: 'live', ready: false, providers: [{ id: 'gemini', configured: false }, { id: 'groq', configured: false }, { id: 'openrouter', configured: false }] });
+    expect(sys.actions.ui!.getState().status).toEqual({ kind: 'live', ready: false, models: [], providers: [{ id: 'gemini', configured: false }, { id: 'groq', configured: false }, { id: 'openrouter', configured: false }] });
     sys.send(); sys.actions.acceptNotice!(); await sys.settle();
     const s = sys.store.getState();
     expect(sys.calls).toHaveLength(0);

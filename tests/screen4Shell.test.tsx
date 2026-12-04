@@ -38,8 +38,6 @@ const layout = (noticeOpen = false) => renderToStaticMarkup(createElement(Studio
   onLoadFolders: noop, onCancel: noop, onRetry: noop, onDismissError: noop, onBack: noop,
   assistant: assistant(noticeOpen), harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew,
 } as never));
-const buttons = (m: string) => [...m.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((x) => x[1]!.replace(/<[^>]+>/g, '').trim());
-
 afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
 
 describe('background map (picture px -> screen px)', () => {
@@ -144,20 +142,21 @@ describe('the Studio shell: Screen 4 lazy and bare, the run controls on Screen 5
     expect(layout(true)).toContain('Before the first live request');
     expect(layout(false)).not.toContain('s4-notice');
   });
-  it('Screen 5 carries every run control that left Screen 4 (R17)', async () => {
+  // F17.3 moved every run control from Screen 4 to Screen 5's inline side panel; Phase 5 E3/E4 then moved them again,
+  // off the side panel and behind the compact dashboard's icon dock and its one automatic Start/Stop icon.
+  it('Screen 5 carries the crew experience that left Screen 4 (R17), now through the compact dashboard (Phase 5 E3/E4)', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
     // F17.11: the new Screen 5 (rendered with the props the shell passes); its Stop / Complete menu replaces the Stop bar.
     const m = renderScreen5('frontend', { harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew: crew as never });
     expect(m).not.toContain('stop-bar');
     expect(m).toContain('aria-label="Stop or Complete"');
-    expect(m).toMatch(/Scan is up to date: \d+ findings/); // scan line
-    expect(m).toContain('id="run-panel-heading"'); // Run panel: Resume run, Review / Autopilot, consent, Deep Audit
-    expect(buttons(m)).toEqual(expect.arrayContaining(['Start crew run', 'Start Crew', 'Stop', 'Undo this run']));
-    expect(m).toContain('Worker slots');
-    expect(m).toContain('Links between areas');
-    expect(m).toContain('What was and was not checked');
-    expect(m).toContain('Crew narration');
-    expect(m).toContain('Type a command');
+    expect(m).not.toContain('id="run-panel-heading"'); // the ticks and pickers left with the Run panel (Phase 5 E4: automatic by default)
+    expect(m).toContain('aria-label="Start the automatic crew"');
+    expect(m).not.toContain('Worker slots');
+    expect(m).toContain('aria-label="Area Links"'); // Links between areas is now the Area Links drawer
+    expect(m).toContain('aria-label="Run Summary"'); // What was and was not checked's run-facing sibling, Run Summary, is a drawer
+    expect(m).toContain('aria-label="Crew Narration"');
+    expect(m).not.toContain('Type a command');
     expect(m).not.toContain('Open Skeleton Crew and press Scan again');
   });
 });

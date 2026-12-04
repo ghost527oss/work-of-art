@@ -36,7 +36,7 @@ const screen = (noticeOpen: boolean, calls: string[] = []) => renderToStaticMark
 describe('first-live-request notice on the Skeleton Crew screen (A14 gate fix)', () => {
   afterEach(() => { studioStore.setState(initialState()); shellStore.setState(INITIAL_VIEW); });
 
-  it('shows the notice with OK and Cancel above the Run panel while a request is held (the Run panel is on Screen 5 since F17.3)', async () => {
+  it('shows the notice above the compact dashboard\'s dock while a request is held (Phase 5 E3/E4 moved the Run panel into the dock)', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
     // F17.11: Screen 5 is a lazy part; the shell hands it the notice it builds (checked here), and Screen 5 shows it.
     expect(readFileSync('src/components/StudioLayout.tsx', 'utf8')).toContain('live: harness ? { harness, scan, crew, preview, notice,');
@@ -44,7 +44,7 @@ describe('first-live-request notice on the Skeleton Crew screen (A14 gate fix)',
     const m = renderScreen5('frontend', { harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew: crew as never, notice });
     expect(m).toContain('Before the first live request');
     expect(m).toContain('Your question is on hold. It is sent only when you press OK.');
-    expect(m.indexOf('Before the first live request')).toBeLessThan(m.indexOf('id="run-panel-heading"'));
+    expect(m.indexOf('Before the first live request')).toBeLessThan(m.indexOf('role="toolbar"'));
   });
 
   it('the bare Screen 4 still shows the notice while a request is held, so a run started there never waits unseen (F17.3)', async () => {

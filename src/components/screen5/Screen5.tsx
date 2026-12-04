@@ -38,15 +38,18 @@ import { useStudioStore } from '../../store/useStudioStore';
 import { onSandboxGone, previewHandle } from '../../edit/previewHandle';
 import { isActive } from '../../store/workSlice';
 import type { CrewRunLive } from '../CrewRunPanel';
-import { LiveScreen5 } from '../DomainScreen';
 import { Icon } from '../screen3/icons';
+import { IconButton } from '../screen3/IconButton';
 import { saveNowInBrowser } from '../screen3/saveActions';
 import { leave } from '../screen4/leave';
 import { useEscapeToStudio } from '../screen4/useEscapeToStudio';
 import { useScreenLock } from '../StudioLayout';
 import type { ReactNode } from 'react';
+import type { AssistantActions } from '../../hooks/useAssistant';
+import type { RepoSnapshot } from '../../types/contracts';
 import { ApprovalPopup } from './ApprovalPopup';
 import { PreviewPopup } from './PreviewPopup';
+import { Screen5Dashboard } from './Screen5Dashboard';
 import { StopMenu, type StopChoice } from './StopMenu';
 import { clearedWhileWatched, createVictoryFlow, type VictoryFlow } from './victoryFlow';
 
@@ -57,6 +60,9 @@ export interface Screen5Live {
   preview?: PreviewActions;
   notice?: ReactNode;
   onLearnMore?(lessonId: string): void;
+  /** F17.11 E4: the AI Chat drawer needs the assistant actions and the loaded snapshot. */
+  assistant?: AssistantActions;
+  snapshot?: RepoSnapshot;
 }
 
 export interface Screen5Props {
@@ -209,6 +215,8 @@ export default function Screen5({ area, live }: Screen5Props) {
   const ids = onWindow(assign, area);
   const files = state.understanding.result ? applyCorrections(state.understanding.result, state.understanding.corrections) : [];
   const bugs = areaBugCounts(mergedFindings(state), files)[area] ?? 0;
+  // F17.11 E4: the crew narration drawer's lines for this area (the same rule DomainScreen's LiveScreen5 used).
+  const lines = state.log.filter((e) => e.action === `crew_${area}`);
   const winState = windowStates(crewWindows, state.crewRun, windowsOf)[area];
 
   const blocked = useRef(false);
@@ -289,6 +297,22 @@ export default function Screen5({ area, live }: Screen5Props) {
           <span>{label}</span>
         </h1>
         <div className="s5-actions">
+          <IconButton
+            icon="undo"
+            label="Undo"
+            hint="Undo the last applied change"
+            size="sm"
+            disabled={state.work.applied.length === 0}
+            onClick={() => live?.harness.run('undo')}
+          />
+          <IconButton
+            icon="redo"
+            label="Redo"
+            hint="Re-apply the last undone change"
+            size="sm"
+            disabled={state.work.undone.length === 0}
+            onClick={() => live?.harness.run('redo')}
+          />
           <button type="button" className="s5-pill" aria-haspopup="dialog" aria-expanded={previewOpen} onClick={() => setPreviewOpen(true)}>
             <Icon name="eye" size={16} />
             <span>Preview</span>
@@ -316,18 +340,18 @@ export default function Screen5({ area, live }: Screen5Props) {
           {live && !previewOpen && previewHandle.canMeasureNow === null && <p className="s5-hint">Open Preview to let the crew measure the page.</p>}
           {live
             ? (
-              <LiveScreen5
+              <Screen5Dashboard
                 area={area}
-                inlineApproval={false}
-                narrationInControls
+                harness={live.harness}
+                scan={live.scan}
+                crew={scopedCrew}
+                assistant={live.assistant}
+                snapshot={live.snapshot}
+                notice={live.notice}
+                narrationLines={lines}
+                log={state.log}
+                onLearnMore={live.onLearnMore}
                 onOpenArea={(a) => leave(() => shellActions.openDomain(a))}
-                live={{
-                  harness: live.harness,
-                  onOpened: home,
-                  onLearnMore: live.onLearnMore,
-                  scan: live.scan,
-                  controls: live.scan ? { harness: live.harness, scan: live.scan, crew: scopedCrew, notice: live.notice } : undefined,
-                }}
               />
             )
             : <p>Findings and live debugging are not available here.</p>}

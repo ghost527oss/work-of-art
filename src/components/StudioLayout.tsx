@@ -203,7 +203,7 @@ function StudioScreens({ onLoadFolders, onCancel, onRetry, onDismissError, onBac
           key={view.area}
           name="Domain Debugging"
           load={() => import('./screen5/Screen5')}
-          props={{ area: view.area, live: harness ? { harness, scan, crew, preview, notice, onLearnMore: journal?.actions.openLesson } : undefined }}
+          props={{ area: view.area, live: harness ? { harness, scan, crew, preview, notice, onLearnMore: journal?.actions.openLesson, assistant, snapshot } : undefined }}
         />
       </>
     );

@@ -785,13 +785,15 @@ describe('Screen 5 mounts the Run panel when the crew controller is passed', () 
   // F17.11: Screen 5 is a lazy part in the shell; it is rendered directly with the props the shell passes.
   const screen = (crew?: ReturnType<typeof live>) => renderScreen5('frontend', { harness: { submitText: () => false, run: noop, stop: noop }, scan: { ensure: noop, run: noop, cancel: noop }, crew });
 
-  it('shows the Run panel with Start, the ticks, and Stop; the existing Start Crew button and narration stay', async () => {
+  // Phase 5 E3/E4: the inline Run panel, Start Crew, Worker slots, and inline narration left Screen 5 for the
+  // compact dashboard's single Start/Stop icon and its icon dock (Crew Narration is now one of the dock's drawers).
+  it('shows the automatic Start/Stop icon instead of the Run panel; narration is a dock icon, not inline', async () => {
     studioStore.setState(await scannedState({ 'app.js': BAD_JS }));
     const m = screen(live('none'));
-    expect(m).toContain('id="run-panel-heading"');
-    expect(buttonTexts(m)).toEqual(expect.arrayContaining(['Start crew run', 'Start Crew', 'Stop', 'Undo this run']));
-    expect(m).toContain('Crew narration');
-    expect(m).toContain('Worker slots');
+    expect(m).not.toContain('id="run-panel-heading"');
+    expect(m).toContain('aria-label="Start the automatic crew"');
+    expect(m).toContain('aria-label="Crew Narration"');
+    expect(m).not.toContain('Worker slots');
     expect(m).not.toContain('A run was in progress');
     expect(screen(live('offer'))).toContain('A run was in progress: 4 items left.');
   });

@@ -844,6 +844,106 @@
   font-size: 0.84rem;
 }
 
+/* ---------- @node: F17.11 Phase 5 E3/E4: the compact dashboard ----------
+   Order, top to bottom: the mini still preview, a hairline, the locked icon dock with its one status line, a
+   hairline, then the drawer. Reuses the Screen 3 .s3-btn gold-stroke icon buttons as-is; no new colours. */
+.s5-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.s5-dash-divider {
+  flex: none;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--s3-line);
+}
+
+.s5-dash-preview {
+  flex: none;
+}
+
+.s5-mini-preview {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--s3-line);
+  border-radius: 12px;
+  background: #0a0a0b;
+}
+
+.s5-mini-preview-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.s5-mini-preview-facts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+  padding: 0 10px;
+  text-align: center;
+}
+
+.s5-dash-resume {
+  flex: none;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--s3-line);
+  border-radius: 10px;
+  background: rgba(21, 21, 22, 0.6);
+}
+
+.s5-dash-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.s5-dock-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.s5-dock-status {
+  margin: 0;
+  text-align: center;
+}
+
+/* The Start/Stop icon while the automatic crew runs: a thin gold ring around the face. No @keyframes animation on
+   Screens 4 and 5 (R15.4 project rule): the ring is a plain static border, so "is it working" is read from the
+   ring plus the one status line under the dock, not from motion. */
+.s5-auto-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--s3-gold-hi);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.s5-auto-done .s3-btn-face {
+  border-color: var(--s3-gold-hi);
+  box-shadow: 0 0 0 1px rgba(255, 214, 130, 0.5), 0 0 14px rgba(255, 160, 60, 0.5);
+}
+
+.s5-dash-drawer {
+  flex: 1;
+  min-height: 0;
+}
+
 /* The Screen 3 panel palette for the plain controls inside the side panel, the pop-ups and the menu. */
 .s5-root h2,
 .s5-root h3,
